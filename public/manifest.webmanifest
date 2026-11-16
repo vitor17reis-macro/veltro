@@ -1,0 +1,16 @@
+{
+  "name": "Veltro",
+  "short_name": "Veltro",
+  "description": "Gestão financeira pessoal local-first com privacidade total.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#10b981",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

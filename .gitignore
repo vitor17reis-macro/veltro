@@ -1,0 +1,45 @@
+# ── Next.js ───────────────────────────────────────────────
+.next/
+out/
+dist-electron/
+
+# ── Dependências ──────────────────────────────────────────
+node_modules/
+
+# ── Base de dados ─────────────────────────────────────────
+*.db
+*.db-shm
+*.db-wal
+*.db.enc
+.backup.key
+backups/
+
+# ── Variáveis de ambiente (CRÍTICO) ───────────────────────
+.env
+.env.local
+.env.*.local
+.env.production
+
+# ── macOS ─────────────────────────────────────────────────
+.DS_Store
+.AppleDouble
+.LSOverride
+*.icloud
+
+# ── Logs ──────────────────────────────────────────────────
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# ── Editor ────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── TypeScript ────────────────────────────────────────────
+*.tsbuildinfo
+
+# ── Misc ──────────────────────────────────────────────────
+.cache/
+.turbo/

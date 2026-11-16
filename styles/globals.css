@@ -1,0 +1,361 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+  /* Adding income/expense/savings/investment colors */
+  --income: 142 76% 36%;
+  --expense: 0 84% 60%;
+  --savings: 25 95% 53%;
+  --investment: 217 91% 60%;
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.145 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.145 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.396 0.141 25.723);
+  --destructive-foreground: oklch(0.637 0.237 25.331);
+  --border: oklch(0.269 0 0);
+  --input: oklch(0.269 0 0);
+  --ring: oklch(0.439 0 0);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(0.269 0 0);
+  --sidebar-ring: oklch(0.439 0 0);
+  /* Adding income/expense/savings/investment colors for dark mode */
+  --income: 142 76% 36%;
+  --expense: 0 84% 60%;
+  --savings: 25 95% 53%;
+  --investment: 217 91% 60%;
+}
+
+@theme inline {
+  --font-sans: "Geist", "Geist Fallback";
+  --font-mono: "Geist Mono", "Geist Mono Fallback";
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  /* Adding theme colors for income/expense/savings/investment */
+  --color-income: hsl(var(--income));
+  --color-expense: hsl(var(--expense));
+  --color-savings: hsl(var(--savings));
+  --color-investment: hsl(var(--investment));
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Adding utility classes for income/expense/savings/investment */
+.text-income {
+  color: hsl(var(--income));
+}
+.text-expense {
+  color: hsl(var(--expense));
+}
+.text-savings {
+  color: hsl(var(--savings));
+}
+.text-investment {
+  color: hsl(var(--investment));
+}
+.bg-income {
+  background-color: hsl(var(--income));
+}
+.bg-expense {
+  background-color: hsl(var(--expense));
+}
+.bg-savings {
+  background-color: hsl(var(--savings));
+}
+.bg-investment {
+  background-color: hsl(var(--investment));
+}
+
+/* ── PRINT STYLES ─────────────────────────────────────────── */
+@media print {
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { background: white !important; color: black !important; }
+  aside, nav, .print\:hidden { display: none !important; }
+  main { padding: 0 !important; margin: 0 !important; }
+  .rounded-xl, .rounded-2xl { border-radius: 8px !important; }
+  .shadow-sm, .shadow-xl { box-shadow: none !important; }
+  .bg-card { background: white !important; border: 1px solid #e5e7eb !important; }
+  .text-muted-foreground { color: #6b7280 !important; }
+  .bg-secondary { background: #f3f4f6 !important; }
+  .border-border\/50 { border-color: #e5e7eb !important; }
+  @page { margin: 1.5cm; size: A4; }
+}
+
+/* ── FOCUS MODE ───────────────────────────────────────────── */
+.focus-mode .sensitive-value {
+  filter: blur(6px);
+  transition: filter 0.2s ease;
+  user-select: none;
+}
+.focus-mode .sensitive-value:hover {
+  filter: blur(0px);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ANÁLISE — Terminal Financeiro Premium
+   Sistema visual dedicado: glow dramático, grid ambiente, HUD
+   ═══════════════════════════════════════════════════════════ */
+
+@keyframes terminal-grid-drift {
+  0% { background-position: 0 0; }
+  100% { background-position: 40px 40px; }
+}
+
+@keyframes terminal-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+@keyframes terminal-scan {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100%); }
+}
+
+.terminal-bg {
+  position: relative;
+  isolation: isolate;
+}
+.terminal-bg::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(16,185,129,0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(16,185,129,0.035) 1px, transparent 1px);
+  background-size: 40px 40px;
+  animation: terminal-grid-drift 60s linear infinite;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 0%, transparent 70%);
+}
+
+/* Card HUD: base de todos os painéis premium */
+.hud-card {
+  position: relative;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--hud-color, #10b981) 22%, var(--border));
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--hud-color, #10b981) 6%, var(--card)) 0%, var(--card) 55%);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--hud-color, #10b981) 8%, transparent) inset,
+    0 8px 32px -12px color-mix(in srgb, var(--hud-color, #10b981) 35%, transparent);
+  overflow: hidden;
+}
+.hud-card::before {
+  /* cantos HUD */
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--hud-color, #10b981), var(--hud-color, #10b981)),
+    linear-gradient(var(--hud-color, #10b981), var(--hud-color, #10b981)),
+    linear-gradient(var(--hud-color, #10b981), var(--hud-color, #10b981)),
+    linear-gradient(var(--hud-color, #10b981), var(--hud-color, #10b981));
+  background-size: 14px 2px, 2px 14px, 14px 2px, 2px 14px;
+  background-position: top left, top left, top right, top right;
+  background-repeat: no-repeat;
+  opacity: 0.55;
+}
+.hud-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--hud-color, #10b981), var(--hud-color, #10b981)),
+    linear-gradient(var(--hud-color, #10b981), var(--hud-color, #10b981)),
+    linear-gradient(var(--hud-color, #10b981), var(--hud-color, #10b981)),
+    linear-gradient(var(--hud-color, #10b981), var(--hud-color, #10b981));
+  background-size: 14px 2px, 2px 14px, 14px 2px, 2px 14px;
+  background-position: bottom left, bottom left, bottom right, bottom right;
+  background-repeat: no-repeat;
+  opacity: 0.55;
+}
+
+/* Números com glow — para valores-chave (patrimonio, saldos, KPIs) */
+.hud-number {
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 24px color-mix(in srgb, var(--hud-color, #10b981) 55%, transparent);
+  letter-spacing: -0.02em;
+}
+
+/* Badge de estado tipo terminal (ex: SOBREVIVES / RUPTURA / RISCO) */
+.hud-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border: 1px solid color-mix(in srgb, var(--hud-color, #10b981) 45%, transparent);
+  background: color-mix(in srgb, var(--hud-color, #10b981) 12%, transparent);
+  color: var(--hud-color, #10b981);
+}
+.hud-badge::before {
+  content: "";
+  width: 6px; height: 6px;
+  border-radius: 999px;
+  background: var(--hud-color, #10b981);
+  box-shadow: 0 0 8px var(--hud-color, #10b981);
+  animation: terminal-pulse 2s ease-in-out infinite;
+}
+
+/* Tabs premium — substituem o pill genérico */
+.hud-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+  border: 1px solid var(--border);
+  width: fit-content;
+  flex-wrap: wrap;
+}
+.hud-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--foreground) 50%, transparent);
+  transition: color 0.25s ease;
+  white-space: nowrap;
+}
+.hud-tab:hover:not(.hud-tab-active) {
+  color: var(--foreground);
+}
+.hud-tab-active {
+  color: var(--hud-color, #10b981);
+  background: color-mix(in srgb, var(--hud-color, #10b981) 14%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--hud-color, #10b981) 35%, transparent) inset,
+    0 0 20px -4px color-mix(in srgb, var(--hud-color, #10b981) 60%, transparent);
+}
+
+/* Divisor de secção estilo terminal */
+.hud-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+}
+.hud-divider::before, .hud-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border), transparent);
+}
+.hud-divider span {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--foreground) 40%, transparent);
+  white-space: nowrap;
+}
