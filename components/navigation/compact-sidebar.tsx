@@ -101,7 +101,7 @@ export function CompactSidebar({
               )}
             >
               <div className="h-7 w-7 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0 group-hover:bg-emerald-500/20 transition-colors">
-                <span className="text-emerald-400 font-bold text-xs tracking-tight">C</span>
+                <span className="text-emerald-400 font-bold text-xs tracking-tight">V</span>
               </div>
               {!isCollapsed && (
                 <div className="flex items-center gap-1.5 truncate">
