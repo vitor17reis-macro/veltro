@@ -58,9 +58,12 @@ export function runPlan(cfg, realOverrides = null) {
     extraGoals = [], planStartYear = PLAN_START_YEAR, planStartMonth = PLAN_START_MONTH,
     f1_end_m = 0, f2_end_m = 0, f3_end_m = 0,
     sal_novo = 0, sal_novo_inicio = "", sub_val = 0, sub_mes_1 = 7, sub_mes_2 = 12,
+    birthYear = 0, horizonAge = 67,
   } = cfg;
 
-  const MONTHS  = 417;
+  const MONTHS = birthYear > 0
+    ? Math.max(120, Math.min(720, (birthYear + horizonAge - planStartYear) * 12 + (12 - planStartMonth + 1)))
+    : 417;
   const startOffset = planStartYear * 12 + (planStartMonth - 1);
   const defaultApr26 = planStartYear === 2026 && planStartMonth === 4;
   const cs_obj  = casa_v * casa_obj_pct;
