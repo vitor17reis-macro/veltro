@@ -1202,11 +1202,13 @@ if (typeof process?.on === 'function') {
   }
 }
 
+const SQLITE_BIN = process.platform === 'win32' ? 'sqlite3.exe' : (fs.existsSync('/usr/bin/sqlite3') ? '/usr/bin/sqlite3' : 'sqlite3');
+
 function sqliteQueryJson(sql) {
   const dbFile = getActiveSqlitePath();
   if (!dbFile) return [];
   try {
-    const out = execFileSync('/usr/bin/sqlite3', ['-json', dbFile, sql], {
+    const out = execFileSync(SQLITE_BIN, ['-json', dbFile, sql], {
       encoding: 'utf8',
       maxBuffer: 32 * 1024 * 1024,
     });
@@ -1221,7 +1223,7 @@ function sqliteQueryJson(sql) {
 function sqliteExec(sql) {
   const dbFile = getActiveSqlitePath();
   if (!dbFile) throw new Error('Base de dados bloqueada ou inexistente');
-  execFileSync('/usr/bin/sqlite3', [dbFile, sql], { encoding: 'utf8' });
+  execFileSync(SQLITE_BIN, [dbFile, sql], { encoding: 'utf8' });
   syncEncryptedSqlite();
 }
 
