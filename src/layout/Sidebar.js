@@ -122,7 +122,7 @@ export default function Sidebar() {
           fontFamily: "Syne", fontSize: 16, marginBottom: 40, cursor: "pointer",
           marginLeft: expanded ? 20 : 0,
         }}
-      >VR</div>
+      >V</div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1, padding: expanded ? "0 16px" : 0, alignItems: expanded ? "stretch" : "center" }}>
         {NAV.map(item => {
