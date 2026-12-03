@@ -4,65 +4,91 @@ Aplicação desktop (Electron + React) para gestão financeira pessoal, planeame
 
 ---
 
-## Guia Visual da Aplicação
+## Guia Visual Passo a Passo
 
-> **Nota:** Todas as capturas abaixo utilizam uma **conta fictícia de demonstração** (*Ana Ferreira*, nascida em 1995), sem quaisquer dados pessoais reais.
+> **Nota:** Todas as 14 capturas abaixo foram geradas com uma **conta fictícia de demonstração** (*Ana Ferreira*, nascida em 1995), sem quaisquer dados pessoais reais.
 
-### 1. Criação de Perfil & Assistente Inicial (Onboarding)
-Ao abrir o Veltro Pro pela primeira vez, um assistente guiado de 4 passos configura o teu perfil (nome, ano de nascimento, rendimento líquido e despesas fixas), os teus objetivos financeiros (Fundo de Emergência, Carro, Casa e objetivos extra ilimitados), as preferências de investimento (ETFs/Cripto) e o número de fases do teu plano até à reforma aos 67 anos.
+### Fase A — Configuração Inicial (Assistente de Onboarding em 4 Passos)
 
-![Assistente Inicial — Criação de Perfil](docs/screenshots/01_onboarding.png)
+#### 1. Perfil, Idade & Rendimento
+Define o teu nome, ano de nascimento (que ajusta automaticamente o horizonte do plano até aos 67 anos), rendimento líquido mensal e despesas fixas.
 
----
+![Onboarding — Perfil e Rendimento](docs/screenshots/01_onboarding_perfil.png)
 
-### 2. Visão Geral (Dashboard)
-O centro de comando do teu património. Mostra o património líquido consolidado, a evolução histórica, o fluxo do salário mensal, a composição dos ativos (Liquidez, ETFs, Cripto), o progresso de cada objetivo e os indicadores de independência financeira (FIRE).
+#### 2. Objetivos & Metas Financeiras
+Configura as tuas metas principais (Fundo de Emergência, Carro, Casa) e adiciona objetivos extra ilimitados com valores-alvo personalizados.
 
-![Visão Geral — Dashboard](docs/screenshots/02_visao_geral.png)
+![Onboarding — Objetivos e Metas](docs/screenshots/02_onboarding_objetivos.png)
 
----
+#### 3. Preferências de Investimento (ETFs & Cripto)
+Escolhe explicitamente se pretendes incluir ETFs/ações e/ou criptoativos na tua estratégia patrimonial.
 
-### 3. Movimentos & Contas (2.º ícone da barra lateral)
-**Começa sempre por aqui no teu dia-a-dia.** Regista todas as tuas despesas, receitas, transferências e compras de investimentos (cripto ou ativos tradicionais). Este registo em SQLite alimenta diretamente a auditoria mensal e garante consistência com o portfólio.
+![Onboarding — Investimentos](docs/screenshots/03_onboarding_investimentos.png)
 
-![Movimentos e Contas](docs/screenshots/03_movimentos.png)
+#### 4. Fases do Plano até aos 67 Anos
+Define o número de fases (`1` a `4`) e os gatilhos de transição (**Por Meta** ou **Por Mês Fixo**) para estruturar a tua acumulação até à reforma.
 
----
-
-### 4. Auditoria Mensal (3.º ícone da barra lateral)
-Depois de registares as despesas e receitas em **Movimentos**, faz aqui o fecho do mês. A auditoria pode ser feita de forma **automática** a partir dos movimentos já lançados (ou ajustada manualmente). Ao bloquear um mês auditado, o Veltro Pro compara a execução **Real vs. Planeada** e recalcula o resto do horizonte.
-
-![Auditoria Mensal](docs/screenshots/04_auditoria.png)
+![Onboarding — Fases do Plano](docs/screenshots/04_onboarding_fases.png)
 
 ---
 
-### 5. Portfólio de Investimentos (4.º ícone da barra lateral)
-Acompanhamento detalhado das tuas posições em ETFs, ações e criptoativos (com cotações de mercado e integração Binance), alocação **Core vs. Satélite**, alertas automáticos de rebalanceamento (`±5%`), Benchmark e métricas de risco/FIRE (Monte Carlo, Coast FIRE, VaR e Drawdown).
+### Fase B — Fluxo Mensal Recomendado (2.º → 3.º → 4.º ícone)
 
-> **Dica de fluxo:** Sempre que registares um novo investimento (em cripto ou mercado tradicional) no **Portfólio**, certifica-te de que o registas primeiro em **Movimentos** (2.º ícone) para que o fluxo de caixa e a auditoria mensal fiquem certos.
+#### 5. Movimentos — Registo Diário (2.º ícone da barra lateral)
+**Começa sempre por aqui.** Regista as tuas receitas, despesas, transferências e compras de investimentos (cripto ou ativos tradicionais) diretamente na base de dados local SQLite.
 
-![Portfólio de Investimentos](docs/screenshots/05_portfolio.png)
+![Movimentos — Registo de Transação](docs/screenshots/05_movimentos_registo.png)
+
+#### 6. Movimentos — Contas & Histórico Consolidado
+Acompanha os saldos de todas as tuas contas (Ordenado, Fundo de Emergência, Corretora ETFs, Binance Cripto) e o histórico completo de movimentos categorizados.
+
+![Movimentos — Lista e Contas](docs/screenshots/06_movimentos_lista.png)
+
+#### 7. Auditoria Mensal — Fecho Automático (3.º ícone da barra lateral)
+Depois de registares os movimentos no 2.º ícone, faz aqui a **auditoria do mês** — que pode ser preenchida automaticamente a partir dos movimentos registados (ou ajustada manualmente).
+
+![Auditoria Mensal — Preenchimento Automático](docs/screenshots/07_auditoria_automatica.png)
+
+#### 8. Auditoria Mensal — Histórico Real vs. Planeado
+Ao validar e bloquear cada mês auditado, o Veltro Pro guarda o histórico real, compara-o com o teu plano e recalcula automaticamente a trajetória restante.
+
+![Auditoria Mensal — Histórico Auditado](docs/screenshots/08_auditoria_historico.png)
+
+#### 9. Portfólio — Posições em Carteira (4.º ícone da barra lateral)
+Regista e acompanha as tuas posições em ETFs (`VWCE.DE`, `IWDA.AS`), ações e criptoativos (`BTC-EUR`, `ETH-EUR`) com cotações de mercado e integração Binance.
+
+> **Dica de fluxo:** Sempre que registares um novo investimento (em cripto ou mercado tradicional) no **Portfólio**, regista-o primeiro em **Movimentos** (2.º ícone) para manter o fluxo de caixa e a auditoria mensal consistentes.
+
+![Portfólio — Posições em Carteira](docs/screenshots/09_portfolio_posicoes.png)
+
+#### 10. Portfólio — Alocação Core/Satélite, Rebalanceamento & FIRE
+Analisa a distribuição **Core vs. Satélite**, recebe alertas automáticos de rebalanceamento (`±5%`), compara com Benchmarks e consulta métricas FIRE (Monte Carlo, Coast FIRE, VaR e Drawdown).
+
+![Portfólio — Métricas FIRE e Rebalanceamento](docs/screenshots/10_portfolio_fire.png)
 
 ---
 
-### 6. O Meu Plano
-Motor de simulação patrimonial multi-fase (1 a 4 fases) com horizonte dinâmico ajustado à tua idade até aos 67 anos. Permite definir gatilhos de transição (**Por Meta** ou **Por Mês Fixo**), simular regimes salariais futuros, detetar alertas de sobrealocação e visualizar a trajetória completa do património.
+### Fase C — Visão Consolidada, Planeamento & Segurança
 
-![O Meu Plano — Motor Multi-Fase](docs/screenshots/06_plano.png)
+#### 11. Visão Geral / Dashboard (1.º ícone da barra lateral)
+O centro de comando do teu património: património líquido consolidado, evolução histórica, fluxo do salário mensal, composição dos ativos e progresso de cada meta.
 
----
+![Visão Geral — Dashboard](docs/screenshots/11_visao_geral.png)
 
-### 7. Pensões PT
-Simulador de reforma adaptado às regras da Segurança Social em Portugal. Calcula a pensão estimada com base nos anos de descontos, idade de reforma, bonificações/penalizações e mostra o impacto direto da pensão pública no teu plano de independência financeira.
+#### 12. O Meu Plano (5.º ícone da barra lateral)
+Motor de simulação patrimonial multi-fase com horizonte dinâmico ajustado à tua idade até aos 67 anos, regimes salariais futuros, alertas de sobrealocação e edição completa por fase.
 
-![Pensões PT — Simulador de Reforma](docs/screenshots/07_pensoes.png)
+![O Meu Plano — Motor Multi-Fase](docs/screenshots/12_o_meu_plano.png)
 
----
+#### 13. Pensões PT (6.º ícone da barra lateral)
+Simulador de reforma adaptado às regras da Segurança Social em Portugal (DL 187/2007), com cálculo de pensão estimada, bonificações/penalizações e impacto na independência financeira.
 
-### 8. Configurações, Perfil & Segurança (PIN)
-Gestão do perfil do utilizador, preferências visuais (tema, densidade, moeda, formato de data), exportação/importação de cópias de segurança (JSON/PDF), log de auditoria e **definição/alteração de PIN** com encriptação local **AES-256-GCM** e suporte a Touch ID no macOS.
+![Pensões PT — Simulador de Reforma](docs/screenshots/13_pensoes_pt.png)
 
-![Configurações, Perfil e Segurança PIN](docs/screenshots/08_configuracoes.png)
+#### 14. Configurações, Perfil & Segurança / PIN (7.º ícone da barra lateral)
+Gestão do perfil do utilizador, preferências visuais (tema, densidade, moeda, formato de data), exportação JSON/PDF, log de auditoria e **definição/alteração de PIN** com encriptação local **AES-256-GCM** e suporte a Touch ID no macOS.
+
+![Configurações — Perfil e Segurança PIN](docs/screenshots/14_configuracoes_pin.png)
 
 ---
 
