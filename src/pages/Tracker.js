@@ -1,0 +1,805 @@
+import React, { useState, useMemo, useCallback } from "react";
+import { useApp } from "../context/AppContext";
+import { ff, ff2, pp, mLabel } from "../engine";
+import makeTheme from "../theme";
+import { PageHeader, Badge } from "../components/ui";
+import { useToast } from "../context/ToastContext";
+import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Cell } from "recharts";
+
+const FALLBACK_T = makeTheme();
+
+const DESP_CATS = [
+  { k: "d_renda", l: "Renda / Habitação", icon: "🏠" },
+  { k: "d_alimentacao", l: "Alimentação", icon: "🛒" },
+  { k: "d_transporte", l: "Transporte", icon: "🚗" },
+  { k: "d_saude", l: "Saúde / Seguros", icon: "🩺" },
+  { k: "d_lazer", l: "Lazer", icon: "🎉" },
+  { k: "d_outros", l: "Outras Despesas (Ginásio, Café, etc.)", icon: "📦" },
+];
+
+const INV_CATS_STATIC = [
+  { k: "fm", l: "Fundo de Maneio" },
+  { k: "sp", l: "S&P 500" },
+  { k: "car", l: "Meta Veículo" },
+  { k: "cas", l: "Meta Imóvel" },
+  { k: "crypto", l: "Criptoativos" },
+];
+
+const getInvCats = (T) => [
+  { k: "fm", l: "Fundo de Maneio", p: "fm", c: T.cyan, icon: "🛡️" },
+  { k: "sp", l: "S&P 500 (ETF)", p: "sp", c: "#b000ff", icon: "📈" },
+  { k: "crypto", l: "Criptoativos", p: "crypto", c: "#ff5500", icon: "₿" },
+  { k: "car", l: "Poupança Veículo", p: "car", c: T.amber, icon: "🚘" },
+  { k: "cas", l: "Poupança Imóvel", p: "cas", c: T.green, icon: "🏡" },
+];
+
+function CompactLedgerRow({ icon, label, value, planValue, onChange, disabled, color, isReadOnly, isOutflow = false }) {
+  const { T } = useApp();
+  const numVal = Number(value || 0);
+  const hasPlan = planValue !== undefined && planValue !== null && planValue > 0;
+  const diff = hasPlan ? numVal - planValue : null;
+  const pctOfPlan = hasPlan ? Math.min(140, (numVal / planValue) * 100) : null;
+  const isGood = diff === null ? true : isOutflow ? diff <= 0 : diff >= 0;
+  const diffCol = diff === 0 ? T.textMuted : isGood ? T.green : T.rose;
+
+  return (
+    <div style={{
+      padding: "11px 14px",
+      background: T.bgInput,
+      border: `1px solid ${disabled ? T.border : "rgba(255,255,255,0.07)"}`,
+      borderRadius: 10,
+      display: "flex",
+      flexDirection: "column",
+      gap: 6,
+      transition: "border-color 0.15s",
+    }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+          {icon && <span style={{ fontSize: 13 }}>{icon}</span>}
+          <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+            <span style={{ fontSize: 11, fontWeight: 700, color: T.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {label}
+            </span>
+            {hasPlan && (
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2 }}>
+                <span style={{ fontSize: 9, color: T.textMuted }}>
+                  Plano: <span className="money-blur" style={{ color: T.textSub, fontWeight: 600 }}>{ff(planValue)}</span>
+                </span>
+                {diff !== null && (
+                  <span style={{ fontSize: 9, fontWeight: 800, color: diffCol }}>
+                    ({diff > 0 ? "+" : ""}{ff(diff)})
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <input
+          className="ledger-num-input"
+          type="number"
+          inputMode="decimal"
+          disabled={disabled || isReadOnly}
+          value={value ?? ""}
+          onChange={(e) => onChange && onChange(e.target.value)}
+          placeholder="0.00"
+          style={{
+            width: 118,
+            background: disabled || isReadOnly ? "transparent" : "rgba(0,0,0,0.35)",
+            border: disabled || isReadOnly ? "none" : `1px solid ${T.border}`,
+            borderRadius: 7,
+            padding: "6px 10px",
+            color: disabled || isReadOnly ? T.textSub : color,
+            fontSize: 14,
+            fontWeight: 800,
+            fontFamily: "Syne",
+            textAlign: "right",
+            outline: "none",
+          }}
+        />
+      </div>
+
+      {hasPlan && (
+        <div style={{ height: 3, background: "rgba(255,255,255,0.05)", borderRadius: 2, overflow: "hidden" }}>
+          <div style={{
+            height: "100%",
+            width: `${Math.min(100, pctOfPlan)}%`,
+            background: isGood ? color : T.rose,
+            borderRadius: 2,
+            transition: "width 0.25s ease",
+          }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ModalCompararMeses({ mesesA, mesesB, realData, T, onClose }) {
+  const rvA = realData?.[mesesA] || {};
+  const rvB = realData?.[mesesB] || {};
+
+  const totalA = Number(rvA.sp || 0) + Number(rvA.fm || 0) + Number(rvA.car || 0) + Number(rvA.cas || 0) + Number(rvA.crypto || 0);
+  const totalB = Number(rvB.sp || 0) + Number(rvB.fm || 0) + Number(rvB.car || 0) + Number(rvB.cas || 0) + Number(rvB.crypto || 0);
+
+  const Linha = ({ label, a, b, isMoney = true }) => {
+    const diff = (Number(b) || 0) - (Number(a) || 0);
+    const diffColor = diff > 0 ? T.green : diff < 0 ? T.rose : T.textMuted;
+    return (
+      <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr 1fr 1fr", gap: 12, padding: "9px 0", borderBottom: `1px solid ${T.border}`, alignItems: "center" }}>
+        <span style={{ fontSize: 11, color: T.textSub }}>{label}</span>
+        <span className="font-syne" style={{ fontSize: 12, fontWeight: 700, color: T.text, textAlign: "right" }}>{isMoney ? ff(a || 0) : (a || 0)}</span>
+        <span className="font-syne" style={{ fontSize: 12, fontWeight: 700, color: T.text, textAlign: "right" }}>{isMoney ? ff(b || 0) : (b || 0)}</span>
+        <span className="font-syne" style={{ fontSize: 11, fontWeight: 700, color: diffColor, textAlign: "right" }}>{diff === 0 ? "—" : `${diff > 0 ? "+" : ""}${isMoney ? ff(diff) : diff}`}</span>
+      </div>
+    );
+  };
+
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.88)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
+      <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 18, padding: 28, width: "min(620px, 92vw)", maxHeight: "88vh", overflowY: "auto" }} onClick={e => e.stopPropagation()}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+          <div className="font-syne" style={{ fontSize: 18, fontWeight: 800, color: T.text }}>Comparar Meses Auditados</div>
+          <button onClick={onClose} style={{ background: "transparent", border: `1px solid ${T.border}`, color: T.textMuted, borderRadius: 8, width: 32, height: 32, cursor: "pointer" }}>✕</button>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr 1fr 1fr", gap: 12, marginBottom: 8, paddingBottom: 8, borderBottom: `2px solid ${T.border}` }}>
+          <span style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Rubrica</span>
+          <span className="font-syne" style={{ fontSize: 11, fontWeight: 800, color: T.cyan, textAlign: "right" }}>{mLabel(mesesA)}</span>
+          <span className="font-syne" style={{ fontSize: 11, fontWeight: 800, color: T.violet, textAlign: "right" }}>{mLabel(mesesB)}</span>
+          <span style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", textAlign: "right" }}>Diferença</span>
+        </div>
+
+        <Linha label="Salário Real" a={rvA.sal_real} b={rvB.sal_real} />
+        {DESP_CATS.map(c => <Linha key={c.k} label={c.l} a={rvA[c.k]} b={rvB[c.k]} />)}
+        {INV_CATS_STATIC.map(c => <Linha key={c.k} label={c.l} a={rvA[c.k]} b={rvB[c.k]} />)}
+        <div style={{ marginTop: 10, paddingTop: 10, borderTop: `2px solid ${T.border}` }}>
+          <Linha label="Total Investido no Mês" a={totalA} b={totalB} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function Tracker() {
+  const context = useApp();
+  if (!context) return <div style={{ color: FALLBACK_T.text, padding: 40 }}>A carregar motor financeiro...</div>;
+
+  const { T, plan, realData, updateReal, realKeys, despesasFIRE, savingsEff, saveRealData, saveStatus } = context;
+  const INV_CATS = getInvCats(T);
+
+  const currentM = (realKeys && realKeys.length > 0) ? realKeys[realKeys.length - 1] : 1;
+  const [viewM, setViewM] = useState(currentM);
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareSelection, setCompareSelection] = useState([]);
+  const [batchMode, setBatchMode] = useState(false);
+  const [batchSelection, setBatchSelection] = useState([]);
+  const { showToast } = useToast();
+
+  const handleBatchConfirm = async () => {
+    const novoRealData = { ...realData };
+    let count = 0;
+    batchSelection.forEach(m => {
+      const rv = novoRealData[m];
+      if (rv && Object.values(rv).some(v => v != null) && !rv.confirmado) {
+        novoRealData[m] = { ...rv, confirmado: true };
+        count++;
+      }
+    });
+    if (count === 0) { showToast("Nenhum mês elegível para confirmar", "info"); return; }
+    await saveRealData(novoRealData);
+    showToast(`✓ ${count} ${count === 1 ? "mês confirmado" : "meses confirmados"}`, "success");
+    setBatchSelection([]);
+  };
+
+  const handleBatchClear = async () => {
+    const novoRealData = { ...realData };
+    let count = 0;
+    batchSelection.forEach(m => {
+      if (novoRealData[m]) {
+        delete novoRealData[m];
+        count++;
+      }
+    });
+    if (count === 0) { showToast("Nenhum mês selecionado tinha dados", "info"); return; }
+    await saveRealData(novoRealData);
+    showToast(`✓ Dados de ${count} ${count === 1 ? "mês limpos" : "meses limpos"}`, "success");
+    setBatchSelection([]);
+  };
+
+  const mPlan = useMemo(() => (plan && plan.monthly) ? (plan.monthly[viewM - 1] || {}) : {}, [plan, viewM]);
+  const prevPlan = useMemo(() => (plan && plan.monthly && viewM > 1) ? (plan.monthly[viewM - 2] || {}) : {}, [plan, viewM]);
+  const rv = useMemo(() => (realData && realData[viewM]) ? realData[viewM] : {}, [realData, viewM]);
+  const isConfirmed = !!rv.confirmado;
+
+  const handleUpdate = useCallback((k, v) => {
+    if (updateReal) updateReal(viewM, k, v === "" ? null : Number(v));
+  }, [viewM, updateReal]);
+
+  const toggleConfirm = async () => {
+    const novoConfirmado = !isConfirmed;
+    const novaRv = { ...rv, confirmado: novoConfirmado };
+    const novoRealData = { ...realData, [viewM]: novaRv };
+    if (updateReal) updateReal(viewM, "confirmado", novoConfirmado);
+    if (saveRealData) await saveRealData(novoRealData);
+  };
+
+  const rvAnterior = realData?.[viewM - 1] || null;
+  const mesVazio = !rv || Object.keys(rv).length === 0 || Object.values(rv).every(v => v == null || v === false);
+
+  const handleDuplicarMesAnterior = () => {
+    if (!rvAnterior || !updateReal) return;
+    const camposParaCopiar = ["sal_real", ...DESP_CATS.map(c => c.k), ...INV_CATS_STATIC.map(c => c.k)];
+    camposParaCopiar.forEach(k => {
+      if (rvAnterior[k] != null) updateReal(viewM, k, rvAnterior[k]);
+    });
+  };
+
+  const handleSyncFromCashboard = async (syncAll = false) => {
+    if (!window.electronAPI?.cashboardLoad || !updateReal) {
+      showToast("Ponte SQLite disponível apenas na app Electron", "warn");
+      return;
+    }
+    try {
+      const res = await window.electronAPI.cashboardLoad();
+      const keysToSync = [
+        "sal_real", "d_renda", "d_alimentacao", "d_transporte",
+        "d_saude", "d_lazer", "d_outros", "fm", "sp", "car", "cas", "crypto", "livre",
+      ];
+      if (syncAll) {
+        const byPlanM = res?.byPlanM || {};
+        const novoRealData = { ...(realData || {}) };
+        let syncedCount = 0;
+        let lockedSkipped = 0;
+        Object.entries(byPlanM).forEach(([mKey, bucket]) => {
+          const mNum = Number(mKey);
+          if (!bucket || !bucket.txCount) return;
+          if (novoRealData[mNum]?.confirmado) {
+            lockedSkipped++;
+            return;
+          }
+          const prevM = novoRealData[mNum] || {};
+          const updatedM = { ...prevM };
+          keysToSync.forEach(k => {
+            if (bucket[k] !== undefined) updatedM[k] = bucket[k];
+          });
+          novoRealData[mNum] = updatedM;
+          keysToSync.forEach(k => {
+            if (bucket[k] !== undefined) updateReal(mNum, k, bucket[k]);
+          });
+          syncedCount++;
+        });
+        if (syncedCount > 0 && saveRealData) await saveRealData(novoRealData);
+        showToast(syncedCount > 0 ? `⚡ ${syncedCount} meses em rascunho sincronizados (${lockedSkipped} meses fechados preservados intactos)` : `✓ Os ${lockedSkipped} meses auditados (LOCKED) estão protegidos e intactos`, "success");
+        return;
+      }
+      if (isConfirmed) {
+        showToast(`🔒 ${mLabel(viewM)} já está fechado (LOCKED). Clica primeiro em "Auditado (Reabrir)" se quiseres resincronizar este mês.`, "info");
+        return;
+      }
+      let bucket = res?.byPlanM?.[viewM];
+      let originLabel = mLabel(viewM);
+      if (!bucket) {
+        const ymKeys = Object.keys(res?.byYearMonth || {}).sort();
+        if (ymKeys.length > 0) {
+          const latestYm = ymKeys[ymKeys.length - 1];
+          bucket = res.byYearMonth[latestYm];
+          originLabel = latestYm;
+        }
+      }
+      if (!bucket || !bucket.txCount) {
+        showToast("Sem movimentos encontrados no CashBoard para este mês", "info");
+        return;
+      }
+      keysToSync.forEach(k => {
+        if (bucket[k] !== undefined) updateReal(viewM, k, bucket[k]);
+      });
+      showToast(`⚡ Sincronizado de ${originLabel} (${bucket.txCount} movimentos do CashBoard)`, "success");
+    } catch (e) {
+      showToast("Erro ao sincronizar do CashBoard: " + e.message, "danger");
+    }
+  };
+
+  const getP = useCallback((key, isInv = false) => {
+    const mapToFlow = { fm: "afm", sp: "asp", car: "acar", cas: "acas", crypto: "acrp" };
+    if (isInv && mapToFlow[key] && mPlan[mapToFlow[key]] !== undefined) {
+      return mPlan[mapToFlow[key]] || 0;
+    }
+    const curr = mPlan[key] || 0;
+    if (isInv && viewM > 1) {
+      const prev = prevPlan[key] || 0;
+      return Math.max(0, curr - prev);
+    }
+    return curr;
+  }, [mPlan, prevPlan, viewM]);
+
+  const totalSubCats = useMemo(() => DESP_CATS.reduce((acc, cat) => acc + (Number(rv[cat.k]) || 0), 0), [rv]);
+  const despFinal = totalSubCats > 0 ? totalSubCats : (Number(rv.desp_real) || 0);
+
+  const audit = useMemo(() => {
+    const sal = Number(rv.sal_real) || 0;
+    const inv = INV_CATS_STATIC.reduce((acc, cat) => acc + (Number(rv[cat.k]) || 0), 0);
+    const livre = Number(rv.livre) || 0;
+    const totalOut = despFinal + inv + livre;
+    const desvio = sal - totalOut;
+    const isBalanced = Math.abs(desvio) < 1;
+    const sr = sal > 0 ? ((inv / sal) * 100) : 0;
+    return { sal, despFinal, inv, livre, desvio, isBalanced, sr };
+  }, [rv, despFinal]);
+
+  const planInvTotal = useMemo(
+    () => INV_CATS.reduce((s, c) => s + getP(c.p, true), 0),
+    [INV_CATS, getP]
+  );
+
+  const waterfallSteps = useMemo(() => [
+    { label: "Salário", value: audit.sal, rawValue: audit.sal, color: T.green },
+    { label: "Despesas", value: audit.despFinal, rawValue: audit.despFinal, color: T.rose },
+    { label: "Investido", value: audit.inv, rawValue: audit.inv, color: T.cyan },
+    { label: "Livre", value: Math.abs(audit.livre), rawValue: audit.livre, color: audit.livre >= 0 ? T.amber : T.rose },
+  ], [audit, T]);
+
+  const thisMonthDespesas = useMemo(() => {
+    if (!despesasFIRE) return [];
+    return despesasFIRE.map(cat => {
+      const thisVal = rv[cat.k] ?? 0;
+      const fireCostThisMonth = thisVal * 12 * 25;
+      const fireDaysThisMonth = plan?.fire_n1 > 0 ? (fireCostThisMonth / plan.fire_n1) * 30 : 0;
+      return { ...cat, thisVal, fireCostThisMonth, fireDaysThisMonth: +fireDaysThisMonth.toFixed(1) };
+    }).filter(c => c.thisVal > 0);
+  }, [despesasFIRE, rv, plan]);
+
+  return (
+    <div style={{ height: "100vh", background: T.bg, padding: `${T.sp(28)}px ${T.sp(36)}px`, overflowY: "auto", overflowX: "hidden" }}>
+      <style>{`
+        .ledger-num-input::-webkit-outer-spin-button,
+        .ledger-num-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .ledger-num-input { -moz-appearance: textfield; }
+      `}</style>
+      <div style={{ maxWidth: 1480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 20 }}>
+
+        {/* ── 1. HEADER + BARRA DE COMANDOS ─────────────────────────────── */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
+          <PageHeader eyebrow="Fecho & Reconciliação Mensal" title="AUDITORIA MENSAL" size={48} />
+
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <button
+              onClick={() => handleSyncFromCashboard(false)}
+              title="Importa os movimentos diários deste mês a partir da base SQLite do CashBoard"
+              style={{
+                padding: "9px 14px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800,
+                background: `${T.green}18`, border: `1px solid ${T.green}`, color: T.green,
+              }}
+            >⚡ Sincronizar {mLabel(viewM)}</button>
+            <button
+              onClick={() => handleSyncFromCashboard(true)}
+              title="Sincroniza apenas meses em aberto (rascunho). Meses já auditados/fechados (LOCKED) nunca são alterados."
+              style={{
+                padding: "9px 14px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800,
+                background: `${T.cyan}14`, border: `1px solid ${T.cyan}60`, color: T.cyan,
+              }}
+            >⚡ Sincronizar Abertos</button>
+            <button
+              onClick={() => { setCompareMode(m => !m); setCompareSelection([]); setBatchMode(false); setBatchSelection([]); }}
+              style={{
+                padding: "9px 13px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 700,
+                background: compareMode ? `${T.violet}15` : T.bgCard,
+                border: `1px solid ${compareMode ? T.violet : T.border}`,
+                color: compareMode ? T.violet : T.textSub,
+              }}
+            >{compareMode ? "✕ Cancelar" : "⇄ Comparar"}</button>
+            <button
+              onClick={() => { setBatchMode(m => !m); setBatchSelection([]); setCompareMode(false); setCompareSelection([]); }}
+              style={{
+                padding: "9px 13px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 700,
+                background: batchMode ? `${T.amber}15` : T.bgCard,
+                border: `1px solid ${batchMode ? T.amber : T.border}`,
+                color: batchMode ? T.amber : T.textSub,
+              }}
+            >{batchMode ? "✕ Cancelar" : "☑ Lote"}</button>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 4, marginLeft: 4 }}>
+              <button onClick={() => setViewM(Math.max(1, viewM - 1))} style={{ padding: "9px 12px", background: T.bgCard, border: `1px solid ${T.border}`, color: T.textSub, borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 700 }}>◀</button>
+              <div className="font-syne" style={{ padding: "8px 18px", background: `${T.cyan}12`, border: `1px solid ${T.cyan}50`, color: T.cyan, fontSize: 15, fontWeight: 800, borderRadius: 8, minWidth: 130, textAlign: "center" }}>
+                {mLabel(viewM).toUpperCase()}
+              </div>
+              <button onClick={() => setViewM(viewM + 1)} style={{ padding: "9px 12px", background: T.bgCard, border: `1px solid ${T.border}`, color: T.textSub, borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 700 }}>▶</button>
+            </div>
+
+            <button
+              onClick={() => handleSyncFromCashboard(false)}
+              title="Preenche automaticamente salários, despesas por categoria e aportes a partir dos movimentos do CashBoard SQLite"
+              style={{
+                padding: "9px 14px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800,
+                background: `${T.cyan}18`, border: `1px solid ${T.cyan}60`, color: T.cyan,
+                display: "flex", alignItems: "center", gap: 6,
+              }}
+            >
+              ⚡ Auto-Preencher SQLite
+            </button>
+
+            <button
+              onClick={toggleConfirm}
+              style={{
+                padding: "9px 16px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800,
+                background: isConfirmed ? `${T.green}18` : T.text,
+                border: `1px solid ${isConfirmed ? T.green : T.text}`,
+                color: isConfirmed ? T.green : T.bg,
+              }}
+            >
+              {isConfirmed ? "🔒 Auditado (Reabrir)" : "✓ Validar & Fechar Mês"}
+            </button>
+            <button
+              onClick={saveRealData}
+              disabled={saveStatus === "saving"}
+              style={{
+                padding: "9px 13px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 700,
+                background: T.bgCard, border: `1px solid ${T.border}`, color: T.textSub,
+              }}
+            >
+              {saveStatus === "saving" ? "…" : saveStatus === "saved" ? "✓ Guardado" : "💾 Guardar"}
+            </button>
+          </div>
+        </div>
+
+        {compareMode && (
+          <div style={{ fontSize: 11, color: T.violet, background: `${T.violet}10`, border: `1px solid ${T.violet}30`, borderRadius: 8, padding: "8px 14px" }}>
+            Seleciona 2 meses na linha temporal abaixo para comparar lado a lado ({compareSelection.length}/2 selecionados).
+          </div>
+        )}
+
+        {batchMode && (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, color: T.amber, background: `${T.amber}10`, border: `1px solid ${T.amber}30`, borderRadius: 8, padding: "8px 14px" }}>
+            <span>Seleciona vários meses na barra abaixo ({batchSelection.length} selecionados).</span>
+            {batchSelection.length > 0 && (
+              <div style={{ display: "flex", gap: 8 }}>
+                <button onClick={handleBatchConfirm} style={{ padding: "5px 12px", fontSize: 10, fontWeight: 700, background: `${T.green}15`, border: `1px solid ${T.green}40`, color: T.green, borderRadius: 6, cursor: "pointer" }}>Confirmar</button>
+                <button onClick={handleBatchClear} style={{ padding: "5px 12px", fontSize: 10, fontWeight: 700, background: `${T.rose}15`, border: `1px solid ${T.rose}40`, color: T.rose, borderRadius: 6, cursor: "pointer" }}>Limpar</button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── 2. FITA COMPACTA DE MESES ─────────────────────────────────── */}
+        <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4 }}>
+          {(() => {
+            const maxHist = realKeys.length > 0 ? realKeys[realKeys.length - 1] : 1;
+            const upperBound = Math.max(maxHist + 3, viewM + 2, 8);
+            return Array.from({ length: upperBound }, (_, i) => i + 1).map(m => {
+              const r = realData?.[m];
+              const hasData = !!(r && Object.values(r).some(x => x != null && x !== false));
+              const isLocked = !!r?.confirmado;
+              const isActive = m === viewM;
+              const isSelected = compareSelection.includes(m);
+              const isBatchSelected = batchSelection.includes(m);
+              const totalInv = r ? (Number(r.sp || 0) + Number(r.fm || 0) + Number(r.car || 0) + Number(r.cas || 0) + Number(r.crypto || 0)) : 0;
+
+              const handleClick = () => {
+                if (batchMode) {
+                  setBatchSelection(sel => sel.includes(m) ? sel.filter(x => x !== m) : [...sel, m]);
+                  return;
+                }
+                if (!compareMode) { setViewM(m); return; }
+                setCompareSelection(sel => {
+                  if (sel.includes(m)) return sel.filter(x => x !== m);
+                  if (sel.length >= 2) return [sel[1], m];
+                  return [...sel, m];
+                });
+              };
+
+              return (
+                <button
+                  key={m}
+                  onClick={handleClick}
+                  style={{
+                    flex: "0 0 auto", minWidth: 86, padding: "7px 11px", borderRadius: 8,
+                    background: isBatchSelected ? `${T.amber}15` : isSelected ? `${T.violet}15` : isActive ? `${T.cyan}14` : T.bgCard,
+                    border: `1px solid ${isBatchSelected ? T.amber : isSelected ? T.violet : isActive ? T.cyan : hasData ? T.border : "rgba(255,255,255,0.04)"}`,
+                    cursor: "pointer", textAlign: "left",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4 }}>
+                    <span style={{ fontSize: 9, color: isActive ? T.cyan : T.textMuted, fontWeight: 700, textTransform: "uppercase" }}>{mLabel(m)}</span>
+                    {hasData && (
+                      <span style={{ width: 6, height: 6, borderRadius: "50%", background: isLocked ? T.green : T.amber }} title={isLocked ? "Auditado" : "Rascunho"} />
+                    )}
+                  </div>
+                  {hasData ? (
+                    <div className="font-syne" style={{ fontSize: 11, fontWeight: 800, color: T.text, marginTop: 3 }}>
+                      <span className="money-blur">{ff(totalInv)}</span>
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: 9, color: T.textFaint, marginTop: 3 }}>vazio</div>
+                  )}
+                </button>
+              );
+            });
+          })()}
+        </div>
+
+        {/* ── 3. EQUAÇÃO DE EQUILÍBRIO DO MÊS (5 STRIPS COMPACTOS) ──────── */}
+        <div style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(5, 1fr)",
+          gap: 12,
+          background: T.bgCard,
+          border: `1px solid ${T.border}`,
+          borderRadius: 14,
+          padding: 16,
+        }}>
+          <div style={{ padding: "8px 12px", borderRight: `1px solid ${T.border}` }}>
+            <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>1. Entradas (Salário Real)</div>
+            <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: T.green, marginTop: 4 }}>
+              <span className="money-blur">{ff2(audit.sal)}</span>
+            </div>
+            <div style={{ fontSize: 10, color: T.textSub, marginTop: 2 }}>
+              Plano: <span className="money-blur">{ff(getP("sal"))}</span> ({audit.sal - getP("sal") >= 0 ? "+" : ""}{ff2(audit.sal - getP("sal"))})
+            </div>
+          </div>
+
+          <div style={{ padding: "8px 12px", borderRight: `1px solid ${T.border}` }}>
+            <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>2. Saídas (Despesas)</div>
+            <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: T.rose, marginTop: 4 }}>
+              <span className="money-blur">{ff2(audit.despFinal)}</span>
+            </div>
+            <div style={{ fontSize: 10, color: audit.despFinal <= getP("desp") ? T.green : T.rose, marginTop: 2 }}>
+              Orçamento: <span className="money-blur">{ff(getP("desp"))}</span> ({audit.despFinal - getP("desp") > 0 ? "+" : ""}{ff2(audit.despFinal - getP("desp"))})
+            </div>
+          </div>
+
+          <div style={{ padding: "8px 12px", borderRight: `1px solid ${T.border}` }}>
+            <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>3. Capital Investido</div>
+            <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: T.cyan, marginTop: 4 }}>
+              <span className="money-blur">{ff2(audit.inv)}</span>
+            </div>
+            <div style={{ fontSize: 10, color: audit.inv >= planInvTotal ? T.green : T.amber, marginTop: 2 }}>
+              Alvo: <span className="money-blur">{ff(planInvTotal)}</span> · Poupança: <strong>{audit.sr.toFixed(1)}%</strong>
+            </div>
+          </div>
+
+          <div style={{ padding: "8px 12px", borderRight: `1px solid ${T.border}` }}>
+            <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>4. Liquidez Retida (Livre)</div>
+            <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: T.amber, marginTop: 4 }}>
+              <span className="money-blur">{ff2(audit.livre)}</span>
+            </div>
+            <div style={{ fontSize: 10, color: T.textSub, marginTop: 2 }}>
+              Remanescente na conta à ordem
+            </div>
+          </div>
+
+          <div style={{
+            padding: "8px 12px",
+            background: audit.isBalanced ? `${T.green}10` : `${T.rose}10`,
+            borderRadius: 10,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+          }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: 9, color: audit.isBalanced ? T.green : T.rose, fontWeight: 800, textTransform: "uppercase" }}>5. Fecho de Caixa</span>
+              <Badge color={isConfirmed ? T.green : T.amber} filled>{isConfirmed ? "LOCKED" : "DRAFT"}</Badge>
+            </div>
+            <div className="font-syne" style={{ fontSize: 19, fontWeight: 800, color: audit.isBalanced ? T.green : T.rose, marginTop: 4 }}>
+              {audit.isBalanced ? "✓ EQUILIBRADO" : `Δ ${ff2(audit.desvio)}`}
+            </div>
+            <div style={{ fontSize: 9, color: T.textSub, marginTop: 2 }}>
+              {audit.isBalanced ? "Entradas = Despesas + Aportes + Livre" : "Diferença por explicar face ao salário"}
+            </div>
+          </div>
+        </div>
+
+        {/* ── 4. GRELHA LADO A LADO: DESPESAS vs. ALOCAÇÃO DE CAPITAL ───── */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 }}>
+
+          {/* COLUNA ESQUERDA: RENDIMENTO & DESPESAS */}
+          <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 16, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 800, color: T.text, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                  Entradas & Despesas Operacionais
+                </div>
+                <div style={{ fontSize: 10, color: T.textMuted }}>Valores reais sincronizados do CashBoard ou editados manualmente</div>
+              </div>
+              {mesVazio && rvAnterior && !isConfirmed && (
+                <button
+                  onClick={handleDuplicarMesAnterior}
+                  style={{ background: "transparent", border: `1px solid ${T.violet}50`, color: T.violet, padding: "5px 10px", borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700 }}
+                >⧉ Copiar {mLabel(viewM - 1)}</button>
+              )}
+            </div>
+
+            <CompactLedgerRow
+              icon="💰"
+              label="Salário Líquido / Rendimento do Mês"
+              value={rv.sal_real}
+              planValue={getP("sal")}
+              onChange={v => handleUpdate("sal_real", v)}
+              disabled={isConfirmed}
+              color={T.green}
+              isOutflow={false}
+            />
+
+            <div style={{ fontSize: 9, fontWeight: 800, color: T.rose, textTransform: "uppercase", letterSpacing: "0.08em", marginTop: 4 }}>
+              Despesas por Rubrica (Orçamento Total: {ff(getP("desp"))})
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              {DESP_CATS.map(cat => (
+                <CompactLedgerRow
+                  key={cat.k}
+                  icon={cat.icon}
+                  label={cat.l}
+                  value={rv[cat.k]}
+                  onChange={v => handleUpdate(cat.k, v)}
+                  disabled={isConfirmed}
+                  color={T.rose}
+                  isOutflow={true}
+                />
+              ))}
+            </div>
+
+            <CompactLedgerRow
+              icon="∑"
+              label="Total Despesas Operacionais"
+              value={despFinal}
+              planValue={getP("desp")}
+              disabled={isConfirmed}
+              color={T.rose}
+              isReadOnly={totalSubCats > 0}
+              isOutflow={true}
+              onChange={v => totalSubCats === 0 && handleUpdate("desp_real", v)}
+            />
+          </div>
+
+          {/* COLUNA DIREITA: ALOCAÇÃO DE CAPITAL & LIQUIDEZ */}
+          <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 16, padding: 20, display: "flex", flexDirection: "column", gap: 14, justifyContent: "space-between" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: T.text, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                    Alocação de Capital & Metas (Aportes do Mês)
+                  </div>
+                  <div style={{ fontSize: 10, color: T.textMuted }}>Comparação direta de cada balde face à regra da Fase ativa no Plano</div>
+                </div>
+                <span className="font-syne" style={{ fontSize: 12, fontWeight: 800, color: T.cyan }}>
+                  Total: <span className="money-blur">{ff(audit.inv)}</span>
+                </span>
+              </div>
+
+              {INV_CATS.map(cat => (
+                <CompactLedgerRow
+                  key={cat.k}
+                  icon={cat.icon}
+                  label={cat.l}
+                  value={rv[cat.k]}
+                  planValue={getP(cat.p, true)}
+                  onChange={v => handleUpdate(cat.k, v)}
+                  disabled={isConfirmed}
+                  color={cat.c}
+                  isOutflow={false}
+                />
+              ))}
+
+              <CompactLedgerRow
+                icon="🏦"
+                label="Liquidez Retida (Cashflow Livre no Mês)"
+                value={rv.livre}
+                planValue={getP("livre")}
+                onChange={v => handleUpdate("livre", v)}
+                disabled={isConfirmed}
+                color={T.amber}
+                isOutflow={false}
+              />
+            </div>
+
+            {/* Nota de Auditoria compacta */}
+            <div style={{ marginTop: 4 }}>
+              <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>
+                Notas do Fecho Mensal
+              </div>
+              <input
+                type="text"
+                disabled={isConfirmed}
+                value={rv.notas || ""}
+                onChange={e => handleUpdate("notas", e.target.value)}
+                placeholder="Ex.: Subsídio de férias, revisão do carro, bónus extraordinário..."
+                style={{
+                  width: "100%", background: T.bgInput, border: `1px solid ${T.border}`,
+                  borderRadius: 8, padding: "9px 12px", color: T.text, fontSize: 11, outline: "none",
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* ── 5. RODAPÉ COMPACTO: WATERFALL + DIAGNÓSTICO DE POUPANÇA ───── */}
+        <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: 18 }}>
+          <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 16, padding: 20 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: T.text, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}>
+              Fluxo de Caixa do Mês (Salário · Despesas · Investido · Livre)
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, marginBottom: 12 }}>
+              {waterfallSteps.map(s => (
+                <div key={s.label} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 10, padding: "8px 10px" }}>
+                  <div style={{ fontSize: 9, color: T.textSub, textTransform: "uppercase", fontWeight: 700 }}>{s.label}</div>
+                  <div className="font-syne" style={{ fontSize: 14, fontWeight: 800, color: s.color, marginTop: 2 }}>{ff(s.rawValue)}</div>
+                </div>
+              ))}
+            </div>
+            <ResponsiveContainer width="100%" height={120}>
+              <BarChart data={waterfallSteps} margin={{ top: 4, right: 10, left: 0, bottom: 0 }}>
+                <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} />
+                <YAxis tickFormatter={ff} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} width={54} />
+                <Tooltip
+                  cursor={{ fill: "rgba(255,255,255,0.04)" }}
+                  content={({ active, payload }) => {
+                    if (!active || !payload?.length) return null;
+                    const entry = payload[0];
+                    return (
+                      <div style={{ background: "#0d0d0f", border: "1px solid #333", borderRadius: 8, padding: "8px 12px" }}>
+                        <div style={{ color: T.textSub, fontSize: 10 }}>{entry.payload.label}</div>
+                        <div className="font-syne" style={{ color: T.text, fontSize: 14, fontWeight: 800 }}>{ff(entry.payload.rawValue)}</div>
+                      </div>
+                    );
+                  }}
+                />
+                <Bar dataKey="value" radius={[6, 6, 0, 0]} isAnimationActive={false}>
+                  {waterfallSteps.map((s, i) => <Cell key={i} fill={s.color} opacity={0.9} />)}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 16, padding: 20, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 800, color: T.text, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}>
+                Eficiência de Poupança & Impacto FIRE deste Mês
+              </div>
+              {savingsEff ? (
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 12 }}>
+                  <div style={{ background: T.bgInput, borderRadius: 10, padding: "10px 12px" }}>
+                    <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Poupança Real</div>
+                    <div className="font-syne" style={{ fontSize: 17, fontWeight: 800, color: T.green, marginTop: 2 }}>{pp(savingsEff.realRate)}</div>
+                  </div>
+                  <div style={{ background: T.bgInput, borderRadius: 10, padding: "10px 12px" }}>
+                    <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Alvo Plano</div>
+                    <div className="font-syne" style={{ fontSize: 17, fontWeight: 800, color: T.text, marginTop: 2 }}>{pp(savingsEff.neededRate)}</div>
+                  </div>
+                  <div style={{ background: T.bgInput, borderRadius: 10, padding: "10px 12px" }}>
+                    <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Margem Mensal</div>
+                    <div className="font-syne" style={{ fontSize: 15, fontWeight: 800, color: savingsEff.margin >= 0 ? T.cyan : T.rose, marginTop: 2 }}>
+                      {savingsEff.margin >= 0 ? "+" : ""}{ff(savingsEff.margin)}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              {thisMonthDespesas.length > 0 && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Top Rubricas de Despesa (Custo em Dias FIRE)</div>
+                  {thisMonthDespesas.sort((a, b) => b.thisVal - a.thisVal).slice(0, 3).map((c, i) => (
+                    <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 11, padding: "4px 0", borderBottom: `1px solid ${T.border}` }}>
+                      <span style={{ color: T.textSub }}>{c.l}</span>
+                      <span style={{ fontWeight: 700, color: T.text }}>
+                        <span className="money-blur">{ff(c.thisVal)}</span> <span style={{ color: T.amber, fontSize: 10 }}>({c.fireDaysThisMonth}d FIRE)</span>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {compareSelection.length === 2 && (
+          <ModalCompararMeses
+            mesesA={Math.min(...compareSelection)}
+            mesesB={Math.max(...compareSelection)}
+            realData={realData}
+            T={T}
+            onClose={() => setCompareSelection([])}
+          />
+        )}
+      </div>
+    </div>
+  );
+}

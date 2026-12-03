@@ -1,0 +1,1463 @@
+import { useState, useEffect, useMemo, Fragment } from "react";
+import { useLocation } from "react-router-dom";
+import { useApp } from "../context/AppContext";
+import { Card, Slider, InfoTip, PageHeader } from "../components/ui";
+import VeltroTabs from "../components/VeltroTabs";
+import { T as THEME } from "../theme";
+import { ff, ff2, fmt, pp, f3, mLabel, runPlan, MO, idadeNoMes } from "../engine";
+import {
+  AreaChart, Area, BarChart, Bar, LineChart, Line,
+  XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine,
+} from "recharts";
+
+const fM = (n) => n >= 1e6 ? `€${(n / 1e6).toFixed(1)}M` : n >= 1000 ? `€${Math.round(n / 1000)}k` : `€${Math.round(n)}`;
+
+const STATUS_COLOR = {
+  "on-track": THEME.teal,
+  "watch":    THEME.amber,
+  "lagging":  THEME.rose,
+};
+const STATUS_LABEL = {
+  "on-track": "▲ Acima",
+  "watch":    "● Alinhado",
+  "lagging":  "▼ Abaixo",
+};
+
+function Tip({ active, payload, label, T }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div style={{ background: "#0a0a0a", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: `${T.sp(12)}px ${T.sp(16)}px`, boxShadow: "0 10px 25px rgba(0,0,0,0.8)" }}>
+      <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 8 }}>{label}</div>
+      {payload.map((p, i) => (
+        <div key={i} style={{ display: "flex", alignItems: "center", gap: T.sp(8), marginBottom: 4 }}>
+          <span style={{ width: 8, height: 8, borderRadius: "50%", background: p.color, boxShadow: `0 0 8px ${p.color}` }} />
+          <span style={{ color: "rgba(255,255,255,0.7)", fontSize: 12 }}>
+            {p.name}: <strong style={{ color: "#fff", fontFamily: "'Syne',sans-serif" }}>{typeof p.value === "number" ? fM(p.value) : p.value}</strong>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function RegimeHistoryPanel({ paramHistory, currentParams, saveNewRegime, saveStatus, T }) {
+  const [open, setOpen] = useState(false);
+  const [monthInput, setMonthInput] = useState("");
+  const [labelInput, setLabelInput] = useState("");
+
+  const cCyan = T?.cyan || THEME.teal;
+  const cSub = T?.textSub || "rgba(255,255,255,0.4)";
+  const cText = T?.text || "#fff";
+  const cViolet = T?.violet || THEME.violet;
+
+  const sorted = [...(paramHistory || [])].sort((a, b) => (a.planMonthFrom || 1) - (b.planMonthFrom || 1));
+
+  const handleSave = async () => {
+    const fromMonth = Number(monthInput);
+    if (!fromMonth || fromMonth < 1) return;
+    await saveNewRegime(fromMonth, currentParams, labelInput || undefined);
+    setMonthInput("");
+    setLabelInput("");
+    setOpen(false);
+  };
+
+  return (
+    <Card style={{ padding: 24 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: open ? 20 : 0 }}>
+        <div>
+          <div className="sec-title" style={{ marginBottom: open ? 6 : 0, color: cViolet }}>📜 Regimes & Evolução Salarial ao Longo do Plano</div>
+          {open && <div style={{ fontSize: 11, color: cSub }}>Grava os parâmetros atuais como um novo regime a partir de um mês futuro (ex.: subida salarial em 2027).</div>}
+        </div>
+        <button className="tab-btn" onClick={() => setOpen(o => !o)}>{open ? "Fechar" : `${sorted.length} regime${sorted.length !== 1 ? "s" : ""} gravado${sorted.length !== 1 ? "s" : ""}`}</button>
+      </div>
+
+      {open && (
+        <>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 20 }}>
+            {sorted.map((r, i) => (
+              <div key={r.id || i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "rgba(255,255,255,0.02)", border: `1px solid ${cViolet}20`, borderRadius: 10, padding: "10px 14px" }}>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: cText, textTransform: "uppercase" }}>{r.label || `Regime #${i + 1}`}</div>
+                  <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>Desde {mLabel(r.planMonthFrom || 1)} · gravado a {r.dateFrom}</div>
+                </div>
+                <div style={{ textAlign: "right" }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: cCyan, fontFamily: "'Syne',sans-serif" }}><span className="money-blur">{ff(r.params?.sal)}</span>/mês</div>
+                  <div style={{ fontSize: 9, color: cSub }}>Poupança S&P {pp(r.params?.sp_pct || 0)}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 14, alignItems: "end", paddingTop: 16, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+            <div>
+              <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", marginBottom: 6 }}>Nome do regime</div>
+              <input value={labelInput} onChange={e => setLabelInput(e.target.value)} placeholder="ex: Aumento salarial 2027"
+                style={{ width: "100%", background: "rgba(0,0,0,0.4)", border: `1px solid ${cViolet}40`, borderRadius: 8, color: cText, fontSize: 12, padding: "9px 12px", outline: "none" }} />
+            </div>
+            <div>
+              <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", marginBottom: 6 }}>A partir do mês (nº do plano)</div>
+              <input type="number" value={monthInput} onChange={e => setMonthInput(e.target.value)} placeholder="ex: 13 = Abr 2027"
+                style={{ width: "100%", background: "rgba(0,0,0,0.4)", border: `1px solid ${cViolet}40`, borderRadius: 8, color: cText, fontSize: 12, padding: "9px 12px", outline: "none" }} />
+            </div>
+            <button onClick={handleSave} disabled={!monthInput || saveStatus === "saving"} className="tab-btn cyan" style={{ padding: "10px 18px" }}>
+              {saveStatus === "saving" ? "A guardar..." : "💾 Gravar Regime"}
+            </button>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
+export default function Planning() {
+  const ctx = useApp();
+  const {
+    T,
+    realData,
+    saveNewRegime, savePlanConfig, planConfig, paramHistory, saveStatus,
+    despesasAnalysis, lifestyleCreep, categoryHeatmap,
+    fmProjectedRunway, planAccuracy, cashflowVolatility,
+  } = ctx;
+
+  const cCyan   = T?.cyan   || THEME.teal;
+  const cRose   = T?.rose   || THEME.rose;
+  const cViolet = T?.violet || THEME.violet;
+  const cYellow = T?.yellow || THEME.amber;
+  const cOrange = T?.orange || THEME.orange;
+  const cText   = T?.text   || "#ffffff";
+  const cSub    = T?.textSub|| "rgba(255,255,255,0.4)";
+
+  const [planStartYear, setPlanStartYear] = useState(ctx.planStartYear ?? 2026);
+  const [planStartMonth, setPlanStartMonth] = useState(ctx.planStartMonth ?? 4);
+  const [numFases, setNumFases] = useState(ctx.numFases ?? 4);
+  const [usarAno2026, setUsarAno2026] = useState(ctx.usarAno2026 ?? true);
+  const [f1_end_m, setF1EndM] = useState(ctx.f1_end_m ?? 0);
+  const [f2_end_m, setF2EndM] = useState(ctx.f2_end_m ?? 0);
+  const [f3_end_m, setF3EndM] = useState(ctx.f3_end_m ?? 0);
+  const [goalLabels, setGoalLabels] = useState(() => ({
+    fm:  { nome: ctx.goalLabels?.fm?.nome  || "Fundo de Maneio",  icon: ctx.goalLabels?.fm?.icon  || "🛡️", ativo: (ctx.fm_t ?? 15000) > 0 },
+    car: { nome: ctx.goalLabels?.car?.nome || "Poupança Veículo", icon: ctx.goalLabels?.car?.icon || "🚗", ativo: (ctx.car_t ?? 10000) > 0 },
+    cas: { nome: ctx.goalLabels?.cas?.nome || "Entrada Imóvel",   icon: ctx.goalLabels?.cas?.icon || "🏡", ativo: (ctx.casa_v ?? 300000) > 0, modoDireto: !!ctx.goalLabels?.cas?.modoDireto },
+  }));
+  const [extraGoals, setExtraGoals] = useState(() => Array.isArray(ctx.extraGoals) ? ctx.extraGoals : []);
+
+  const [sal,        setSal]       = useState(ctx.sal        ?? 1250);
+  const [desp,       setDesp]      = useState(ctx.desp       ?? 500);
+  const [sp_pct,     setSpPct]     = useState(ctx.sp_pct     ?? 0.10);
+  const [fm_t,       setFmT]       = useState(ctx.fm_t       ?? 15000);
+  const [grow,       setGrow]      = useState(ctx.grow       ?? 0.03);
+  const [sp_ret,     setSpRet]     = useState(ctx.sp_ret     ?? 0.10);
+  const [crypto_m,   setCryptoM]   = useState(ctx.crypto_m   ?? 250);
+  const [crypto_until_m, setCryptoUntilM] = useState(ctx.crypto_until_m ?? 9);
+  const [crypto_ret, setCryptoRet] = useState(ctx.crypto_ret ?? 0);
+  const [car_t,      setCarT]      = useState(ctx.car_t      ?? 10000);
+  const [casa_v,     setCasaV]     = useState(ctx.casa_v     ?? 300000);
+  const [fm_26,      setFm26]      = useState(ctx.fm_26      ?? 0.20);
+  const [fm_f1,      setFmF1]      = useState(ctx.fm_f1      ?? 0.40);
+  const [fm_f2,      setFmF2]      = useState(ctx.fm_f2      ?? 0.20);
+  const [fm_sub,     setFmSub]     = useState(ctx.fm_sub     ?? 0.80);
+  const [ca_f3,      setCaF3]      = useState(ctx.ca_f3      ?? 0.15);
+  const [cs_f3,      setCsF3]      = useState(ctx.cs_f3      ?? 0.20);
+  const [cs_f4,      setCsF4]      = useState(ctx.cs_f4      ?? 0.35);
+  const [fire_desp,  setFireDesp]  = useState(ctx.fire_desp  ?? 1200);
+  const [fire_desp2, setFireDesp2] = useState(ctx.fire_desp2 ?? 800);
+  const [fm_f2_thresh, setFmF2Thresh] = useState(ctx.fm_f2_thresh ?? 0.533);
+  const [casa_obj_pct, setCasaObjPct] = useState(ctx.casa_obj_pct ?? 0.13);
+  const [car_f1, setCarF1] = useState(ctx.car_f1 ?? 0.05);
+  const [car_f2, setCarF2] = useState(ctx.car_f2 ?? 0.10);
+  const [casa_f1, setCasaF1] = useState(ctx.casa_f1 ?? 0.05);
+  const [casa_f2, setCasaF2] = useState(ctx.casa_f2 ?? 0.10);
+  const [car_sub_hi, setCarSubHi] = useState(ctx.car_sub_hi ?? 0.60);
+  const [car_sub_lo, setCarSubLo] = useState(ctx.car_sub_lo ?? 0.20);
+  const [casa_sub_f4, setCasaSubF4] = useState(ctx.casa_sub_f4 ?? 1.00);
+  const [casa_sub_f3, setCasaSubF3] = useState(ctx.casa_sub_f3 ?? 0.40);
+
+  useEffect(() => {
+    setPlanStartYear(ctx.planStartYear ?? 2026);
+    setPlanStartMonth(ctx.planStartMonth ?? 4);
+    setNumFases(ctx.numFases ?? 4);
+    setUsarAno2026(ctx.usarAno2026 ?? true);
+    setF1EndM(ctx.f1_end_m ?? 0);
+    setF2EndM(ctx.f2_end_m ?? 0);
+    setF3EndM(ctx.f3_end_m ?? 0);
+    setExtraGoals(Array.isArray(ctx.extraGoals) ? ctx.extraGoals : []);
+    setSal(ctx.sal ?? 1250);
+    setDesp(ctx.desp ?? 500);
+    setSpPct(ctx.sp_pct ?? 0.10);
+    setFmT(ctx.fm_t ?? 15000);
+    setCarT(ctx.car_t ?? 10000);
+    setCasaV(ctx.casa_v ?? 300000);
+    setCryptoM(ctx.crypto_m ?? 250);
+    setCryptoUntilM(ctx.crypto_until_m ?? 9);
+    setGoalLabels({
+      fm:  { nome: ctx.goalLabels?.fm?.nome  || "Fundo de Maneio",  icon: ctx.goalLabels?.fm?.icon  || "🛡️", ativo: (ctx.fm_t ?? 15000) > 0 },
+      car: { nome: ctx.goalLabels?.car?.nome || "Poupança Veículo", icon: ctx.goalLabels?.car?.icon || "🚗", ativo: (ctx.car_t ?? 10000) > 0 },
+      cas: { nome: ctx.goalLabels?.cas?.nome || "Entrada Imóvel",   icon: ctx.goalLabels?.cas?.icon || "🏡", ativo: (ctx.casa_v ?? 300000) > 0, modoDireto: !!ctx.goalLabels?.cas?.modoDireto },
+    });
+  }, [ctx.planStartYear, ctx.planStartMonth, ctx.numFases, ctx.usarAno2026, ctx.f1_end_m, ctx.f2_end_m, ctx.f3_end_m, ctx.extraGoals, ctx.sal, ctx.desp, ctx.sp_pct, ctx.fm_t, ctx.car_t, ctx.casa_v, ctx.crypto_m, ctx.crypto_until_m, ctx.goalLabels]);
+
+  const location = useLocation();
+  const [mainTab, setMainTab] = useState(location.state?.tab === "compare" ? "compare" : "plan");
+  const [chartView, setChartView] = useState("stack");
+  const [showSliders, setShowSliders] = useState(false);
+  const [editorTab, setEditorTab] = useState("rendimento");
+  const [activePhaseEdit, setActivePhaseEdit] = useState(1);
+  const [sal_novo, setSalNovo] = useState(planConfig?.sal_novo ?? 0);
+  const [sal_novo_inicio, setSalNovoInicio] = useState(planConfig?.sal_novo_inicio ?? "");
+  const [sub_val, setSubVal] = useState(planConfig?.sub_val ?? 0);
+  const [sub_mes_1, setSubMes1] = useState(planConfig?.sub_mes_1 ?? 7);
+  const [sub_mes_2, setSubMes2] = useState(planConfig?.sub_mes_2 ?? 12);
+  const [gridFilterYr, setGridFilterYr] = useState("all");
+
+  const accumRealData = useMemo(() => {
+    const keys = Object.keys(realData || {}).map(Number).sort((a, b) => a - b);
+    const accum = {};
+    const ACCUM_KEYS = ["sp", "fm", "car", "cas", "crypto"];
+    keys.forEach((k, i) => {
+      accum[k] = { ...realData[k] };
+      ACCUM_KEYS.forEach(field => {
+        const prev = i > 0 ? (accum[keys[i - 1]]?.[field] ?? 0) : 0;
+        const cur = realData[k]?.[field];
+        accum[k][field] = cur != null ? prev + cur : null;
+      });
+    });
+    return accum;
+  }, [realData]);
+
+  const effectiveFmT = goalLabels.fm.ativo ? fm_t : 0;
+  const effectiveCarT = goalLabels.car.ativo ? car_t : 0;
+  const effectiveCasaV = goalLabels.cas.ativo ? casa_v : 0;
+  const effectiveCasaPct = goalLabels.cas.modoDireto ? 1 : casa_obj_pct;
+
+  const plan = useMemo(() => runPlan({
+    sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret,
+    numFases, usarAno2026, planStartYear, planStartMonth, extraGoals, f1_end_m, f2_end_m, f3_end_m,
+    fm_t: effectiveFmT, fm_26, fm_f1, fm_f2, fm_sub, car_t: effectiveCarT, ca_f3, casa_v: effectiveCasaV, cs_f3, cs_f4,
+    fire_desp, fire_desp2, fm_f2_thresh, casa_obj_pct: effectiveCasaPct,
+    car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3,
+    ppr_m: 0, ppr_ret: 0.02,
+    sal_novo, sal_novo_inicio, sub_val, sub_mes_1, sub_mes_2,
+  }), [sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret, numFases, usarAno2026, planStartYear, planStartMonth, extraGoals, f1_end_m, f2_end_m, f3_end_m, effectiveFmT, effectiveCarT, effectiveCasaV, fm_26, fm_f1, fm_f2, fm_sub, ca_f3, cs_f3, cs_f4, fire_desp, fire_desp2, fm_f2_thresh, effectiveCasaPct, car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3, sal_novo, sal_novo_inicio, sub_val, sub_mes_1, sub_mes_2]);
+
+  const planRealista = useMemo(() => runPlan({
+    sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret,
+    numFases, usarAno2026, planStartYear, planStartMonth, extraGoals, f1_end_m, f2_end_m, f3_end_m,
+    fm_t: effectiveFmT, fm_26, fm_f1, fm_f2, fm_sub, car_t: effectiveCarT, ca_f3, casa_v: effectiveCasaV, cs_f3, cs_f4,
+    fire_desp, fire_desp2, fm_f2_thresh, casa_obj_pct: effectiveCasaPct,
+    car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3,
+    ppr_m: 0, ppr_ret: 0.02,
+    sal_novo, sal_novo_inicio, sub_val, sub_mes_1, sub_mes_2,
+  }, accumRealData), [sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret, numFases, usarAno2026, planStartYear, planStartMonth, extraGoals, f1_end_m, f2_end_m, f3_end_m, effectiveFmT, effectiveCarT, effectiveCasaV, fm_26, fm_f1, fm_f2, fm_sub, ca_f3, cs_f3, cs_f4, fire_desp, fire_desp2, fm_f2_thresh, effectiveCasaPct, car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3, sal_novo, sal_novo_inicio, sub_val, sub_mes_1, sub_mes_2, accumRealData]);
+
+  const yearlyData = useMemo(() => {
+    const out = [];
+    for (let yr = 1; yr <= 34; yr++) {
+      const row = planRealista.monthly[Math.min(yr * 12, 417) - 1];
+      const age = idadeNoMes(row.m, ctx.birthYear || 2001, ctx.birthMonth || 8, planStartYear, planStartMonth);
+      out.push({ label: `${row.yr}`, age, yr, ...row });
+    }
+    return out;
+  }, [planRealista, ctx.birthYear, ctx.birthMonth, planStartYear, planStartMonth]);
+
+  const chartData = yearlyData.map(y => ({
+    label: `${y.age}a`, "S&P500": y.sp, "FM": y.fm, "Casa": y.cas, "Carro": y.car, "Riqueza": y.rich, "Livre": y.livre,
+  }));
+
+  const compareData = useMemo(() => Object.entries(accumRealData)
+    .filter(([, v]) => Object.values(v).some(x => x != null))
+    .map(([m, rv]) => {
+      const pm = plan.monthly[Number(m) - 1];
+      return {
+        m: Number(m),
+        label: mLabel(Number(m), planStartYear, planStartMonth),
+        "SP500 Plano": pm?.sp,   "SP500 Real": rv.sp,
+        "FM Plano":    pm?.fm,   "FM Real":    rv.fm,
+        "Carro Plano": pm?.car,  "Carro Real": rv.car,
+        "Casa Plano":  pm?.cas,  "Casa Real":  rv.cas,
+        "Livre Plano": pm?.livre,"Livre Real": rv.livre,
+        "Riqueza Plano": pm?.rich,
+        "Riqueza Real": (rv.sp ?? pm?.sp ?? 0) + (rv.fm ?? pm?.fm ?? 0) + (rv.car ?? pm?.car ?? 0) + (rv.cas ?? pm?.cas ?? 0),
+      };
+    }).sort((a, b) => a.m - b.m), [accumRealData, plan, planStartYear, planStartMonth]);
+
+  // Último mês com dados reais para o Resumo de Aderência
+  const latestComparison = compareData.length > 0 ? compareData[compareData.length - 1] : null;
+
+  // Fases da vida construídas dinamicamente consoante numFases (1 a 4) e objetivos ativos
+  const phasesTimeline = useMemo(() => {
+    const g1 = `${goalLabels.fm.icon} ${goalLabels.fm.nome}`;
+    const g2 = `${goalLabels.car.icon} ${goalLabels.car.nome}`;
+    const g3 = `${goalLabels.cas.icon} ${goalLabels.cas.nome}`;
+
+    const mkSplits = (pFm, pCar, pCas, faseNum = 1) => {
+      const list = [];
+      if (goalLabels.fm.ativo) list.push({ l: g1, pct: pFm, eur: sal * pFm, c: cCyan });
+      list.push({ l: "📈 S&P 500 (ETF)", pct: sp_pct, eur: sal * sp_pct, c: cOrange });
+      if (goalLabels.car.ativo) list.push({ l: g2, pct: pCar, eur: sal * pCar, c: cYellow });
+      if (goalLabels.cas.ativo) list.push({ l: g3, pct: pCas, eur: sal * pCas, c: cViolet });
+      (extraGoals || []).forEach(g => {
+        if (g && Number(g.alvo) > 0) {
+          const pct = Number(g[`pctF${faseNum}`] ?? g.pctMensal ?? 0) || 0;
+          list.push({ l: `${g.icon} ${g.nome}`, pct, eur: sal * pct, c: THEME.teal });
+        }
+      });
+      return list;
+    };
+
+    const cards = [];
+
+    if (numFases === 1) {
+      cards.push({
+        id: "f1_unica",
+        badge: "FASE ÚNICA · PLANO LINEAR CONTÍNUO",
+        title: "Alocação Mensal Constante até Concluir Cada Objetivo",
+        trigger: `Vigora continuamente desde ${mLabel(1, planStartYear, planStartMonth)}`,
+        endMilestone: `FIRE previsto: ${plan.ms?.fnc?.date ?? "—"}`,
+        color: cCyan,
+        splits: mkSplits(fm_f1, car_f1, casa_f1, 1),
+        note: crypto_m > 0 && crypto_until_m > 0
+          ? `+ €${crypto_m}/mês em Cripto até ${mLabel(crypto_until_m, planStartYear, planStartMonth)} (mês #${crypto_until_m}). Quando um objetivo atinge 100%, deixa de descontar.`
+          : "Quando cada objetivo atinge 100%, para automaticamente.",
+      });
+      return cards;
+    }
+
+    if (numFases === 4 && usarAno2026 && planStartYear === 2026 && planStartMonth === 4) {
+      cards.push({
+        id: "2026",
+        badge: "FASE 0 · ANO DE ARRANQUE (2026)",
+        title: "Construção Acelerada de Liquidez",
+        trigger: "Vigora durante 2026 (Abr–Dez 2026)",
+        endMilestone: "Jan 2027",
+        color: cYellow,
+        splits: mkSplits(fm_26, car_f1, casa_f1, 1),
+        note: crypto_m > 0 && crypto_until_m > 0
+          ? `+ €${crypto_m}/mês em Cripto (até ${mLabel(crypto_until_m, planStartYear, planStartMonth)}, mês #${crypto_until_m}) · ${pp(fm_sub)} dos subsídios vão para ${goalLabels.fm.nome}`
+          : `${pp(fm_sub)} dos subsídios vão para ${goalLabels.fm.nome}`,
+      });
+    }
+
+    const f1EndText = f1_end_m > 0
+      ? `Termina no fim do Mês #${f1_end_m} (${mLabel(f1_end_m, planStartYear, planStartMonth)})`
+      : numFases === 4
+        ? `Termina ao atingir ${pp(fm_f2_thresh)} de ${goalLabels.fm.nome} (${ff(effectiveFmT * fm_f2_thresh)})`
+        : `Termina ao concluir 100% de ${goalLabels.fm.nome} (${ff(effectiveFmT)})`;
+
+    cards.push({
+      id: "f1",
+      badge: "FASE 1 · PRIORIDADE #1",
+      title: numFases === 4 && goalLabels.fm.ativo
+        ? `${goalLabels.fm.nome} até ${pp(fm_f2_thresh)} (${ff(effectiveFmT * fm_f2_thresh)})`
+        : goalLabels.fm.ativo ? `Concluir ${goalLabels.fm.nome} (${ff(effectiveFmT)})` : "Acumulação Inicial",
+      trigger: (numFases === 4 && usarAno2026 && planStartYear === 2026 && planStartMonth === 4) ? "De Jan 2027 até fim da Fase 1" : `Desde ${mLabel(1, planStartYear, planStartMonth)}`,
+      endMilestone: f1EndText,
+      color: cCyan,
+      splits: mkSplits(fm_f1, car_f1, casa_f1, 1),
+      note: "Foco na reserva prioritária mantendo o aporte no S&P 500.",
+    });
+
+    if (numFases === 2) {
+      cards.push({
+        id: "f2_2",
+        badge: "FASE 2 · ACELERAÇÃO & METAS FINAIS",
+        title: `${goalLabels.fm.nome} Concluído → Foco Metas & S&P 500`,
+        trigger: f1_end_m > 0 ? `Após Mês #${f1_end_m} (${mLabel(f1_end_m + 1, planStartYear, planStartMonth)})` : `Assim que ${goalLabels.fm.nome} = ${ff(effectiveFmT)}`,
+        endMilestone: `FIRE previsto: ${plan.ms?.fnc?.date ?? "—"}`,
+        color: THEME.teal,
+        splits: mkSplits(0, ca_f3, cs_f4, 2),
+        note: "Redireciona a poupança para os restantes objetivos e S&P 500.",
+      });
+      return cards;
+    }
+
+    if (numFases === 3) {
+      cards.push({
+        id: "f2_3",
+        badge: "FASE 2 · OBJETIVO #2",
+        title: goalLabels.car.ativo ? `Foco em ${goalLabels.car.nome} (${ff(effectiveCarT)})` : "Fase Intermédia",
+        trigger: f1_end_m > 0 ? `Após Mês #${f1_end_m}` : `Quando ${goalLabels.fm.nome} está completo`,
+        endMilestone: f2_end_m > 0 ? `Termina após Mês #${f2_end_m} (${mLabel(f2_end_m, planStartYear, planStartMonth)})` : (plan.ms?.car ? `${goalLabels.car.nome} em ${plan.ms.car.date}` : "—"),
+        color: cOrange,
+        splits: mkSplits(0, ca_f3, cs_f3, 2),
+        note: `Subsídios reforçam ${goalLabels.car.nome} e ${goalLabels.cas.nome}.`,
+      });
+      cards.push({
+        id: "f3_3",
+        badge: "FASE 3 · OBJETIVO FINAL & FIRE",
+        title: goalLabels.cas.ativo ? `${goalLabels.cas.nome} (${ff(plan.cs_obj)}) & S&P 500` : "Acumulação Pura S&P 500",
+        trigger: f2_end_m > 0 ? `Após Mês #${f2_end_m}` : "Quando Objetivos #1 e #2 estão completos",
+        endMilestone: plan.ms?.cas ? `${goalLabels.cas.nome} em ${plan.ms.cas.date}` : `FIRE ${plan.ms?.fnc?.date ?? "—"}`,
+        color: cRose,
+        splits: mkSplits(0, 0, cs_f4, 3),
+        note: "Reta final até à independência financeira.",
+      });
+      return cards;
+    }
+
+    // numFases === 4
+    cards.push(
+      {
+        id: "f2",
+        badge: "FASE 2 · TRANSIÇÃO DE OBJETIVOS",
+        title: `${goalLabels.fm.nome} até 100% (${ff(effectiveFmT)}) + Aceleração`,
+        trigger: f1_end_m > 0 ? `Após Mês #${f1_end_m}` : `Quando ${goalLabels.fm.nome} atinge ${ff(effectiveFmT * fm_f2_thresh)}`,
+        endMilestone: f2_end_m > 0 ? `Termina em Mês #${f2_end_m} (${mLabel(f2_end_m, planStartYear, planStartMonth)})` : (plan.ms?.fm ? `100% em ${plan.ms.fm.date} (${plan.ms.fm.age}a)` : "—"),
+        color: THEME.teal,
+        splits: mkSplits(fm_f2, car_f2, casa_f2, 2),
+        note: "Reduz esforço no Objetivo #1 e acelera os objetivos seguintes.",
+      },
+      {
+        id: "f3",
+        badge: `FASE 3 · FOCO ${goalLabels.car.nome.toUpperCase()}`,
+        title: `${goalLabels.fm.nome} Concluído → ${goalLabels.car.nome} (${ff(effectiveCarT)})`,
+        trigger: f2_end_m > 0 ? `Após Mês #${f2_end_m}` : `Assim que ${goalLabels.fm.nome} = ${ff(effectiveFmT)}`,
+        endMilestone: f3_end_m > 0 ? `Termina em Mês #${f3_end_m} (${mLabel(f3_end_m, planStartYear, planStartMonth)})` : (plan.ms?.car ? `100% em ${plan.ms.car.date} (${plan.ms.car.age}a)` : "—"),
+        color: cOrange,
+        splits: mkSplits(0, ca_f3, cs_f3, 3),
+        note: `Subsídios: ${pp(car_sub_lo)} ${goalLabels.car.nome} + ${pp(casa_sub_f3)} ${goalLabels.cas.nome}.`,
+      },
+      {
+        id: "f4",
+        badge: `FASE 4 · ${goalLabels.cas.nome.toUpperCase()} & FIRE`,
+        title: `${goalLabels.cas.nome} (${ff(plan.cs_obj)}) & Juro Composto S&P 500`,
+        trigger: f3_end_m > 0 ? `Após Mês #${f3_end_m}` : `Quando ${goalLabels.fm.nome} + ${goalLabels.car.nome} estão completos`,
+        endMilestone: plan.ms?.cas ? `100% em ${plan.ms.cas.date} (${plan.ms.cas.age}a)` : "—",
+        color: cRose,
+        splits: mkSplits(0, 0, cs_f4, 4),
+        note: `Após atingir ${ff(plan.cs_obj)}, foco em acumulação patrimonial pura.`,
+      }
+    );
+    return cards;
+  }, [numFases, usarAno2026, planStartYear, planStartMonth, f1_end_m, f2_end_m, f3_end_m, goalLabels, extraGoals, sal, fm_26, sp_pct, car_f1, casa_f1, crypto_m, crypto_until_m, fm_sub, fm_f2_thresh, effectiveFmT, plan, fm_f1, fm_f2, car_f2, casa_f2, effectiveCarT, ca_f3, cs_f3, car_sub_lo, casa_sub_f3, cs_f4, cYellow, cOrange, cCyan, cViolet, cRose]);
+
+  const yearsList = useMemo(() => {
+    const s = new Set(planRealista.monthly.map(r => r.yr));
+    return Array.from(s);
+  }, [planRealista]);
+
+  const filteredMonthlyRows = useMemo(() => {
+    if (gridFilterYr === "all") return planRealista.monthly.filter((_, idx) => idx % 3 === 0 || idx < 24);
+    return planRealista.monthly.filter(r => String(r.yr) === String(gridFilterYr));
+  }, [planRealista, gridFilterYr]);
+
+  return (
+    <div style={{ padding: `${T.sp(28)}px ${T.sp(36)}px`, maxWidth: 1480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 22, minHeight: "100vh" }}>
+      <style>{`
+        .tab-btn { background:transparent; border:1px solid ${cSub}30; border-radius:10px; color:${cSub}; cursor:pointer; font-family:'Syne',sans-serif; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; padding:9px 16px; transition:all 0.2s; }
+        .tab-btn:hover { color:${cText}; background:${cSub}15; border-color:${cSub}40; }
+        .tab-btn.on.cyan   { background:rgba(0,245,212,0.12);  border-color:#00f5d4; color:#00f5d4; }
+        .tab-btn.on.purple { background:rgba(155,93,229,0.14); border-color:#9b5de5; color:#9b5de5; }
+        .sec-title { font-size:12px; color:${cText}; font-weight:800; text-transform:uppercase; letter-spacing:0.09em; margin-bottom:16px; font-family:'Syne',sans-serif; }
+      `}</style>
+
+      {/* ── HEADER & NAVEGAÇÃO DO PLANO ─────────────────────────────────── */}
+      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: 16 }}>
+        <PageHeader eyebrow="Arquitetura Estratégica & Execução" title="O MEU PLANO" size={48} />
+        <VeltroTabs
+          active={mainTab}
+          onChange={setMainTab}
+          tabs={[
+            { id: "plan", label: "◈ Arquitetura & Fases" },
+            { id: "compare", label: `⚖️ Real vs. Plano (${compareData.length}m)` },
+            { id: "grid", label: "📅 Projeção (417 Meses)" },
+          ]}
+        />
+      </div>
+
+      {/* ══════════════════════════════════════════════════════════════════
+          ABA 1: ARQUITETURA & FASES DO PLANO (NARRATIVA VISUAL)
+         ══════════════════════════════════════════════════════════════════ */}
+      {mainTab === "plan" && (
+        <>
+          {/* 1.1 RESUMO EXECUTIVO DAS REGRAS DO JOGO (DINÂMICO CONSOANTE OBJETIVOS ATIVOS) */}
+          {(() => {
+            const topCards = [
+              { l: "Salário Base & Crescimento", v: ff(sal), sub: `+${pp(grow)}/ano · Despesa fixa: ${ff(desp)}`, c: cCyan },
+            ];
+            if (goalLabels.fm.ativo) {
+              topCards.push({ l: `Meta · ${goalLabels.fm.icon} ${goalLabels.fm.nome}`, v: ff(effectiveFmT), sub: `Concluído em: ${plan.ms?.fm?.date ?? "—"} (${plan.ms?.fm?.age ?? "—"}a)`, c: cViolet });
+            }
+            if (goalLabels.car.ativo) {
+              topCards.push({ l: `Meta · ${goalLabels.car.icon} ${goalLabels.car.nome}`, v: ff(effectiveCarT), sub: `Concluído em: ${plan.ms?.car?.date ?? "—"} (${plan.ms?.car?.age ?? "—"}a)`, c: cOrange });
+            }
+            if (goalLabels.cas.ativo) {
+              topCards.push({
+                l: `Meta · ${goalLabels.cas.icon} ${goalLabels.cas.nome}`,
+                v: ff(plan.cs_obj),
+                sub: goalLabels.cas.modoDireto ? `Concluído: ${plan.ms?.cas?.date ?? "—"}` : `Imóvel ${fmt(effectiveCasaV)} · Concluído: ${plan.ms?.cas?.date ?? "—"}`,
+                c: cYellow,
+              });
+            }
+            (plan.ms?.extraGoals || []).forEach(eg => {
+              topCards.push({
+                l: `Extra · ${eg.icon} ${eg.nome}`,
+                v: ff(eg.alvo),
+                sub: `${pp(eg.pctMensal)}/mês · Meta: ${eg.date}${eg.age ? ` (${eg.age}a)` : ""}`,
+                c: THEME.teal,
+              });
+            });
+            topCards.push({ l: "Motor S&P 500 + Cripto", v: `${pp(sp_pct)} + ${ff(crypto_m)}`, sub: `Início ${mLabel(1, planStartYear, planStartMonth)} · Cripto até ${crypto_until_m === 0 ? "Desativado" : mLabel(crypto_until_m, planStartYear, planStartMonth)} · ${plan.final?.yr || planStartYear + 34}: ${fmt(plan.final.rich)}`, c: THEME.teal });
+
+            return (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(195px, 1fr))", gap: 14 }}>
+                {topCards.map((k, i) => (
+                  <Card key={i} style={{ padding: 18 }}>
+                    <div style={{ fontSize: 9, color: cSub, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>{k.l}</div>
+                    <div className="font-syne" style={{ fontSize: 21, fontWeight: 900, color: k.c, marginTop: 6 }}><span className="money-blur">{k.v}</span></div>
+                    <div style={{ fontSize: 10, color: cSub, marginTop: 4 }}>{k.sub}</div>
+                  </Card>
+                ))}
+              </div>
+            );
+          })()}
+
+          {/* 1.2 MAPA VISUAL DAS 5 FASES DO PLANO */}
+          <Card style={{ padding: 26 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18, flexWrap: "wrap", gap: 12 }}>
+              <div>
+                <div className="sec-title" style={{ marginBottom: 4 }}>
+                  📐 Como Funciona o Teu Plano — Alocação Automática por Fase da Vida
+                </div>
+                <div style={{ fontSize: 11, color: cSub }}>
+                  À medida que cada meta atinge 100%, o plano redireciona automaticamente a percentagem do teu salário para o objetivo seguinte.
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  className="tab-btn purple on"
+                  onClick={() => window.dispatchEvent(new CustomEvent("show-onboarding"))}
+                >
+                  🧙 Assistente Passo-a-Passo (Idade & Plano)
+                </button>
+                <button
+                  className={`tab-btn cyan ${showSliders ? "on" : ""}`}
+                  onClick={() => setShowSliders(s => !s)}
+                >
+                  {showSliders ? "✕ Fechar Editor" : "⚙️ Editar Plano"}
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
+              {phasesTimeline.map((ph, idx) => {
+                const totalPct = ph.splits.reduce((s, x) => s + x.pct, 0);
+                return (
+                  <div
+                    key={ph.id}
+                    style={{
+                      background: "rgba(255,255,255,0.02)",
+                      border: `1px solid ${ph.color}35`,
+                      borderRadius: 14,
+                      padding: 16,
+                      display: "flex",
+                      flexDirection: "column",
+                      justifyContent: "space-between",
+                      position: "relative",
+                    }}
+                  >
+                    <div>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                        <span style={{ fontSize: 9, fontWeight: 800, color: ph.color, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                          {ph.badge}
+                        </span>
+                        <span style={{ fontSize: 10, fontWeight: 900, color: cSub }}>#{idx + 1}</span>
+                      </div>
+
+                      <div className="font-syne" style={{ fontSize: 13, fontWeight: 800, color: cText, lineHeight: 1.35, marginBottom: 6 }}>
+                        {ph.title}
+                      </div>
+                      <div style={{ fontSize: 10, color: cSub, marginBottom: 12 }}>
+                        ⏱️ {ph.trigger}
+                      </div>
+
+                      {/* Barra empilhada da alocação salarial */}
+                      <div style={{ height: 8, background: "rgba(255,255,255,0.06)", borderRadius: 4, overflow: "hidden", display: "flex", marginBottom: 12 }}>
+                        {ph.splits.filter(s => s.pct > 0).map((s, si) => (
+                          <div key={si} style={{ width: `${Math.min(100, s.pct * 100)}%`, background: s.c, height: "100%" }} title={`${s.l}: ${pp(s.pct)}`} />
+                        ))}
+                      </div>
+
+                      {/* Lista de baldes */}
+                      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                        {ph.splits.map((s, si) => (
+                          <div key={si} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11 }}>
+                            <span style={{ color: s.pct > 0 ? cText : cSub, display: "flex", alignItems: "center", gap: 6 }}>
+                              <span style={{ width: 6, height: 6, borderRadius: "50%", background: s.c }} />
+                              {s.l}
+                            </span>
+                            <span className="font-syne" style={{ fontWeight: 800, color: s.pct > 0 ? s.c : cSub }}>
+                              {pp(s.pct)} <span style={{ fontSize: 9, fontWeight: 600, color: cSub }}>({ff(s.eur)})</span>
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div style={{ marginTop: 14, paddingTop: 10, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginBottom: 4 }}>
+                        <span style={{ color: cSub, fontWeight: 700 }}>Taxa Alocada:</span>
+                        <span className="font-syne" style={{ fontWeight: 900, color: ph.color }}>{pp(totalPct)} do salário</span>
+                      </div>
+                      <div style={{ fontSize: 9, color: cSub, lineHeight: 1.4 }}>{ph.note}</div>
+                      <div style={{ fontSize: 10, fontWeight: 800, color: ph.color, marginTop: 6 }}>🏁 {ph.endMilestone}</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+
+          {/* 1.3 CONSTRUTOR E EDITOR UNIVERSAL DO PLANO (MODAL COM 4 SEPARADORES) */}
+          {showSliders && (
+            <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.78)", backdropFilter: "blur(6px)", zIndex: 3000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }} onClick={() => setShowSliders(false)}>
+            <Card style={{ padding: 24, border: `1px solid ${cCyan}50`, width: "min(1040px, 95vw)", maxHeight: "88vh", display: "flex", flexDirection: "column", overflow: "hidden" }} onClick={e => e.stopPropagation()}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 14, paddingBottom: 12, borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+                <div>
+                  <div className="sec-title" style={{ color: cCyan, marginBottom: 4 }}>⚙️ Editor do Plano & Regras</div>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+                    {[
+                      { id: "rendimento", label: "1. Rendimento & Subsídios" },
+                      { id: "metas", label: "2. Metas & Objetivos" },
+                      { id: "investimentos", label: "3. S&P 500 & Cripto" },
+                      { id: "fases", label: "4. Fases & Regras" },
+                    ].map(t => (
+                      <button
+                        key={t.id}
+                        className={`tab-btn ${editorTab === t.id ? "cyan on" : ""}`}
+                        onClick={() => setEditorTab(t.id)}
+                        style={{ fontSize: 11, padding: "6px 12px" }}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <button className="tab-btn" onClick={() => setShowSliders(false)}>✕ Fechar</button>
+                </div>
+              </div>
+              <div style={{ flex: 1, overflowY: "auto", paddingRight: 6 }}>
+              {editorTab === "fases" && (<>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 16, marginBottom: 20, paddingBottom: 16, borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+                <div>
+                  <div style={{ fontSize: 11, color: cSub }}>
+                    Escolhe um perfil base ou ajusta os parâmetros nos separadores acima e clica em <strong style={{ color: cText }}>Guardar como Meu Plano Oficial</strong>.
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  <button
+                    className="tab-btn"
+                    onClick={() => {
+                      setFmT(10000); setCarT(8000); setCasaV(220000); setCasaObjPct(0.15);
+                      setSpPct(0.10); setCryptoM(0); setCryptoUntilM(0);
+                      setFm26(0.30); setFmF1(0.45); setCarF1(0.05); setCasaF1(0.05);
+                    }}
+                  >🛡️ Perfil Conservador (Sem Cripto)</button>
+                  <button
+                    className="tab-btn"
+                    onClick={() => {
+                      setSal(1250); setGrow(0.02); setDesp(500);
+                      setSpPct(0.10); setSpRet(0.10); setCryptoM(250); setCryptoUntilM(9); setCryptoRet(0);
+                      setFmT(15000); setCarT(10000); setCasaV(300000); setCasaObjPct(0.13);
+                      setFm26(0.20); setFmF1(0.40); setFmF2(0.20); setFmSub(0.80);
+                      setCaF3(0.15); setCsF3(0.20); setCsF4(0.35);
+                    }}
+                  >⚡ Perfil Equilibrado (Veltro Base)</button>
+                  <button
+                    className="tab-btn"
+                    onClick={() => {
+                      setSpPct(0.20); setCryptoM(150); setCryptoUntilM(36);
+                      setFmT(9000); setCarT(5000); setCasaObjPct(0.10);
+                      setCsF4(0.40);
+                    }}
+                  >🚀 Perfil FIRE Agressivo</button>
+                  <button
+                    className="tab-btn cyan on"
+                    disabled={saveStatus === "saving"}
+                    onClick={() => savePlanConfig && savePlanConfig({
+                      numFases, usarAno2026, goalLabels,
+                      planStartYear: Number(planStartYear), planStartMonth: Number(planStartMonth),
+                      extraGoals, f1_end_m: Number(f1_end_m), f2_end_m: Number(f2_end_m), f3_end_m: Number(f3_end_m),
+                      sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret,
+                      fm_t: effectiveFmT, fm_26, fm_f1, fm_f2, fm_sub,
+                      car_t: effectiveCarT, ca_f3,
+                      casa_v: effectiveCasaV, cs_f3, cs_f4,
+                      fire_desp, fire_desp2, fm_f2_thresh, casa_obj_pct: effectiveCasaPct,
+                      car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3,
+                    })}
+                  >
+                    {saveStatus === "saving" ? "A guardar…" : saveStatus === "saved" ? "✓ Plano Oficial Guardado!" : "💾 Guardar como Meu Plano Oficial"}
+                  </button>
+                </div>
+              </div>
+
+              {/* BARRA DE ESCOLHA DO NÚMERO DE FASES (1 A 4), DATA DE INÍCIO & OBJETIVOS */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 0.75fr 1.25fr", gap: 16, marginBottom: 14 }}>
+                <div style={{ background: "rgba(255,255,255,0.03)", padding: 14, borderRadius: 12, border: "1px solid rgba(255,255,255,0.06)" }}>
+                  <div style={{ fontSize: 10, fontWeight: 800, color: cCyan, textTransform: "uppercase", marginBottom: 8 }}>
+                    🔢 Quantas Fases queres no teu Plano?
+                  </div>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {[
+                      { n: 1, l: "1 Fase (Linear Simples)" },
+                      { n: 2, l: "2 Fases" },
+                      { n: 3, l: "3 Fases" },
+                      { n: 4, l: "4 Fases (Progressivo)" },
+                    ].map(opt => (
+                      <button
+                        key={opt.n}
+                        className={`tab-btn cyan ${numFases === opt.n ? "on" : ""}`}
+                        style={{ padding: "6px 12px", fontSize: 10 }}
+                        onClick={() => setNumFases(opt.n)}
+                      >{opt.l}</button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ background: "rgba(255,255,255,0.03)", padding: 14, borderRadius: 12, border: "1px solid rgba(255,255,255,0.06)" }}>
+                  <div style={{ fontSize: 10, fontWeight: 800, color: THEME.teal, textTransform: "uppercase", marginBottom: 8 }}>
+                    📅 Início do Plano (Mês #1 = {mLabel(1, planStartYear, planStartMonth)})
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                    <select
+                      value={planStartMonth}
+                      onChange={e => setPlanStartMonth(Number(e.target.value))}
+                      style={{ background: "rgba(0,0,0,0.4)", border: "1px solid rgba(255,255,255,0.12)", color: cText, borderRadius: 8, padding: "6px 8px", fontSize: 11, fontWeight: 700 }}
+                    >
+                      {MO.map((mName, idx) => <option key={idx + 1} value={idx + 1}>{idx + 1} — {mName}</option>)}
+                    </select>
+                    <input
+                      type="number" min={2020} max={2040} value={planStartYear}
+                      onChange={e => setPlanStartYear(Number(e.target.value))}
+                      style={{ background: "rgba(0,0,0,0.4)", border: "1px solid rgba(255,255,255,0.12)", color: cCyan, borderRadius: 8, padding: "6px 8px", fontSize: 12, fontWeight: 800 }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ background: "rgba(255,255,255,0.03)", padding: 14, borderRadius: 12, border: "1px solid rgba(255,255,255,0.06)" }}>
+                  <div style={{ fontSize: 10, fontWeight: 800, color: cYellow, textTransform: "uppercase", marginBottom: 8 }}>
+                    🎯 Objetivos Principais (Ativar / Remover / Renomear)
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
+                    {[
+                      { k: "fm", c: cCyan },
+                      { k: "car", c: cOrange },
+                      { k: "cas", c: cYellow },
+                    ].map(({ k, c }) => (
+                      <div key={k} style={{ display: "flex", alignItems: "center", gap: 4, background: "rgba(0,0,0,0.35)", padding: "5px 8px", borderRadius: 8, border: `1px solid ${goalLabels[k].ativo ? c + "50" : "rgba(255,255,255,0.08)"}` }}>
+                        <input
+                          value={goalLabels[k].icon}
+                          onChange={e => setGoalLabels(p => ({ ...p, [k]: { ...p[k], icon: e.target.value } }))}
+                          style={{ width: 26, background: "transparent", border: "none", color: cText, fontSize: 13, textAlign: "center" }}
+                        />
+                        <input
+                          value={goalLabels[k].nome}
+                          disabled={!goalLabels[k].ativo}
+                          onChange={e => setGoalLabels(p => ({ ...p, [k]: { ...p[k], nome: e.target.value } }))}
+                          style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", color: goalLabels[k].ativo ? cText : cSub, fontSize: 11, fontWeight: 700 }}
+                        />
+                        <button
+                          onClick={() => setGoalLabels(p => ({ ...p, [k]: { ...p[k], ativo: !p[k].ativo } }))}
+                          title={goalLabels[k].ativo ? "Remover este objetivo" : "Ativar este objetivo"}
+                          style={{ background: "transparent", border: "none", color: goalLabels[k].ativo ? cRose : THEME.teal, fontSize: 10, fontWeight: 900, cursor: "pointer" }}
+                        >
+                          {goalLabels[k].ativo ? "✕" : "+"}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              </>)}
+
+              {/* ALTERAÇÃO SALARIAL FUTURA & SUBSÍDIOS */}
+              {editorTab === "rendimento" && (
+              <div style={{ background: "rgba(255,255,255,0.02)", border: `1px solid ${THEME.border}`, borderRadius: 12, padding: 14, marginBottom: 18 }}>
+                <div style={{ fontSize: 10, fontWeight: 800, color: cCyan, textTransform: "uppercase", marginBottom: 10 }}>
+                  📅 Alteração Salarial Futura & Subsídios (Opcional)
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+                  <div>
+                    <div style={{ fontSize: 9, color: THEME.textMuted, marginBottom: 4 }}>Novo Salário Líquido (€)</div>
+                    <input type="number" min={0} step={10} placeholder="ex: 1380" value={sal_novo || ""} onChange={e => setSalNovo(Number(e.target.value) || 0)} style={{ width: "100%", padding: "6px 8px", borderRadius: 6, border: `1px solid ${THEME.border}`, background: THEME.bgInput, color: THEME.text, fontSize: 12 }} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 9, color: THEME.textMuted, marginBottom: 4 }}>Início (AAAA-MM)</div>
+                    <input type="text" placeholder="ex: 2027-01" value={sal_novo_inicio} onChange={e => setSalNovoInicio(e.target.value.trim())} style={{ width: "100%", padding: "6px 8px", borderRadius: 6, border: `1px solid ${THEME.border}`, background: THEME.bgInput, color: THEME.text, fontSize: 12 }} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 9, color: THEME.textMuted, marginBottom: 4 }}>Valor Líquido Subsídio (€)</div>
+                    <input type="number" min={0} step={10} placeholder="0 = igual ao salário" value={sub_val || ""} onChange={e => setSubVal(Number(e.target.value) || 0)} style={{ width: "100%", padding: "6px 8px", borderRadius: 6, border: `1px solid ${THEME.border}`, background: THEME.bgInput, color: THEME.text, fontSize: 12 }} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 9, color: THEME.textMuted, marginBottom: 4 }}>Mês Subsídio 1 (1–12)</div>
+                    <input type="number" min={1} max={12} value={sub_mes_1} onChange={e => setSubMes1(Math.min(12, Math.max(1, Number(e.target.value) || 7)))} style={{ width: "100%", padding: "6px 8px", borderRadius: 6, border: `1px solid ${THEME.border}`, background: THEME.bgInput, color: THEME.text, fontSize: 12 }} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 9, color: THEME.textMuted, marginBottom: 4 }}>Mês Subsídio 2 (1–12)</div>
+                    <input type="number" min={1} max={12} value={sub_mes_2} onChange={e => setSubMes2(Math.min(12, Math.max(1, Number(e.target.value) || 12)))} style={{ width: "100%", padding: "6px 8px", borderRadius: 6, border: `1px solid ${THEME.border}`, background: THEME.bgInput, color: THEME.text, fontSize: 12 }} />
+                  </div>
+                </div>
+              </div>
+              )}
+
+              {/* OBJETIVOS EXTRA ILIMITADOS NO CONSTRUTOR */}
+              {editorTab === "metas" && (
+              <div style={{ background: "rgba(255,255,255,0.02)", border: `1px dashed ${cCyan}40`, borderRadius: 12, padding: 14, marginBottom: 18 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                  <div style={{ fontSize: 10, fontWeight: 800, color: cCyan, textTransform: "uppercase" }}>
+                    ➕ Objetivos Extra Personalizados ({extraGoals.length}) — Além dos 3 Principais
+                  </div>
+                  <button
+                    className="tab-btn cyan on"
+                    style={{ padding: "6px 12px", fontSize: 10 }}
+                    onClick={() => setExtraGoals(prev => [...prev, { id: `extra_${Date.now()}`, icon: "🎯", nome: `Objetivo #${prev.length + 1}`, alvo: 3000, pctMensal: 0.05, pctF1: 0.05, pctF2: 0.05, pctF3: 0.05, pctF4: 0.05 }])}
+                  >
+                    + Adicionar Novo Objetivo
+                  </button>
+                </div>
+                {extraGoals.length > 0 && (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 10, marginTop: 12 }}>
+                    {extraGoals.map(g => (
+                      <div key={g.id} style={{ background: "rgba(0,0,0,0.3)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, padding: 12 }}>
+                        <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 8 }}>
+                          <input
+                            value={g.icon}
+                            onChange={e => setExtraGoals(prev => prev.map(x => x.id === g.id ? { ...x, icon: e.target.value } : x))}
+                            style={{ width: 32, background: "rgba(255,255,255,0.05)", border: "none", borderRadius: 6, textAlign: "center", color: cText, fontSize: 14 }}
+                          />
+                          <input
+                            value={g.nome}
+                            onChange={e => setExtraGoals(prev => prev.map(x => x.id === g.id ? { ...x, nome: e.target.value } : x))}
+                            style={{ flex: 1, minWidth: 0, background: "rgba(255,255,255,0.05)", border: "none", borderRadius: 6, padding: "4px 8px", color: cText, fontSize: 11, fontWeight: 700 }}
+                          />
+                          <button
+                            onClick={() => setExtraGoals(prev => prev.filter(x => x.id !== g.id))}
+                            style={{ background: "transparent", border: `1px solid ${cRose}`, color: cRose, borderRadius: 6, padding: "2px 6px", fontSize: 9, fontWeight: 800, cursor: "pointer" }}
+                          >✕</button>
+                        </div>
+                        <Slider label="Valor Alvo (€)" value={g.alvo} min={500} max={50000} step={250} onChange={v => setExtraGoals(prev => prev.map(x => x.id === g.id ? { ...x, alvo: v } : x))} fmtFn={ff} color={cCyan} />
+                        <Slider label={`Alocação base (${ff(sal * g.pctMensal)}/mês)`} value={g.pctMensal} min={0.01} max={0.30} step={0.01} onChange={v => setExtraGoals(prev => prev.map(x => x.id === g.id ? { ...x, pctMensal: v, pctF1: v, pctF2: v, pctF3: v, pctF4: v } : x))} fmtFn={pp} color={THEME.teal} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              )}
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 18, marginBottom: 20 }}>
+                {editorTab === "rendimento" && (
+                <div style={{ background: "rgba(255,255,255,0.02)", padding: 16, borderRadius: 12, border: "1px solid rgba(255,255,255,0.05)" }}>
+                  <div style={{ fontSize: 10, fontWeight: 800, color: cCyan, textTransform: "uppercase", marginBottom: 12 }}>Rendimento & Despesa Base</div>
+                  <Slider label="Salário Base Líquido" value={sal} min={600} max={8000} step={25} onChange={setSal} fmtFn={ff} color={cCyan} />
+                  <Slider label="Crescimento Salarial/Ano" value={grow} min={0} max={0.12} step={0.005} onChange={setGrow} fmtFn={pp} color={cCyan} />
+                  <Slider label="Despesas Operacionais Alvo" value={desp} min={250} max={4000} step={25} onChange={setDesp} fmtFn={ff} color={cRose} />
+                  <Slider label="Despesa Mensal no FIRE (s/ Casa)" value={fire_desp} min={400} max={4000} step={50} onChange={setFireDesp} fmtFn={ff} color={cRose} />
+                  <Slider label="Despesa Mensal no FIRE (c/ Casa)" value={fire_desp2} min={300} max={3500} step={50} onChange={setFireDesp2} fmtFn={ff} color={cRose} />
+                </div>
+                )}
+
+                {editorTab === "investimentos" && (
+                <div style={{ background: "rgba(255,255,255,0.02)", padding: 16, borderRadius: 12, border: "1px solid rgba(255,255,255,0.05)" }}>
+                  <div style={{ fontSize: 10, fontWeight: 800, color: cOrange, textTransform: "uppercase", marginBottom: 12 }}>S&P 500 & Horizonte Cripto</div>
+                  <Slider label="Aporte S&P 500 (% Salário)" value={sp_pct} min={0.00} max={0.50} step={0.01} onChange={setSpPct} fmtFn={pp} color={cOrange} />
+                  <Slider label="Retorno Anual S&P 500" value={sp_ret} min={0.03} max={0.15} step={0.005} onChange={setSpRet} fmtFn={pp} color={cOrange} />
+                  <Slider label="Aporte Mensal Cripto (€)" value={crypto_m} min={0} max={1000} step={25} onChange={setCryptoM} fmtFn={ff} color={cViolet} />
+                  <Slider
+                    label={`Investir em Cripto até Mês #${crypto_until_m} (${crypto_until_m === 0 ? "Nunca" : mLabel(crypto_until_m, planStartYear, planStartMonth)})`}
+                    value={crypto_until_m}
+                    min={0}
+                    max={120}
+                    step={1}
+                    onChange={setCryptoUntilM}
+                    fmtFn={v => v === 0 ? "0m (Off)" : `Mês ${v} (${mLabel(v, planStartYear, planStartMonth)})`}
+                    color={cViolet}
+                  />
+                  <Slider label="Crescimento Anual Cripto" value={crypto_ret} min={0} max={0.20} step={0.01} onChange={setCryptoRet} fmtFn={pp} color={cViolet} />
+                </div>
+                )}
+
+                {editorTab === "metas" && (
+                <div style={{ background: "rgba(255,255,255,0.02)", padding: 16, borderRadius: 12, border: "1px solid rgba(255,255,255,0.05)" }}>
+                  <div style={{ fontSize: 10, fontWeight: 800, color: cYellow, textTransform: "uppercase", marginBottom: 12 }}>Metas Patrimoniais (0 € = Desativar)</div>
+                  <Slider label="Meta Fundo de Maneio" value={fm_t} min={0} max={40000} step={500} onChange={setFmT} fmtFn={ff} color={cYellow} />
+                  <Slider label="Meta Poupança Veículo" value={car_t} min={0} max={40000} step={500} onChange={setCarT} fmtFn={ff} color={cYellow} />
+                  <Slider label="Valor Total do Imóvel" value={casa_v} min={0} max={800000} step={10000} onChange={setCasaV} fmtFn={v => `€${(v / 1000).toFixed(0)}k`} color={cYellow} />
+                  <Slider label={`Entrada + Impostos Casa (${ff(casa_v * casa_obj_pct)})`} value={casa_obj_pct} min={0.05} max={0.40} step={0.01} onChange={setCasaObjPct} fmtFn={pp} color={cYellow} />
+                </div>
+                )}
+
+                {editorTab === "fases" && (
+                <div style={{ background: "rgba(255,255,255,0.02)", padding: 16, borderRadius: 12, border: "1px solid rgba(255,255,255,0.05)" }}>
+                  <div style={{ fontSize: 10, fontWeight: 800, color: cViolet, textTransform: "uppercase", marginBottom: 12 }}>Gatilhos de Fim de Fase & Subsídios</div>
+                  <Slider label="Passar da Fase 1 → 2 (% do FM)" value={fm_f2_thresh} min={0.20} max={0.95} step={0.01} onChange={setFmF2Thresh} fmtFn={pp} color={cViolet} />
+                  <Slider label="Subsídios Férias/Natal → FM %" value={fm_sub} min={0.00} max={1.00} step={0.05} onChange={setFmSub} fmtFn={pp} color={cCyan} />
+                  <Slider label="Alocação FM no Ano 2026 (%)" value={fm_26} min={0.00} max={0.60} step={0.05} onChange={setFm26} fmtFn={pp} color={cYellow} />
+                  {numFases >= 2 && (
+                    <Slider
+                      label={`Fim Fase 1 (${f1_end_m === 0 ? "Por Meta" : `Mês #${f1_end_m}`})`}
+                      value={f1_end_m} min={0} max={120} step={1} onChange={setF1EndM}
+                      fmtFn={v => v === 0 ? "Auto (Meta)" : mLabel(v, planStartYear, planStartMonth)}
+                      color={cCyan}
+                    />
+                  )}
+                  {numFases >= 3 && (
+                    <Slider
+                      label={`Fim Fase 2 (${f2_end_m === 0 ? "Por Meta" : `Mês #${f2_end_m}`})`}
+                      value={f2_end_m} min={0} max={180} step={1} onChange={setF2EndM}
+                      fmtFn={v => v === 0 ? "Auto (Meta)" : mLabel(v, planStartYear, planStartMonth)}
+                      color={THEME.teal}
+                    />
+                  )}
+                  {numFases === 4 && (
+                    <Slider
+                      label={`Fim Fase 3 (${f3_end_m === 0 ? "Por Meta" : `Mês #${f3_end_m}`})`}
+                      value={f3_end_m} min={0} max={240} step={1} onChange={setF3EndM}
+                      fmtFn={v => v === 0 ? "Auto (Meta)" : mLabel(v, planStartYear, planStartMonth)}
+                      color={cOrange}
+                    />
+                  )}
+                </div>
+                )}
+              </div>
+
+              {editorTab === "fases" && (() => {
+                const saveCapPct = sal > 0 ? Math.max(0, (sal - desp) / sal) : 0;
+                const extraSum = (fNum) => (extraGoals || []).reduce((s, g) => s + (Number(g[`pctF${fNum}`] ?? g.pctMensal ?? 0) || 0), 0);
+                const s1 = fm_f1 + car_f1 + casa_f1 + extraSum(1) + sp_pct;
+                const s2 = fm_f2 + car_f2 + casa_f2 + extraSum(2) + sp_pct;
+                const s3 = ca_f3 + cs_f3 + extraSum(3) + sp_pct;
+                const s4 = cs_f4 + extraSum(4) + sp_pct;
+                const renderAlert = (total) => {
+                  if (total > 1.0001) {
+                    return (
+                      <div style={{ marginTop: 8, fontSize: 10, fontWeight: 700, color: cRose, background: `${cRose}18`, border: `1px solid ${cRose}50`, borderRadius: 7, padding: "6px 9px" }}>
+                        🚨 Alocação &gt; 100%: excede {pp(total - 1)} ({ff(sal * (total - 1))}/mês).
+                      </div>
+                    );
+                  }
+                  if (total > saveCapPct + 0.0001) {
+                    return (
+                      <div style={{ marginTop: 8, fontSize: 10, fontWeight: 700, color: cYellow, background: `${cYellow}18`, border: `1px solid ${cYellow}50`, borderRadius: 7, padding: "6px 9px" }}>
+                        ⚠️ Excede poupança disponível ({pp(saveCapPct)}) em {pp(total - saveCapPct)} ({ff(sal * (total - saveCapPct))}/mês).
+                      </div>
+                    );
+                  }
+                  return null;
+                };
+                const renderExtraInPhase = (fNum, fKey, color) => (extraGoals || []).map(g => (
+                  <Slider
+                    key={`${g.id}_${fKey}`}
+                    label={`${g.icon} ${g.nome} %`}
+                    value={Number(g[fKey] ?? g.pctMensal ?? 0)}
+                    min={0} max={0.30} step={0.01}
+                    onChange={v => setExtraGoals(prev => prev.map(x => x.id === g.id ? { ...x, [fKey]: v } : x))}
+                    fmtFn={pp} color={color}
+                  />
+                ));
+                const phaseInfo = {
+                  0: {
+                    title: "FASE 0 · Ano de Arranque (2026)",
+                    when: "Termina automaticamente em Dez 2026 (entra na Fase 1 em Jan 2027).",
+                    why: "Ano inicial de estabilização: combina o aporte em Cripto com construção gradual do Fundo de Maneio antes dos subsídios completos.",
+                  },
+                  1: {
+                    title: "FASE 1 · Construção Base",
+                    when: f1_end_m > 0 ? `Termina no Mês #${f1_end_m} (${mLabel(f1_end_m, planStartYear, planStartMonth)}).` : `Termina quando Fundo de Maneio atingir ${pp(fm_f2_thresh)} (${ff(effectiveFmT * fm_f2_thresh)}).`,
+                    why: "Prioridade máxima na reserva de emergência (FM) mantendo o aporte base no S&P 500. Ao atingir o gatilho, liberta esforço para acelerar Carro e Casa.",
+                  },
+                  2: {
+                    title: "FASE 2 · Transição de Objetivos",
+                    when: f2_end_m > 0 ? `Termina no Mês #${f2_end_m} (${mLabel(f2_end_m, planStartYear, planStartMonth)}).` : `Termina quando Fundo de Maneio atingir 100% (${ff(effectiveFmT)}) · Previsto: ${plan.ms?.fm?.date ?? "—"}.`,
+                    why: "Reduz o ritmo no FM e sobe os aportes para Poupança Veículo e Entrada Imóvel em simultâneo.",
+                  },
+                  3: {
+                    title: "FASE 3 · Foco Veículo & Imóvel",
+                    when: f3_end_m > 0 ? `Termina no Mês #${f3_end_m} (${mLabel(f3_end_m, planStartYear, planStartMonth)}).` : `Termina quando Poupança Veículo atingir 100% (${ff(effectiveCarT)}) · Previsto: ${plan.ms?.car?.date ?? "—"}.`,
+                    why: "Com o Fundo de Maneio completo, 100% do esforço disponível vai para concluir o Veículo e acelerar a Entrada do Imóvel.",
+                  },
+                  4: {
+                    title: "FASE 4 · Entrada Imóvel & FIRE",
+                    when: `Entrada Imóvel 100% (${ff(effectiveCasaV * effectiveCasaPct)}) · Previsto: ${plan.ms?.cas?.date ?? "—"}.`,
+                    why: "Após concluir o Imóvel, todo o excedente passa a alimentar a acumulação patrimonial pura (S&P 500 / FIRE).",
+                  },
+                }[activePhaseEdit] || {};
+
+                return (
+                  <div>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+                      {[
+                        { n: 0, l: "Fase 0 · Arranque (2026)" },
+                        { n: 1, l: "Fase 1 · Construção Base" },
+                        { n: 2, l: "Fase 2 · Transição FM" },
+                        { n: 3, l: "Fase 3 · Foco Carro & Casa" },
+                        { n: 4, l: "Fase 4 · Imóvel & FIRE" },
+                      ].map(p => (
+                        <button
+                          key={p.n}
+                          className={`tab-btn ${activePhaseEdit === p.n ? "cyan on" : ""}`}
+                          onClick={() => setActivePhaseEdit(p.n)}
+                          style={{ fontSize: 11, padding: "6px 12px" }}
+                        >
+                          {p.l}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div style={{ background: "rgba(0,245,212,0.04)", border: `1px solid ${cCyan}35`, borderRadius: 10, padding: "12px 14px", marginBottom: 14 }}>
+                      <div style={{ fontSize: 11, fontWeight: 800, color: cCyan, marginBottom: 4 }}>{phaseInfo.title}</div>
+                      <div style={{ fontSize: 11, color: cText, marginBottom: 3 }}><strong>Quando termina:</strong> {phaseInfo.when}</div>
+                      <div style={{ fontSize: 11, color: cSub, lineHeight: 1.45 }}><strong>Porquê / Regra:</strong> {phaseInfo.why}</div>
+                    </div>
+
+                    {activePhaseEdit === 0 && (
+                      <div style={{ background: "rgba(255,255,255,0.02)", padding: 14, borderRadius: 10, border: `1px solid ${cYellow}40` }}>
+                        <Slider label="Alocação FM no Ano 2026 (%)" value={fm_26} min={0.00} max={0.60} step={0.05} onChange={setFm26} fmtFn={pp} color={cYellow} />
+                        <Slider label="Subsídios Férias/Natal → FM % (a partir de 2027)" value={fm_sub} min={0.00} max={1.00} step={0.05} onChange={setFmSub} fmtFn={pp} color={cCyan} />
+                      </div>
+                    )}
+
+                    <div style={{ display: activePhaseEdit === 0 ? "none" : "grid", gridTemplateColumns: "1fr", gap: 16 }}>
+                    <div style={{ display: activePhaseEdit === 1 ? "block" : "none", background: "rgba(0,245,212,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${s1 > 1.0001 ? cRose : s1 > saveCapPct + 0.0001 ? cYellow : cCyan}40` }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                        <span style={{ fontSize: 10, fontWeight: 800, color: cCyan }}>FASE 1 · Construção Base</span>
+                        <span style={{ fontSize: 10, fontWeight: 800, color: s1 > 1.0001 ? cRose : s1 > saveCapPct + 0.0001 ? cYellow : cText }}>Soma: {pp(s1)}</span>
+                      </div>
+                      <Slider label="Fundo Maneio %" value={fm_f1} min={0.00} max={0.60} step={0.05} onChange={setFmF1} fmtFn={pp} color={cCyan} />
+                      <Slider label="Meta Carro %" value={car_f1} min={0.00} max={0.40} step={0.05} onChange={setCarF1} fmtFn={pp} color={cCyan} />
+                      <Slider label="Meta Casa %" value={casa_f1} min={0.00} max={0.40} step={0.05} onChange={setCasaF1} fmtFn={pp} color={cCyan} />
+                      {renderExtraInPhase(1, "pctF1", THEME.teal)}
+                      <Slider label="📈 ETF S&P 500 %" value={sp_pct} min={0.00} max={0.60} step={0.01} onChange={setSpPct} fmtFn={pp} color={cOrange} />
+                      {renderAlert(s1)}
+                    </div>
+                    <div style={{ background: "rgba(0,245,212,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${s2 > 1.0001 ? cRose : s2 > saveCapPct + 0.0001 ? cYellow : cCyan}40` }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                        <span style={{ fontSize: 10, fontWeight: 800, color: cCyan }}>FASE 2 · Transição FM</span>
+                        <span style={{ fontSize: 10, fontWeight: 800, color: s2 > 1.0001 ? cRose : s2 > saveCapPct + 0.0001 ? cYellow : cText }}>Soma: {pp(s2)}</span>
+                      </div>
+                      <Slider label="Fundo Maneio %" value={fm_f2} min={0.00} max={0.50} step={0.05} onChange={setFmF2} fmtFn={pp} color={cCyan} />
+                      <Slider label="Meta Carro %" value={car_f2} min={0.00} max={0.40} step={0.05} onChange={setCarF2} fmtFn={pp} color={cCyan} />
+                      <Slider label="Meta Casa %" value={casa_f2} min={0.00} max={0.40} step={0.05} onChange={setCasaF2} fmtFn={pp} color={cCyan} />
+                      {renderExtraInPhase(2, "pctF2", THEME.teal)}
+                      <Slider label="📈 ETF S&P 500 %" value={sp_pct} min={0.00} max={0.60} step={0.01} onChange={setSpPct} fmtFn={pp} color={cOrange} />
+                      {renderAlert(s2)}
+                    </div>
+                    <div style={{ background: "rgba(251,146,60,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${s3 > 1.0001 ? cRose : s3 > saveCapPct + 0.0001 ? cYellow : cOrange}40` }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                        <span style={{ fontSize: 10, fontWeight: 800, color: cOrange }}>FASE 3 · Foco Carro & Casa</span>
+                        <span style={{ fontSize: 10, fontWeight: 800, color: s3 > 1.0001 ? cRose : s3 > saveCapPct + 0.0001 ? cYellow : cText }}>Soma: {pp(s3)}</span>
+                      </div>
+                      <Slider label="Meta Carro %" value={ca_f3} min={0.00} max={0.50} step={0.05} onChange={setCaF3} fmtFn={pp} color={cOrange} />
+                      <Slider label="Meta Casa %" value={cs_f3} min={0.00} max={0.50} step={0.05} onChange={setCsF3} fmtFn={pp} color={cOrange} />
+                      {renderExtraInPhase(3, "pctF3", THEME.teal)}
+                      <Slider label="📈 ETF S&P 500 %" value={sp_pct} min={0.00} max={0.60} step={0.01} onChange={setSpPct} fmtFn={pp} color={cOrange} />
+                      <Slider label="Subsídio → Carro %" value={car_sub_lo} min={0.00} max={1.00} step={0.05} onChange={setCarSubLo} fmtFn={pp} color={cOrange} />
+                      <Slider label="Subsídio → Casa %" value={casa_sub_f3} min={0.00} max={1.00} step={0.05} onChange={setCasaSubF3} fmtFn={pp} color={cOrange} />
+                      {renderAlert(s3)}
+                    </div>
+                    <div style={{ background: "rgba(244,63,94,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${s4 > 1.0001 ? cRose : s4 > saveCapPct + 0.0001 ? cYellow : cRose}40` }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                        <span style={{ fontSize: 10, fontWeight: 800, color: cRose }}>FASE 4 · Entrada Imóvel</span>
+                        <span style={{ fontSize: 10, fontWeight: 800, color: s4 > 1.0001 ? cRose : s4 > saveCapPct + 0.0001 ? cYellow : cText }}>Soma: {pp(s4)}</span>
+                      </div>
+                      <Slider label="Meta Casa %" value={cs_f4} min={0.00} max={0.70} step={0.05} onChange={setCsF4} fmtFn={pp} color={cRose} />
+                      {renderExtraInPhase(4, "pctF4", THEME.teal)}
+                      <Slider label="📈 ETF S&P 500 %" value={sp_pct} min={0.00} max={0.60} step={0.01} onChange={setSpPct} fmtFn={pp} color={cOrange} />
+                      <Slider label="Subsídio → Casa %" value={casa_sub_f4} min={0.00} max={1.00} step={0.05} onChange={setCasaSubF4} fmtFn={pp} color={cRose} />
+                      {renderAlert(s4)}
+                    </div>
+                  </div>
+                  </div>
+                );
+              })()}
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, paddingTop: 12, marginTop: 12, borderTop: "1px solid rgba(255,255,255,0.08)", fontSize: 11, color: cSub }}>
+                <div>
+                  Marcos previstos: <strong style={{ color: cText }}>FM 100%:</strong> {plan.ms?.fm?.date ?? "—"} · <strong style={{ color: cText }}>Veículo:</strong> {plan.ms?.car?.date ?? "—"} · <strong style={{ color: cText }}>Imóvel:</strong> {plan.ms?.cas?.date ?? "—"}
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    className="tab-btn cyan on"
+                    disabled={saveStatus === "saving"}
+                    onClick={() => savePlanConfig && savePlanConfig({
+                      numFases, usarAno2026, goalLabels,
+                      planStartYear: Number(planStartYear), planStartMonth: Number(planStartMonth),
+                      extraGoals, f1_end_m: Number(f1_end_m), f2_end_m: Number(f2_end_m), f3_end_m: Number(f3_end_m),
+                      sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret,
+                      fm_t: effectiveFmT, fm_26, fm_f1, fm_f2, fm_sub,
+                      car_t: effectiveCarT, ca_f3,
+                      casa_v: effectiveCasaV, cs_f3, cs_f4,
+                      fire_desp, fire_desp2, fm_f2_thresh, casa_obj_pct,
+                      car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3,
+                      sal_novo, sal_novo_inicio, sub_val, sub_mes_1, sub_mes_2,
+                    })}
+                  >
+                    {saveStatus === "saving" ? "A guardar…" : saveStatus === "saved" ? "✓ Guardado!" : "💾 Guardar Plano Oficial"}
+                  </button>
+                  <button className="tab-btn" onClick={() => setShowSliders(false)}>Fechar</button>
+                </div>
+              </div>
+            </Card>
+            </div>
+          )}
+
+          {/* 1.4 CURVA DE EVOLUÇÃO PATRIMONIAL + MARCOS DO PLANO */}
+          <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 20 }}>
+            <Card style={{ padding: 26 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
+                <div>
+                  <div className="sec-title" style={{ marginBottom: 2 }}>Trajetória de Acumulação por Balde ({planStartYear}–{plan.final?.yr || planStartYear + 34})</div>
+                  <div style={{ fontSize: 11, color: cSub }}>Combina os meses reais já auditados com a projeção futura do teu plano ({numFases} {numFases === 1 ? "fase" : "fases"})</div>
+                </div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  {[["stack", "Por Balde"], ["wealth", "Riqueza Total"], ["cashflow", "Livre/Mês"]].map(([v, l]) => (
+                    <button key={v} className={`tab-btn cyan ${chartView === v ? "on" : ""}`} style={{ padding: "6px 12px", fontSize: 10 }} onClick={() => setChartView(v)}>{l}</button>
+                  ))}
+                </div>
+              </div>
+              <ResponsiveContainer width="100%" height={300}>
+                {chartView === "cashflow" ? (
+                  <BarChart data={chartData} margin={{ top: 2, right: 2, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
+                    <XAxis dataKey="label" tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} />
+                    <YAxis tickFormatter={v => `€${v}`} tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} width={46} />
+                    <Tooltip content={<Tip T={T} />} />
+                    <ReferenceLine y={0} stroke="rgba(255,255,255,0.2)" strokeDasharray="4 4" />
+                    <Bar dataKey="Livre" fill={cCyan} radius={[4, 4, 0, 0]} opacity={0.9} />
+                  </BarChart>
+                ) : chartView === "stack" ? (
+                  <AreaChart data={chartData} margin={{ top: 2, right: 2, left: 0, bottom: 0 }}>
+                    <defs>{[["sp", THEME.cyan], ["fm", cViolet], ["casa", cYellow], ["car", cOrange]].map(([k, c]) => (
+                      <linearGradient key={k} id={`gs${k}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={c} stopOpacity={0.6} /><stop offset="100%" stopColor={c} stopOpacity={0.05} /></linearGradient>
+                    ))}</defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
+                    <XAxis dataKey="label" tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} />
+                    <YAxis tickFormatter={fM} tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} width={50} />
+                    <Tooltip content={<Tip T={T} />} />
+                    {[["S&P500", THEME.cyan, "sp"], ["FM", cViolet, "fm"], ["Casa", cYellow, "casa"], ["Carro", cOrange, "car"]].map(([n, c, k]) => (
+                      <Area key={n} type="monotone" dataKey={n} stackId="1" stroke={c} fill={`url(#gs${k})`} strokeWidth={2} />
+                    ))}
+                  </AreaChart>
+                ) : (
+                  <AreaChart data={chartData} margin={{ top: 2, right: 2, left: 0, bottom: 0 }}>
+                    <defs><linearGradient id="gR" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={cCyan} stopOpacity={0.3} /><stop offset="100%" stopColor={cCyan} stopOpacity={0.01} /></linearGradient></defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
+                    <XAxis dataKey="label" tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} />
+                    <YAxis tickFormatter={fM} tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} width={50} />
+                    <Tooltip content={<Tip T={T} />} />
+                    <ReferenceLine y={plan.fire_n2} stroke={cRose} strokeDasharray="5 4" strokeWidth={1.5} label={{ value: "FIRE c/casa", fill: cRose, fontSize: 10, fontWeight: 700, position: "insideTopRight" }} />
+                    <ReferenceLine y={plan.fire_n1} stroke={THEME.cyan} strokeDasharray="5 4" strokeWidth={1.5} label={{ value: "FIRE s/casa", fill: THEME.cyan, fontSize: 10, fontWeight: 700, position: "insideTopRight" }} />
+                    <Area type="monotone" dataKey="Riqueza" stroke={cCyan} fill="url(#gR)" strokeWidth={3} />
+                  </AreaChart>
+                )}
+              </ResponsiveContainer>
+            </Card>
+
+            <Card style={{ padding: 26 }}>
+              <div className="sec-title">🏁 Marcos Previstos do Plano</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {[
+                  goalLabels.fm.ativo && { l: `${goalLabels.fm.icon} ${goalLabels.fm.nome} 100%`, ms: plan.ms.fm, t: ff(effectiveFmT), c: cViolet },
+                  goalLabels.car.ativo && { l: `${goalLabels.car.icon} ${goalLabels.car.nome} 100%`, ms: plan.ms.car, t: ff(effectiveCarT), c: cOrange },
+                  numFases === 4 && goalLabels.fm.ativo && goalLabels.car.ativo && { l: "Entrada na Fase 4", ms: plan.ms.f4, t: "Objetivos #1 e #2 concluídos", c: THEME.cyan },
+                  goalLabels.cas.ativo && { l: `${goalLabels.cas.icon} ${goalLabels.cas.nome} (${fmt(plan.cs_obj)})`, ms: plan.ms.cas, t: ff(plan.cs_obj), c: cYellow },
+                  ...(plan.ms?.extraGoals || []).map(eg => ({ l: `${eg.icon} ${eg.nome} 100%`, ms: eg, t: ff(eg.alvo), c: THEME.teal })),
+                  { l: "🔥 Independência FIRE (s/ Casa)", ms: plan.ms.fnc, t: ff(plan.fire_n1), c: cCyan },
+                  { l: "🔥 Independência FIRE (c/ Casa)", ms: plan.ms.fc, t: ff(plan.fire_n2), c: cRose },
+                ].filter(Boolean).map((m, i) => (
+                  <div key={i} style={{ background: "rgba(255,255,255,0.02)", borderRadius: 11, padding: "11px 14px", border: `1px solid ${m.c}25`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div>
+                      <div style={{ fontSize: 11, fontWeight: 800, color: cText }}>{m.l}</div>
+                      <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>Alvo: <span className="money-blur">{m.t}</span></div>
+                    </div>
+                    <div style={{ textAlign: "right" }}>
+                      <div className="font-syne" style={{ fontSize: 14, fontWeight: 900, color: m.c }}>{m.ms?.date ?? "—"}</div>
+                      {m.ms?.age && <div style={{ fontSize: 10, color: cSub, marginTop: 1 }}>aos {m.ms.age} anos</div>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+
+          <RegimeHistoryPanel
+            paramHistory={paramHistory}
+            currentParams={{ planStartYear, planStartMonth, numFases, usarAno2026, f1_end_m, f2_end_m, f3_end_m, extraGoals, sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret, fm_t: effectiveFmT, fm_26, fm_f1, fm_f2, fm_sub, car_t: effectiveCarT, ca_f3, casa_v: effectiveCasaV, cs_f3, cs_f4, fire_desp, fire_desp2, fm_f2_thresh, casa_obj_pct: effectiveCasaPct, car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3, ppr_m: 0, ppr_ret: 0.02 }}
+            saveNewRegime={saveNewRegime}
+            saveStatus={saveStatus}
+            T={T}
+          />
+        </>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════════
+          ABA 2: ESTOU DE ACORDO COM O PLANEADO? (ADERÊNCIA ACUMULADA)
+         ══════════════════════════════════════════════════════════════════ */}
+      {mainTab === "compare" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          {compareData.length === 0 ? (
+            <Card style={{ padding: 60, textAlign: "center" }}>
+              <div style={{ fontSize: 42, marginBottom: 14 }}>📊</div>
+              <div className="font-syne" style={{ fontSize: 18, fontWeight: 800, color: cText }}>Sem meses registados para comparar</div>
+              <div style={{ fontSize: 12, color: cSub, marginTop: 6 }}>Sincroniza os teus meses na aba Auditoria Mensal para veres se estás adiantado ou atrasado face ao plano.</div>
+            </Card>
+          ) : (
+            <>
+              {/* Cartões de Estado Atual (Acumulado Real vs. Acumulado Planeado no último mês) */}
+              {latestComparison && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
+                  {[
+                    { l: "Património Acumulado", real: latestComparison["Riqueza Real"], plan: latestComparison["Riqueza Plano"], c: cViolet },
+                    { l: "S&P 500 Acumulado", real: latestComparison["SP500 Real"], plan: latestComparison["SP500 Plano"], c: cCyan },
+                    { l: "Fundo de Maneio", real: latestComparison["FM Real"], plan: latestComparison["FM Plano"], c: THEME.teal },
+                    { l: "Poupança Veículo", real: latestComparison["Carro Real"], plan: latestComparison["Carro Plano"], c: cOrange },
+                    { l: "Poupança Imóvel", real: latestComparison["Casa Real"], plan: latestComparison["Casa Plano"], c: cYellow },
+                  ].map((item, idx) => {
+                    const diff = (item.real ?? 0) - (item.plan ?? 0);
+                    const isAhead = diff >= 0;
+                    return (
+                      <Card key={idx} style={{ padding: 18, border: `1px solid ${isAhead ? THEME.teal : THEME.rose}35` }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <span style={{ fontSize: 9, color: cSub, fontWeight: 800, textTransform: "uppercase" }}>{item.l}</span>
+                          <span style={{ fontSize: 9, fontWeight: 800, color: isAhead ? THEME.teal : THEME.rose }}>
+                            {isAhead ? "▲ ADIANTADO" : "▼ ATRASADO"}
+                          </span>
+                        </div>
+                        <div className="font-syne" style={{ fontSize: 20, fontWeight: 900, color: cText, marginTop: 6 }}>
+                          <span className="money-blur">{ff(item.real ?? 0)}</span>
+                        </div>
+                        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, marginTop: 4 }}>
+                          <span style={{ color: cSub }}>Plano ({latestComparison.label}): <span className="money-blur">{ff(item.plan ?? 0)}</span></span>
+                          <span style={{ fontWeight: 800, color: isAhead ? THEME.teal : THEME.rose }}>
+                            {diff >= 0 ? "+" : ""}{ff(diff)}
+                          </span>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Gráficos Real vs Plano */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+                <Card style={{ padding: 24 }}>
+                  <div className="sec-title" style={{ marginBottom: 16 }}>📈 S&P 500 Acumulado · Real vs. Planeado</div>
+                  <ResponsiveContainer width="100%" height={230}>
+                    <LineChart data={compareData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
+                      <XAxis dataKey="label" tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} />
+                      <YAxis tickFormatter={fM} tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} width={45} />
+                      <Tooltip content={<Tip T={T} />} />
+                      <Line type="monotone" dataKey="SP500 Plano" stroke="rgba(0,245,212,0.4)" strokeWidth={2} strokeDasharray="5 5" dot={false} />
+                      <Line type="monotone" dataKey="SP500 Real" stroke={cCyan} strokeWidth={3} dot={{ fill: cCyan, r: 4 }} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </Card>
+
+                <Card style={{ padding: 24 }}>
+                  <div className="sec-title" style={{ marginBottom: 16 }}>🏛️ Património Total Acumulado · Real vs. Planeado</div>
+                  <ResponsiveContainer width="100%" height={230}>
+                    <LineChart data={compareData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
+                      <XAxis dataKey="label" tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} />
+                      <YAxis tickFormatter={fM} tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} width={45} />
+                      <Tooltip content={<Tip T={T} />} />
+                      <Line type="monotone" dataKey="Riqueza Plano" stroke="rgba(155,93,229,0.4)" strokeWidth={2} strokeDasharray="5 5" dot={false} />
+                      <Line type="monotone" dataKey="Riqueza Real" stroke={cViolet} strokeWidth={3} dot={{ fill: cViolet, r: 4 }} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </Card>
+              </div>
+
+              {/* Tabela de Desvios Acumulados por Sub-Conta */}
+              <Card style={{ padding: 26 }}>
+                <div className="sec-title" style={{ marginBottom: 16 }}>🔍 Desvio Acumulado Mês a Mês Face ao Plano</div>
+                <div style={{ display: "grid", gridTemplateColumns: "120px repeat(5, 1fr)", gap: 16, marginBottom: 10, paddingBottom: 8, borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+                  {["Período", "S&P 500", "Fundo Maneio", "Meta Carro", "Fundo Casa", "Cashflow Livre"].map(h => (
+                    <div key={h} style={{ fontSize: 9, color: cSub, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>{h}</div>
+                  ))}
+                </div>
+                {compareData.map((d, i) => {
+                  const diffs = [
+                    d["SP500 Real"] != null ? d["SP500 Real"] - d["SP500 Plano"] : null,
+                    d["FM Real"] != null ? d["FM Real"] - d["FM Plano"] : null,
+                    d["Carro Real"] != null ? d["Carro Real"] - d["Carro Plano"] : null,
+                    d["Casa Real"] != null ? d["Casa Real"] - d["Casa Plano"] : null,
+                    d["Livre Real"] != null ? d["Livre Real"] - d["Livre Plano"] : null,
+                  ];
+                  return (
+                    <div key={i} style={{ display: "grid", gridTemplateColumns: "120px repeat(5, 1fr)", gap: 16, padding: "10px 0", borderBottom: i === compareData.length - 1 ? "none" : "1px solid rgba(255,255,255,0.04)", alignItems: "center" }}>
+                      <span className="font-syne" style={{ fontSize: 11, color: cText, fontWeight: 800 }}>{d.label}</span>
+                      {diffs.map((diff, j) => {
+                        const color = diff === null ? "rgba(255,255,255,0.15)" : diff > 0 ? THEME.teal : diff < 0 ? THEME.rose : cText;
+                        const status = diff === null ? null : diff > 0 ? "on-track" : diff < 0 ? "lagging" : "watch";
+                        return (
+                          <div key={j} style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                            <span className="font-syne" style={{ fontSize: 13, fontWeight: 800, color }}>
+                              {diff !== null ? `${diff >= 0 ? "+" : ""}${f3(diff)}` : "—"}
+                            </span>
+                            {status && (
+                              <span style={{ fontSize: 9, fontWeight: 800, color: STATUS_COLOR[status] }}>
+                                {STATUS_LABEL[status]}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </Card>
+
+              {/* Heatmap + Métricas de Ritmo e Rigor do Plano */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 18 }}>
+                {fmProjectedRunway && (
+                  <Card style={{ padding: 22 }}>
+                    <div className="sec-title" style={{ marginBottom: 4, fontSize: 11 }}>🏁 Ritmo Real para Fechar o FM</div>
+                    <div style={{ fontSize: 10, color: cSub, marginBottom: 12 }}>Ao teu ritmo real de poupança</div>
+                    {fmProjectedRunway.alreadyReached ? (
+                      <div className="font-syne" style={{ fontSize: 18, fontWeight: 900, color: THEME.teal }}>✓ Meta atingida</div>
+                    ) : fmProjectedRunway.stalled ? (
+                      <div className="font-syne" style={{ fontSize: 15, fontWeight: 900, color: THEME.rose }}>Aportes estagnados</div>
+                    ) : (
+                      <>
+                        <div className="font-syne" style={{ fontSize: 20, fontWeight: 900, color: cCyan }}>~{fmProjectedRunway.monthsToTarget} meses</div>
+                        <div style={{ fontSize: 10, color: cSub, marginTop: 4 }}>Média real: <span className="money-blur">{ff(fmProjectedRunway.avgMonthlyGrowth)}</span>/mês</div>
+                      </>
+                    )}
+                  </Card>
+                )}
+
+                {planAccuracy && (
+                  <Card style={{ padding: 22 }}>
+                    <div className="sec-title" style={{ marginBottom: 4, fontSize: 11 }}>🎯 Taxa de Rigor face ao Plano</div>
+                    <div style={{ fontSize: 10, color: cSub, marginBottom: 10 }}>Meses dentro de ±5% do previsto</div>
+                    <div className="font-syne" style={{ fontSize: 22, fontWeight: 900, color: planAccuracy.overallAccuracy >= 0.6 ? THEME.teal : THEME.amber, marginBottom: 8 }}>
+                      {(planAccuracy.overallAccuracy * 100).toFixed(0)}%
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
+                      {planAccuracy.rows.map((r, i) => (
+                        <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 10 }}>
+                          <span style={{ color: cSub }}>{r.l}</span>
+                          <span style={{ color: cText, fontWeight: 700 }}>{r.within5}/{r.total}m</span>
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+                )}
+
+                {cashflowVolatility && (
+                  <Card style={{ padding: 22 }}>
+                    <div className="sec-title" style={{ marginBottom: 4, fontSize: 11 }}>📉 Previsibilidade Mensal</div>
+                    <div style={{ fontSize: 10, color: cSub, marginBottom: 10 }}>Estabilidade do saldo livre</div>
+                    <div className="font-syne" style={{ fontSize: 20, fontWeight: 900, color: cashflowVolatility.grade === "stable" ? THEME.teal : THEME.amber }}>
+                      {cashflowVolatility.grade === "stable" ? "Estável" : cashflowVolatility.grade === "moderate" ? "Moderada" : "Volátil"}
+                    </div>
+                    <div style={{ fontSize: 10, color: cSub, marginTop: 4 }}>
+                      Desvio: <span className="money-blur">{ff(cashflowVolatility.stdDev)}</span> · Média: <span className="money-blur">{ff(cashflowVolatility.avg)}</span>
+                    </div>
+                  </Card>
+                )}
+              </div>
+
+              {categoryHeatmap && categoryHeatmap.months.length > 0 && (
+                <Card style={{ padding: 26, overflowX: "auto" }}>
+                  <div className="sec-title" style={{ marginBottom: 6 }}>🔥 Heatmap de Cumprimento por Categoria × Mês</div>
+                  <div style={{ fontSize: 11, color: cSub, marginBottom: 16 }}>Verde = acumulado igual ou acima do planeado · Rosa = abaixo do planeado</div>
+                  <div style={{ display: "grid", gridTemplateColumns: `120px repeat(${categoryHeatmap.months.length}, 70px)`, gap: 4 }}>
+                    <div />
+                    {categoryHeatmap.months.map((mo, i) => (
+                      <div key={i} style={{ fontSize: 9, color: cSub, textAlign: "center", fontWeight: 700, textTransform: "uppercase" }}>{mo.label.split(" ")[0]}</div>
+                    ))}
+                    {categoryHeatmap.rows.map((row, ri) => (
+                      <Fragment key={ri}>
+                        <div style={{ fontSize: 11, fontWeight: 800, color: cText, display: "flex", alignItems: "center" }}>{row.l}</div>
+                        {row.cells.map((cell, ci) => {
+                          const pct = cell.pct;
+                          const color = pct == null ? "rgba(255,255,255,0.03)" : pct >= 0 ? `rgba(0,245,212,${Math.min(Math.abs(pct) * 3, 0.5) + 0.1})` : `rgba(244,63,94,${Math.min(Math.abs(pct) * 3, 0.5) + 0.1})`;
+                          const textColor = pct == null ? cSub : pct >= 0 ? THEME.teal : THEME.rose;
+                          return (
+                            <div key={ci} style={{ background: color, borderRadius: 6, height: 30, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9, fontWeight: 800, color: textColor }}>
+                              {pct != null ? `${pct >= 0 ? "+" : ""}${(pct * 100).toFixed(0)}%` : "—"}
+                            </div>
+                          );
+                        })}
+                      </Fragment>
+                    ))}
+                  </div>
+                </Card>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════════
+          ABA 3: CALENDÁRIO DE PROJEÇÃO (417 MESES)
+         ══════════════════════════════════════════════════════════════════ */}
+      {mainTab === "grid" && (
+        <Card style={{ padding: 26 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18, flexWrap: "wrap", gap: 12 }}>
+            <div>
+              <div className="sec-title" style={{ marginBottom: 4 }}>📅 Calendário Completo do Plano (417 Meses · {planStartYear}–{plan.final?.yr || planStartYear + 34})</div>
+              <div style={{ fontSize: 11, color: cSub }}>Filtra por ano para inspecionar todos os meses, salários, subsídios, fase ativa e saldos acumulados</div>
+            </div>
+            <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+              <button
+                className={`tab-btn cyan ${gridFilterYr === "all" ? "on" : ""}`}
+                style={{ padding: "6px 12px", fontSize: 10 }}
+                onClick={() => setGridFilterYr("all")}
+              >Resumo Trimestral</button>
+              <select
+                value={gridFilterYr}
+                onChange={e => setGridFilterYr(e.target.value)}
+                style={{ background: T.bgInput, border: `1px solid ${T.border}`, color: cText, borderRadius: 8, padding: "7px 12px", fontSize: 11, fontWeight: 700 }}
+              >
+                <option value="all">Escolher Ano Específico...</option>
+                {yearsList.map(yr => <option key={yr} value={yr}>Ano {yr} (12 meses)</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div style={{ overflowX: "auto", maxHeight: "65vh", overflowY: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+              <thead>
+                <tr style={{ borderBottom: `1px solid ${T.border}`, textAlign: "right", color: cSub, fontSize: 9, textTransform: "uppercase" }}>
+                  <th style={{ padding: "10px 8px", textAlign: "left" }}>Mês</th>
+                  <th style={{ padding: "10px 8px", textAlign: "left" }}>Data</th>
+                  <th style={{ padding: "10px 8px", textAlign: "center" }}>Fase</th>
+                  <th style={{ padding: "10px 8px" }}>Salário</th>
+                  <th style={{ padding: "10px 8px" }}>S&P 500 Acum.</th>
+                  <th style={{ padding: "10px 8px" }}>FM Acum.</th>
+                  <th style={{ padding: "10px 8px" }}>Carro Acum.</th>
+                  <th style={{ padding: "10px 8px" }}>Casa Acum.</th>
+                  <th style={{ padding: "10px 8px" }}>Riqueza Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredMonthlyRows.map((r) => {
+                  const isReal = !!(realData?.[r.m] && Object.values(realData[r.m]).some(x => x != null));
+                  return (
+                    <tr key={r.m} style={{ borderBottom: "1px solid rgba(255,255,255,0.04)", textAlign: "right", background: isReal ? "rgba(0,245,212,0.04)" : "transparent" }}>
+                      <td style={{ padding: "9px 8px", textAlign: "left", fontWeight: 700, color: cSub }}>#{r.m}</td>
+                      <td style={{ padding: "9px 8px", textAlign: "left", fontWeight: 800, color: cText }}>
+                        {mLabel(r.m, planStartYear, planStartMonth)} {isReal && <span style={{ fontSize: 8, color: cCyan, marginLeft: 4 }}>● REAL</span>}
+                      </td>
+                      <td style={{ padding: "9px 8px", textAlign: "center", fontWeight: 800, color: cViolet }}>F{r.fase}</td>
+                      <td className="money-blur" style={{ padding: "9px 8px", color: T.green, fontWeight: 700 }}>{isReal ? ff2(realData?.[r.m]?.sal_real ?? r.sal) : ff(r.sal)}</td>
+                      <td className="money-blur" style={{ padding: "9px 8px", color: cCyan, fontWeight: 700 }}>{ff(r.sp)}</td>
+                      <td className="money-blur" style={{ padding: "9px 8px", color: cViolet }}>{ff(r.fm)}</td>
+                      <td className="money-blur" style={{ padding: "9px 8px", color: cOrange }}>{ff(r.car)}</td>
+                      <td className="money-blur" style={{ padding: "9px 8px", color: cYellow }}>{ff(r.cas)}</td>
+                      <td className="font-syne money-blur" style={{ padding: "9px 8px", color: cText, fontWeight: 800 }}>{ff(r.rich)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}

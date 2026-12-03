@@ -1,0 +1,175 @@
+import { useEffect, useRef, useState } from "react";
+import { HashRouter, Routes, Route, useLocation, useNavigate } from "react-router-dom";
+import { AppProvider, useApp } from "./context/AppContext";
+import { ToastProvider } from "./context/ToastContext";
+import Sidebar from "./layout/Sidebar";
+import Home from "./pages/Home";
+import Movimentos from "./pages/Movimentos";
+import Tracker from "./pages/Tracker";
+import Portfolio from "./pages/Portfolio";
+import Planning from "./pages/Planning";
+import PensoesPT from "./pages/PensoesPT";
+import Configuracoes from "./pages/Configuracoes";
+import Relatorio from "./pages/Relatorio";
+import CommandPalette from "./layout/CommandPalette";
+import OnboardingTour from "./layout/OnboardingTour";
+import LockScreen from "./layout/LockScreen";
+import CopilotDrawer from "./components/CopilotDrawer";
+import ErrorBoundary from "./components/ErrorBoundary";
+
+function AppLayout() {
+  const { T, valoresEscondidos, toggleValoresEscondidos, preferencias } = useApp();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [copilotOpen, setCopilotOpen] = useState(false);
+
+  // Navegação disparada a partir do processo principal (ex: clique num item
+  // do menu da tray, como "Abrir Ledger Operacional").
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  useEffect(() => {
+    if (!window.electronAPI?.onNavigateTo) return undefined;
+    const handler = (_event, payload) => {
+      if (payload?.path) navigateRef.current(payload.path, { state: payload.tab ? { tab: payload.tab } : undefined });
+    };
+    const off = window.electronAPI.onNavigateTo(handler);
+    return () => { if (typeof off === "function") off(); };
+  }, []);
+
+  useEffect(() => {
+    document.body.classList.toggle("theme-light", preferencias?.tema === "light");
+  }, [preferencias?.tema]);
+
+  useEffect(() => {
+    document.body.classList.toggle("hide-values", !!valoresEscondidos);
+  }, [valoresEscondidos]);
+
+  // Atalhos Globais:
+  // - Cmd+H / Ctrl+H: Alternar modo privacidade (ocultar/mostrar montantes)
+  // - Alt+1..7: Navegação rápida entre ecrãs
+  useEffect(() => {
+    const ROUTES = ["/", "/movimentos", "/tracker", "/portfolio", "/plano", "/pensoes", "/configuracoes"];
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && (e.key === "j" || e.key === "J")) {
+        e.preventDefault();
+        setCopilotOpen(o => !o);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && (e.key === "h" || e.key === "H")) {
+        e.preventDefault();
+        toggleValoresEscondidos?.();
+        return;
+      }
+      if (!e.altKey && !e.metaKey && !e.ctrlKey) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const idx = Number(e.key) - 1;
+      if (idx >= 0 && idx < ROUTES.length) {
+        e.preventDefault();
+        navigateRef.current(ROUTES[idx]);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [toggleValoresEscondidos]);
+
+  return (
+    <div style={{ display: "flex", height: "100vh", width: "100vw", overflow: "hidden", background: T.bg }}>
+      <Sidebar />
+      <div
+        style={{
+          flex: 1, height: "100vh", overflowY: "auto", overflowX: "hidden", scrollBehavior: "smooth",
+        }}
+      >
+        <div key={location.pathname} className="page-transition">
+          <ErrorBoundary key={location.pathname} onReset={() => navigate("/")}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/movimentos" element={<Movimentos />} />
+              <Route path="/tracker" element={<Tracker />} />
+              <Route path="/portfolio" element={<Portfolio />} />
+              <Route path="/plano" element={<Planning />} />
+              <Route path="/pensoes" element={<PensoesPT />} />
+              <Route path="/configuracoes" element={<Configuracoes />} />
+            </Routes>
+          </ErrorBoundary>
+        </div>
+      </div>
+      <CommandPalette />
+      <OnboardingTour />
+      <button
+        onClick={() => setCopilotOpen(true)}
+        title="Abrir Copiloto Local (⌘+J)"
+        style={{
+          position: "fixed",
+          right: 22,
+          bottom: 22,
+          zIndex: 900,
+          padding: "10px 16px",
+          borderRadius: 999,
+          border: `1px solid ${T.cyan}55`,
+          background: T.bgCard,
+          color: T.cyan,
+          fontWeight: 800,
+          fontSize: 12,
+          cursor: "pointer",
+          boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+        }}
+      >
+        <span>⚡</span> Copiloto <span style={{ fontSize: 10, opacity: 0.7 }}>⌘J</span>
+      </button>
+      <CopilotDrawer open={copilotOpen} onClose={() => setCopilotOpen(false)} />
+    </div>
+  );
+}
+
+export default function App() {
+  const [secStatus, setSecStatus] = useState(null); // null=a carregar, {enabled,canTouchID}
+  const [unlocked, setUnlocked] = useState(false);
+
+  useEffect(() => {
+    if (!window.electronAPI?.securityStatus) { setSecStatus({ enabled: false }); setUnlocked(true); return; }
+    window.electronAPI.securityStatus()
+      .then(s => { setSecStatus(s); if (!s?.enabled) setUnlocked(true); })
+      .catch(() => { setSecStatus({ enabled: false }); setUnlocked(true); });
+  }, []);
+
+  // Auto-Lock por inatividade (minutos guardados em localStorage; 0 = desativado)
+  useEffect(() => {
+    if (!unlocked || !secStatus?.enabled) return undefined;
+    const min = Number(localStorage.getItem("veltro_autolock_min") ?? 15);
+    if (!min || min <= 0) return undefined;
+    let timer;
+    const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setUnlocked(false), min * 60 * 1000);
+    };
+    const evs = ["mousemove", "keydown", "click", "scroll", "wheel"];
+    evs.forEach(ev => window.addEventListener(ev, reset, { passive: true }));
+    reset();
+    return () => {
+      clearTimeout(timer);
+      evs.forEach(ev => window.removeEventListener(ev, reset));
+    };
+  }, [unlocked, secStatus]);
+
+  if (secStatus === null) return null;
+  if (!unlocked) return <LockScreen canTouchID={secStatus.canTouchID} onUnlock={() => setUnlocked(true)} />;
+
+  return (
+    <HashRouter>
+      <AppProvider>
+        <ToastProvider>
+          <Routes>
+            {/* Rota isolada, sem sidebar/layout normal — usada só para exportar o PDF */}
+            <Route path="/relatorio" element={<Relatorio />} />
+            <Route path="/*" element={<AppLayout />} />
+          </Routes>
+        </ToastProvider>
+      </AppProvider>
+    </HashRouter>
+  );
+}

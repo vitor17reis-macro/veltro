@@ -1,0 +1,1467 @@
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, dialog, systemPreferences, powerMonitor } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+
+const DATA_PATH = path.join(__dirname, 'dados.json');
+
+function writeFileAtomicSync(targetPath, content) {
+  const tmpPath = targetPath + ".tmp";
+  fs.writeFileSync(tmpPath, content, "utf8");
+  fs.renameSync(tmpPath, targetPath);
+}
+
+const {
+  COINGECKO_MAP,
+  BINANCE_SYMBOL_MAP,
+  geckoThrottled,
+  getEurUsdRate,
+  getHistoricalEurUsdRate,
+  fetchBinanceHistory: fetchBinanceHistoryFallback,
+} = require('./electron/market');
+
+// ── Encriptação em repouso (#56) ────────────────────────────────────────────
+// AES-256-GCM nativo do Node (sem dependências externas). A chave nunca é
+// guardada em disco — é derivada do PIN via scrypt e mantida só em memória
+// (cachedKey), enquanto a app estiver desbloqueada nesta sessão. Sem chave em
+// memória, ficheiros encriptados não podem ser lidos nem sobrescritos —
+// nunca há um fallback que apague dados encriptados por engano.
+let cachedKey = null;
+let cachedSalt = null; // salt usado para derivar cachedKey — tem de viajar com o ficheiro encriptado
+
+const { deriveKey, encryptJSON, decryptJSON } = require('./electron/crypto');
+
+function lerDados() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
+    if (parsed.__encrypted) {
+      if (!cachedKey) return { portfolio_posicoes: [] }; // ainda bloqueado nesta sessão
+      return decryptJSON(parsed, cachedKey);
+    }
+    return parsed;
+  } catch { return { portfolio_posicoes: [] }; }
+}
+
+// ── Log de Auditoria (#57) ──────────────────────────────────────────────────
+// Compara o estado anterior com o novo antes de gravar e regista, de forma
+// resumida (nunca valores sensíveis como hash de PIN), o que mudou. Campos
+// muito "ruidosos" (preços, cache de inflação, posição do bento grid) ficam
+// de fora para o log não ficar poluído com alterações automáticas.
+const AUDIT_LOG_MAX = 300;
+
+function gerarEntradasAuditoria(anterior, novo) {
+  const entradas = [];
+  const agora = new Date().toISOString();
+
+  const nMesesAntes = Object.keys(anterior.realData || {}).length;
+  const nMesesDepois = Object.keys(novo.realData || {}).length;
+  if (JSON.stringify(anterior.realData || {}) !== JSON.stringify(novo.realData || {})) {
+    entradas.push({ ts: agora, campo: 'Histórico Mensal', resumo: `${nMesesAntes} → ${nMesesDepois} meses registados` });
+  }
+
+  const nPosAntes = (anterior.portfolio_posicoes || []).length;
+  const nPosDepois = (novo.portfolio_posicoes || []).length;
+  if (nPosAntes !== nPosDepois) {
+    entradas.push({ ts: agora, campo: 'Portfólio', resumo: `${nPosAntes} → ${nPosDepois} posições` });
+  }
+
+  const nRegimesAntes = (anterior.paramHistory || []).length;
+  const nRegimesDepois = (novo.paramHistory || []).length;
+  if (nRegimesDepois > nRegimesAntes) {
+    const novoRegime = (novo.paramHistory || [])[nRegimesDepois - 1];
+    entradas.push({ ts: agora, campo: 'Estratégia', resumo: `Novo regime: "${novoRegime?.label || 'sem nome'}"` });
+  }
+
+  const nEventosAntes = (anterior.eventos || []).length;
+  const nEventosDepois = (novo.eventos || []).length;
+  if (nEventosDepois > nEventosAntes) {
+    const novoEvento = (novo.eventos || [])[nEventosDepois - 1];
+    entradas.push({ ts: agora, campo: 'Eventos', resumo: `Novo evento: "${novoEvento?.texto || ''}"` });
+  }
+
+  const prefsAntes = anterior.preferencias || {};
+  const prefsDepois = novo.preferencias || {};
+  ['tema', 'moeda', 'formatoData', 'densidade'].forEach(campo => {
+    if (prefsAntes[campo] !== undefined && prefsAntes[campo] !== prefsDepois[campo]) {
+      entradas.push({ ts: agora, campo: 'Preferências', resumo: `${campo}: "${prefsAntes[campo]}" → "${prefsDepois[campo]}"` });
+    }
+  });
+
+  const segAntes = !!(anterior.seguranca || {}).enabled;
+  const segDepois = !!(novo.seguranca || {}).enabled;
+  if (segAntes !== segDepois) {
+    entradas.push({ ts: agora, campo: 'Segurança', resumo: segDepois ? 'Bloqueio com PIN ativado' : 'Bloqueio com PIN desativado' });
+  }
+
+  return entradas;
+}
+
+function ficheiroPrincipalEstaEncriptado() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
+    return !!parsed.__encrypted;
+  } catch { return false; }
+}
+
+function guardarDados(dados) {
+  const encriptado = ficheiroPrincipalEstaEncriptado();
+
+  // ── Guarda de segurança crítica ─────────────────────────────────────────
+  // Se o ficheiro está encriptado mas não há chave em memória (app ainda não
+  // desbloqueada nesta sessão), RECUSA gravar — nunca sobrescreve dados
+  // encriptados com algo que não conseguimos re-encriptar correctamente.
+  if (encriptado && !cachedKey) {
+    console.error('Gravação recusada: dados encriptados sem chave em memória.');
+    return;
+  }
+
+  if (!dados || typeof dados !== 'object' || Array.isArray(dados)) {
+    console.error('Gravação recusada: payload inválido.');
+    return;
+  }
+
+  if (!dados._allowEmptyPortfolio) {
+    try {
+      const atual = lerDados();
+      if (atual && typeof atual === 'object') {
+        if ((!Array.isArray(dados.portfolio_posicoes) || dados.portfolio_posicoes.length === 0) && Array.isArray(atual.portfolio_posicoes) && atual.portfolio_posicoes.length > 0) {
+          dados = { ...dados, portfolio_posicoes: atual.portfolio_posicoes };
+        }
+        if ((!dados.realData || Object.keys(dados.realData).length === 0) && atual.realData && Object.keys(atual.realData).length > 0) {
+          dados = { ...atual, ...dados, realData: atual.realData, portfolio_posicoes: dados.portfolio_posicoes || atual.portfolio_posicoes };
+        }
+        if (!dados.seguranca && atual.seguranca) {
+          dados = { ...dados, seguranca: atual.seguranca };
+        }
+      }
+    } catch {}
+  }
+
+  try {
+    const anterior = lerDados();
+    const novasEntradas = gerarEntradasAuditoria(anterior, dados);
+    if (novasEntradas.length > 0) {
+      const logExistente = anterior.auditLog || [];
+      dados.auditLog = [...logExistente, ...novasEntradas].slice(-AUDIT_LOG_MAX);
+    } else if (anterior.auditLog && !dados.auditLog) {
+      dados.auditLog = anterior.auditLog;
+    }
+  } catch (e) {
+    console.error('Erro ao gerar log de auditoria:', e.message);
+  }
+
+  const conteudo = encriptado
+    ? JSON.stringify(encryptJSON(dados, cachedKey, cachedSalt))
+    : JSON.stringify(dados, null, 2);
+
+  writeFileAtomicSync(DATA_PATH, conteudo);
+  fazerBackupDiario(dados, encriptado);
+}
+
+// ── Backup automático diário (#38) ──────────────────────────────────────────
+// A cada gravação, verifica se já existe um backup de hoje na pasta backups/;
+// se não existir, cria um. Mantém só os últimos 30 dias — backups mais antigos
+// são apagados automaticamente para não acumular ficheiros indefinidamente.
+const BACKUP_DIR = path.join(__dirname, 'backups');
+const BACKUP_RETENTION_DAYS = 30;
+
+function fazerBackupDiario(dados, encriptado) {
+  try {
+    if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
+
+    const hoje = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+    const backupPath = path.join(BACKUP_DIR, `dados_${hoje}.json`);
+
+    const shouldWrite = !fs.existsSync(backupPath) || (() => {
+      if (!(encriptado && cachedKey)) return false;
+      try { return !JSON.parse(fs.readFileSync(backupPath, 'utf8')).__encrypted; } catch { return true; }
+    })();
+
+    if (shouldWrite) {
+      // Se os dados estão encriptados, o backup TEM de estar também —
+      // caso contrário um backup em texto simples anularia a encriptação
+      // do ficheiro principal (bastaria abrir o backup para ler tudo).
+      const conteudo = (encriptado && cachedKey)
+        ? JSON.stringify(encryptJSON(dados, cachedKey, cachedSalt))
+        : JSON.stringify(dados, null, 2);
+      writeFileAtomicSync(backupPath, conteudo);
+    }
+
+    limparBackupsAntigos();
+  } catch (e) {
+    console.error('Erro ao criar backup diário:', e.message);
+  }
+}
+
+function limparBackupsAntigos() {
+  try {
+    const ficheiros = fs.readdirSync(BACKUP_DIR).filter(f => f.startsWith('dados_') && f.endsWith('.json'));
+    const limite = Date.now() - BACKUP_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+    ficheiros.forEach(f => {
+      const fPath = path.join(BACKUP_DIR, f);
+      const stat = fs.statSync(fPath);
+      if (stat.mtimeMs < limite) fs.unlinkSync(fPath);
+    });
+  } catch (e) {
+    console.error('Erro ao limpar backups antigos:', e.message);
+  }
+}
+
+async function fetchCoinGeckoPrice(geckoId, currency = 'eur') {
+  try {
+    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${geckoId}&vs_currencies=${currency}&include_24hr_change=true`;
+    const res = await geckoThrottled(() => fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }));
+    const json = await res.json();
+    const data = json?.[geckoId];
+    if (!data) return null;
+    const price = data[currency];
+    const change24 = data[`${currency}_24h_change`] || 0;
+    const prevClose = price / (1 + change24 / 100);
+    return { price, prevClose, change24, source: 'coingecko', time: Math.floor(Date.now() / 1000) };
+  } catch (e) {
+    console.error(`Erro CoinGecko ${geckoId}:`, e.message);
+    return null;
+  }
+}
+
+async function fetchBinancePrice(symbol, eurUsdRate) {
+  try {
+    const res = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${symbol}USDT`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const json = await res.json();
+    if (!json || json.code) return null;
+
+    // Deteta pares "mortos"/deslistados: sem bid/ask ativo ou dados com mais de 24h
+    const bid = parseFloat(json.bidPrice);
+    const ask = parseFloat(json.askPrice);
+    const closeTime = json.closeTime || 0;
+    const ageHours = (Date.now() - closeTime) / 3600000;
+    if ((!bid && !ask) || ageHours > 24) {
+      console.error(`Par Binance ${symbol}USDT parece inativo/deslistado (bid=${bid}, ask=${ask}, idade=${ageHours.toFixed(1)}h) — a ignorar.`);
+      return null;
+    }
+
+    const priceUsd = parseFloat(json.lastPrice);
+    const changePct = parseFloat(json.priceChangePercent);
+    if (!priceUsd || Number.isNaN(priceUsd)) return null;
+    const rate = eurUsdRate || 0.92;
+    const price = priceUsd / rate;
+    const prevClose = price / (1 + changePct / 100);
+    return { price, prevClose, change24: changePct, time: Math.floor(Date.now() / 1000), source: 'binance' };
+  } catch (e) {
+    console.error(`Erro Binance ${symbol}:`, e.message);
+    return null;
+  }
+}
+
+async function fetchYahooPrice(ticker) {
+  try {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=1d&range=2d`;
+    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const json = await res.json();
+    const meta = json?.chart?.result?.[0]?.meta;
+    if (!meta) return null;
+    const price = meta.regularMarketPrice;
+    const prevClose = meta.chartPreviousClose || meta.previousClose || price;
+    const change24 = prevClose > 0 ? ((price - prevClose) / prevClose) * 100 : 0;
+    return { price, prevClose, change24, time: meta.regularMarketTime || null, source: 'yahoo' };
+  } catch (e) {
+    console.error(`Erro ao buscar ${ticker}:`, e.message);
+    return null;
+  }
+}
+
+// Cotações de crypto na Yahoo (pares -EUR) por vezes ficam "presas" horas/dias sem
+// actualizar (mercado pouco líquido). Consideramos "stale" se a última actualização
+// reportada pela própria Yahoo tiver mais de 3 horas.
+function isStalePrice(time, maxAgeHours = 3) {
+  if (!time) return true;
+  return (Date.now() / 1000 - time) > maxAgeHours * 3600;
+}
+
+async function fetchPrice(ticker, nome = null) {
+  const geckoId = COINGECKO_MAP[ticker];
+  if (geckoId) {
+    const currency = ticker.endsWith('-EUR') ? 'eur' : 'usd';
+    return fetchCoinGeckoPrice(geckoId, currency);
+  }
+
+  const isCryptoPattern = /-(EUR|USD)$/i.test(ticker);
+  const yahooResult = await fetchYahooPrice(ticker);
+
+  // ETFs e outros não-crypto: confiar sempre na Yahoo (dados fiáveis e frequentes)
+  if (!isCryptoPattern) return yahooResult;
+
+  // Crypto: se a Yahoo estiver fresca, usar; senão tentar CoinGecko dinamicamente
+  if (yahooResult && !isStalePrice(yahooResult.time)) return yahooResult;
+
+  // Tenta Binance primeiro (sem rate-limit agressivo, cobre a maioria das altcoins)
+  const rawSymbol = ticker.replace(/-(EUR|USD)$/i, '').toUpperCase();
+  const symbol = BINANCE_SYMBOL_MAP[rawSymbol] || rawSymbol;
+  const eurUsdRate = await getEurUsdRate();
+  const binanceResult = await fetchBinancePrice(symbol, eurUsdRate);
+  if (binanceResult) return binanceResult;
+
+  const dynGeckoId = await resolveGeckoId(ticker, nome);
+  if (dynGeckoId) {
+    const currency = ticker.endsWith('-EUR') ? 'eur' : 'usd';
+    const geckoResult = await fetchCoinGeckoPrice(dynGeckoId, currency);
+    if (geckoResult) return geckoResult;
+  }
+
+  // Último recurso: devolve o valor da Yahoo mesmo que esteja desactualizado
+  return yahooResult;
+}
+
+// Considera os dados "desatualizados" se o ponto mais recente for demasiado
+// antigo — evita aceitar histórico de uma fonte que parou de atualizar um
+// ticker (ex: após um rebranding de token) só porque tem pontos suficientes.
+function estaDesatualizado(data) {
+  if (!data || !data.length) return true;
+  const ultimo = new Date(data[data.length - 1].date).getTime();
+  const limiteDias = 60;
+  return (Date.now() - ultimo) > limiteDias * 24 * 60 * 60 * 1000;
+}
+
+function recortarPorTempo(data, cfg) {
+  if (!data || !data.length) return data;
+  if (cfg.sliceHours) {
+    const limite = Date.now() - cfg.sliceHours * 60 * 60 * 1000;
+    return data.filter(d => new Date(d.date).getTime() >= limite);
+  }
+  if (cfg.sliceDays) {
+    const limite = Date.now() - cfg.sliceDays * 24 * 60 * 60 * 1000;
+    return data.filter(d => new Date(d.date).getTime() >= limite);
+  }
+  return data;
+}
+
+async function fetchYahooHistoryRaw(ticker, range, interval = '1d') {
+  try {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=${interval}&range=${range}`;
+    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const json = await res.json();
+    const result = json?.chart?.result?.[0];
+    if (!result) return null;
+    const timestamps = result.timestamp || [];
+    const quote = result.indicators?.quote?.[0] || {};
+    const closes = quote.close || [];
+    const opens  = quote.open  || [];
+    const highs  = quote.high  || [];
+    const lows   = quote.low   || [];
+    const data = timestamps
+      .map((t, i) => ({
+        date: new Date(t * 1000).toISOString(),
+        price: closes[i],
+        open: opens[i] ?? closes[i],
+        high: highs[i] ?? closes[i],
+        low:  lows[i]  ?? closes[i],
+        close: closes[i],
+      }))
+      .filter(d => d.price != null);
+    return data.length ? data : null;
+  } catch (e) {
+    console.error(`Erro histórico Yahoo ${ticker}:`, e.message);
+    return null;
+  }
+}
+
+function converterOHLC(d, rate) {
+  if (!(rate > 0)) return d;
+  return {
+    date: d.date,
+    price: d.price / rate,
+    open: d.open / rate,
+    high: d.high / rate,
+    low:  d.low  / rate,
+    close: d.close / rate,
+  };
+}
+
+async function fetchYahooHistory(ticker, range = '3mo', interval = '1d') {
+  // 1ª tentativa: ticker original (ex: NEAR-EUR)
+  let data = await fetchYahooHistoryRaw(ticker, range, interval);
+  if (data) return data;
+
+  // Fallback: muitas cryptos só têm histórico Yahoo em -USD, não -EUR.
+  // Convertemos para EUR usando a taxa de câmbio histórica real (EURUSD=X)
+  // de forma a manter os valores mostrados sempre em euros.
+  if (ticker.endsWith('-EUR')) {
+    const usdTicker = ticker.replace(/-EUR$/, '-USD');
+    const [usdData, fxData] = await Promise.all([
+      fetchYahooHistoryRaw(usdTicker, range, interval),
+      fetchYahooHistoryRaw('EURUSD=X', range, interval),
+    ]);
+    if (!usdData) return null;
+
+    if (!fxData || !fxData.length) {
+      // Sem taxa de câmbio disponível: devolve em USD como último recurso
+      return usdData;
+    }
+
+    // Mapa de data -> taxa EURUSD (1 EUR = X USD). Para dados intraday, a
+    // chave usa só a parte da data (sem hora) — a taxa de câmbio não muda
+    // tão depressa que isso seja um problema para esta finalidade.
+    const fxMap = {};
+    fxData.forEach(d => { fxMap[d.date.slice(0, 10)] = d.price; });
+    const fxRates = fxData.map(d => d.price);
+    const fallbackRate = fxRates[fxRates.length - 1];
+
+    return usdData.map(d => {
+      const rate = fxMap[d.date.slice(0, 10)] || fallbackRate;
+      return converterOHLC(d, rate);
+    });
+  }
+
+  return null;
+}
+
+async function fetchBinanceHistory(symbol, cfg) {
+  const interval = cfg.binanceInterval || '1d';
+  const limit = Math.min(cfg.binanceLimit || 90, 1000);
+  try {
+    const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}USDT&interval=${interval}&limit=${limit}`;
+    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const json = await res.json();
+    if (!Array.isArray(json) || json.length === 0) return null;
+    // Cada kline: [openTime, open, high, low, close, volume, closeTime, ...]
+    const usdData = json.map(k => ({
+      date: new Date(k[0]).toISOString(),
+      price: parseFloat(k[4]),
+      open: parseFloat(k[1]),
+      high: parseFloat(k[2]),
+      low:  parseFloat(k[3]),
+      close: parseFloat(k[4]),
+    }));
+
+    // Converte para EUR usando a taxa de câmbio histórica real (mesma lógica do fallback Yahoo -USD)
+    const fxData = await fetchYahooHistoryRaw('EURUSD=X', cfg.yahooRange || '3mo', '1d');
+    if (!fxData || !fxData.length) {
+      const rate = await getEurUsdRate();
+      return usdData.map(d => converterOHLC(d, rate));
+    }
+    const fxMap = {};
+    fxData.forEach(d => { fxMap[d.date.slice(0, 10)] = d.price; });
+    const fxRates = fxData.map(d => d.price);
+    const fallbackRate = fxRates[fxRates.length - 1];
+    return usdData.map(d => {
+      const rate = fxMap[d.date.slice(0, 10)] || fallbackRate;
+      return converterOHLC(d, rate);
+    });
+  } catch (e) {
+    console.error(`Erro histórico Binance ${symbol}:`, e.message);
+    return null;
+  }
+}
+
+async function fetchCoinGeckoHistory(geckoId, currency = 'eur', days = 90) {
+  try {
+    const url = `https://api.coingecko.com/api/v3/coins/${geckoId}/market_chart?vs_currency=${currency}&days=${days}&interval=daily`;
+    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const json = await res.json();
+    const prices = json?.prices || [];
+    return prices.map(([t, price]) => ({ date: new Date(t).toISOString().slice(0, 10), price }));
+  } catch (e) {
+    console.error(`Erro histórico CoinGecko ${geckoId}:`, e.message);
+    return null;
+  }
+}
+
+// Resolve dinamicamente o ID do CoinGecko a partir do símbolo do ticker
+// (ex: "RNDR-EUR" -> símbolo "RNDR" -> pesquisa -> "render-token").
+// Não depende de mapeamentos manuais — funciona para qualquer ativo novo.
+const geckoIdCache = {};
+async function resolveGeckoId(ticker, nome) {
+  const symbol = ticker.replace(/-(EUR|USD)$/i, '');
+  const cacheKey = symbol.toUpperCase();
+  if (geckoIdCache[cacheKey] !== undefined) return geckoIdCache[cacheKey];
+
+  try {
+    const query = encodeURIComponent(nome || symbol);
+    const res = await geckoThrottled(() => fetch(`https://api.coingecko.com/api/v3/search?query=${query}`, { headers: { 'User-Agent': 'Mozilla/5.0' } }));
+    const json = await res.json();
+    let coins = json?.coins || [];
+
+    // Se a busca pelo nome completo não devolver nada, tenta só o símbolo
+    if (coins.length === 0 && nome) {
+      const res2 = await geckoThrottled(() => fetch(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(symbol)}`, { headers: { 'User-Agent': 'Mozilla/5.0' } }));
+      const json2 = await res2.json();
+      coins = json2?.coins || [];
+    }
+
+    // Prioriza match exato de símbolo
+    const exact = coins.find(c => c.symbol?.toUpperCase() === cacheKey);
+    const id = exact?.id || coins[0]?.id || null;
+    geckoIdCache[cacheKey] = id;
+    return id;
+  } catch (e) {
+    console.error(`Erro a resolver geckoId para ${ticker}:`, e.message);
+    geckoIdCache[cacheKey] = null;
+    return null;
+  }
+}
+
+// ── Configuração de granularidade por período (#histórico expandido) ───────
+// Cada período mapeia para os parâmetros certos em cada fornecedor de dados.
+// yahooInterval/binanceInterval controlam a "resolução" dos pontos (ex: velas
+// de 2 min para "4h", velas semanais para "5y" — evita pedir milhares de
+// pontos diários para períodos longos, o que a Yahoo rejeita ou pagina mal).
+const RANGE_CONFIG = {
+  '4h':   { yahooRange: '1d',  yahooInterval: '2m',  binanceInterval: '1m',  binanceLimit: 240, geckoDays: 1,    sliceHours: 4 },
+  '1d':   { yahooRange: '5d',  yahooInterval: '5m',  binanceInterval: '5m',  binanceLimit: 288, geckoDays: 1 },
+  '1sem': { yahooRange: '5d',  yahooInterval: '30m', binanceInterval: '30m', binanceLimit: 336, geckoDays: 7 },
+  '2sem': { yahooRange: '1mo', yahooInterval: '60m', binanceInterval: '1h',  binanceLimit: 336, geckoDays: 14,   sliceDays: 14 },
+  '1mo':  { yahooRange: '1mo', yahooInterval: '1d',  binanceInterval: '1d',  binanceLimit: 30,  geckoDays: 30 },
+  '3mo':  { yahooRange: '3mo', yahooInterval: '1d',  binanceInterval: '1d',  binanceLimit: 90,  geckoDays: 90 },
+  '6mo':  { yahooRange: '6mo', yahooInterval: '1d',  binanceInterval: '1d',  binanceLimit: 180, geckoDays: 180 },
+  '1y':   { yahooRange: '1y',  yahooInterval: '1d',  binanceInterval: '1d',  binanceLimit: 365, geckoDays: 365 },
+  '2y':   { yahooRange: '2y',  yahooInterval: '1wk', binanceInterval: '1w',  binanceLimit: 104, geckoDays: 730 },
+  '5y':   { yahooRange: '5y',  yahooInterval: '1wk', binanceInterval: '1w',  binanceLimit: 260, geckoDays: 1825 },
+  '10y':  { yahooRange: '10y', yahooInterval: '1mo', binanceInterval: '1M',  binanceLimit: 120, geckoDays: 3650 },
+};
+
+async function fetchPriceHistory(ticker, range = '3mo', nome = null) {
+  const cfg = RANGE_CONFIG[range] || RANGE_CONFIG['3mo'];
+
+  // 1º: mapeamento manual explícito (casos especiais conhecidos)
+  const mappedGeckoId = COINGECKO_MAP[ticker];
+  if (mappedGeckoId) {
+    const currency = ticker.endsWith('-EUR') ? 'eur' : 'usd';
+    return fetchCoinGeckoHistory(mappedGeckoId, currency, cfg.geckoDays);
+  }
+
+  // 2º: tentar Yahoo Finance (rápido, cobre ETFs e a maioria das cryptos maiores, com OHLC completo)
+  const yahooData = await fetchYahooHistory(ticker, cfg.yahooRange, cfg.yahooInterval);
+  const yahooOk = yahooData && yahooData.length > 5 && !estaDesatualizado(yahooData);
+  if (yahooOk) return recortarPorTempo(yahooData, cfg);
+
+  // 3º: tentar Binance (cobre altcoins que a Yahoo não tem, ex: NEAR, PENDLE, RENDER, IO, ONDO — também com OHLC).
+  // Também serve de correção quando a Yahoo tem o ticker mas parou de o atualizar
+  // (ex: após um rebranding de token, como aconteceu com RNDR -> RENDER).
+  const isCryptoPattern = /-(EUR|USD)$/i.test(ticker);
+  if (isCryptoPattern) {
+    const rawSymbol = ticker.replace(/-(EUR|USD)$/i, '').toUpperCase();
+    const binanceSymbol = BINANCE_SYMBOL_MAP[rawSymbol] || rawSymbol;
+    const binanceData = await fetchBinanceHistory(binanceSymbol, cfg);
+    const binanceOk = binanceData && binanceData.length > 5 && !estaDesatualizado(binanceData);
+    if (binanceOk) return recortarPorTempo(binanceData, cfg);
+    // Se a Yahoo tinha dados (mesmo que antigos) mas a Binance falhou/não existe,
+    // mais vale mostrar algo do que nada.
+    if (yahooData && yahooData.length > 5) return recortarPorTempo(yahooData, cfg);
+  } else if (yahooData && yahooData.length > 5) {
+    // Ativos não-crypto (ETFs, ações): sem fallback Binance, aceita a Yahoo
+    // mesmo desatualizada — é a única fonte disponível.
+    return recortarPorTempo(yahooData, cfg);
+  }
+
+  // 4º: resolver dinamicamente via CoinGecko — funciona para qualquer ativo,
+  // presente ou futuro, sem necessidade de editar código. Nota: este fallback
+  // só devolve preço de fecho (sem OHLC), por isso a vista em candlestick não
+  // fica disponível quando os dados vêm só daqui.
+  const geckoId = await resolveGeckoId(ticker, nome);
+  if (geckoId) {
+    const currency = ticker.endsWith('-EUR') ? 'eur' : 'usd';
+    const geckoData = await fetchCoinGeckoHistory(geckoId, currency, cfg.geckoDays);
+    if (geckoData) return recortarPorTempo(geckoData, cfg);
+  }
+
+  return yahooData || null;
+}
+
+// ── INFLAÇÃO REAL (Eurostat, Portugal — HICP) ────────────────────────────────
+// Busca a série histórica de inflação anual real e calcula a média dos últimos
+// N anos para usar como projecção futura, onde não há dados reais ainda.
+// Cacheado no dados.json — só volta a pedir à API se a cache tiver >30 dias.
+async function fetchInflationData() {
+  try {
+    const url = 'https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_aind?format=JSON&geo=PT&coicop=CP00&unit=RCH_A_AVG&sinceTimePeriod=2000';
+    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const json = await res.json();
+    const timeIndex = json?.dimension?.time?.category?.index || {};
+    const values = json?.value || {};
+    const idxToYear = Object.fromEntries(Object.entries(timeIndex).map(([yr, idx]) => [idx, yr]));
+
+    const byYear = {};
+    Object.entries(values).forEach(([idxStr, val]) => {
+      const yr = idxToYear[Number(idxStr)];
+      if (yr != null && val != null) byYear[yr] = val / 100; // vem em %, converter para decimal
+    });
+
+    const years = Object.keys(byYear).map(Number).sort((a, b) => a - b);
+    if (!years.length) return null;
+
+    // Média dos últimos 10 anos disponíveis, para projecção futura
+    const last10 = years.slice(-10);
+    const avgLast10 = last10.reduce((s, y) => s + byYear[y], 0) / last10.length;
+
+    return {
+      byYear,           // { "2022": 0.081, "2023": 0.053, ... } — taxas reais anuais
+      lastYear: years[years.length - 1],
+      projectionRate: avgLast10, // taxa a usar para anos futuros sem dados reais
+      fetchedAt: new Date().toISOString(),
+      source: 'Eurostat HICP (prc_hicp_aind), Portugal',
+    };
+  } catch (e) {
+    console.error('Erro ao buscar dados de inflação:', e.message);
+    return null;
+  }
+}
+
+const INFLATION_CACHE_DAYS = 30;
+
+async function getInflationDataCached() {
+  const dados = lerDados();
+  const cached = dados.inflationData;
+  const isStale = !cached?.fetchedAt ||
+    (Date.now() - new Date(cached.fetchedAt).getTime()) > INFLATION_CACHE_DAYS * 86400000;
+
+  if (!isStale) return cached;
+
+  const fresh = await fetchInflationData();
+  if (fresh) {
+    dados.inflationData = fresh;
+    guardarDados(dados);
+    return fresh;
+  }
+  return cached || null; // se a busca falhar, usa cache antiga se existir
+}
+
+let mainWindow = null;
+let tray = null;
+
+function isAllowedAppUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol === 'file:') return true;
+    if (u.protocol === 'http:' && u.hostname === 'localhost' && !u.username && !u.password) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function attachNavigationGuards(win) {
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event, url) => {
+    if (!isAllowedAppUrl(url)) event.preventDefault();
+  });
+  win.webContents.on('will-redirect', (event, url) => {
+    if (!isAllowedAppUrl(url)) event.preventDefault();
+  });
+}
+
+function assertTrustedSender(event) {
+  if (!event || !event.senderFrame) return;
+  const url = event.senderFrame.url || '';
+  if (!isAllowedAppUrl(url)) {
+    throw new Error('Untrusted IPC sender frame');
+  }
+}
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1440, height: 900,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      preload: path.join(__dirname, 'preload.js')
+    }
+  });
+
+  attachNavigationGuards(win);
+
+  const isDev = process.env.NODE_ENV === 'development';
+  if (isDev) {
+    win.loadURL('http://localhost:3000');
+  } else {
+    win.loadFile(path.join(__dirname, 'build', 'index.html'));
+  }
+
+  mainWindow = win;
+}
+
+// ── Widget na barra de menu do macOS (#37) ──────────────────────────────────
+// Mostra o património líquido atual como texto (sem ícone, só o valor —
+// padrão comum em apps financeiras de menu bar). O valor é enviado pelo
+// frontend via IPC (canal 'update-tray') sempre que o património muda.
+// Ícone monocromático 16x16 (moeda) gerado sem dependências externas — usado
+// como "template image" no macOS, que o adapta automaticamente a modo
+// claro/escuro da barra de menu.
+const TRAY_ICON_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAASUlEQVR4nGNgoBH4jwNTpJkoQ9AVEeLj1IxN0X8s6ojWTNAQkgIJnwHEGIJVLdUMIBbgNYCsQCTGELyacTmNpISErogm+YH6AACF1VOtv6xCswAAAABJRU5ErkJggg==';
+
+function abrirJanelaPrincipal() {
+  if (mainWindow) { mainWindow.show(); mainWindow.focus(); }
+}
+
+function navegarPara(path, tab) {
+  abrirJanelaPrincipal();
+  if (mainWindow) mainWindow.webContents.send('navigate-to', { path, tab });
+}
+
+function buildTrayMenu(info) {
+  const infoItems = [];
+  if (info?.patrimonio != null) {
+    infoItems.push({ label: `Património: ${info.patrimonio}`, enabled: false });
+  } else {
+    infoItems.push({ label: 'A carregar...', enabled: false });
+  }
+  if (info?.momPct != null) {
+    const seta = info.momPct >= 0 ? '▲' : '▼';
+    infoItems.push({ label: `Variação mensal: ${seta} ${Math.abs(info.momPct).toFixed(1)}%`, enabled: false });
+  }
+  if (info?.fireProgressPct != null) {
+    infoItems.push({ label: `Progresso FIRE: ${info.fireProgressPct.toFixed(1)}%`, enabled: false });
+  }
+
+  return Menu.buildFromTemplate([
+    ...infoItems,
+    { type: 'separator' },
+    { label: 'Abrir Veltro Pro', click: () => abrirJanelaPrincipal() },
+    { label: 'Abrir Ledger Operacional', click: () => navegarPara('/plano', 'tracker') },
+    { label: 'Atualizar Preços', click: async () => {
+        try { await refreshPricesLogic(); if (mainWindow) mainWindow.webContents.send('data-updated'); }
+        catch (e) { console.error('Erro ao atualizar precos a partir da tray:', e.message); }
+      } },
+    { type: 'separator' },
+    { label: 'Sair', click: () => app.quit() },
+  ]);
+}
+
+function createTray() {
+  const icon = nativeImage.createFromDataURL(`data:image/png;base64,${TRAY_ICON_BASE64}`);
+  icon.setTemplateImage(true);
+  tray = new Tray(icon);
+  tray.setTitle('Veltro Pro');
+  tray.setContextMenu(buildTrayMenu(null));
+}
+
+app.whenReady().then(() => {
+  const lockSession = () => {
+    try { cleanupTempSqlite(); } catch {}
+    cachedKey = null;
+    cachedSalt = null;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('auth-locked');
+    }
+  };
+  if (powerMonitor && typeof powerMonitor.on === 'function') {
+    powerMonitor.on('suspend', lockSession);
+    powerMonitor.on('lock-screen', lockSession);
+  }
+  createWindow();
+  createTray();
+  // Actualiza a inflação em background ao arrancar — não bloqueia o arranque da UI
+  getInflationDataCached().catch(e => console.error('Erro inflação no arranque:', e.message));
+});
+
+ipcMain.on('update-tray', (_, info) => {
+  if (tray) tray.setContextMenu(buildTrayMenu(info));
+});
+
+ipcMain.handle('load-data', async () => lerDados());
+
+ipcMain.handle('get-inflation-data', async () => getInflationDataCached());
+
+ipcMain.handle('save-data', async (_, dados) => {
+  if (!dados || typeof dados !== 'object' || Array.isArray(dados)) {
+    console.error('Gravação recusada: payload inválido.');
+    return;
+  }
+
+  if (!dados._allowEmptyPortfolio) {
+    try {
+      const atual = lerDados();
+      if (atual && typeof atual === 'object') {
+        if ((!Array.isArray(dados.portfolio_posicoes) || dados.portfolio_posicoes.length === 0) && Array.isArray(atual.portfolio_posicoes) && atual.portfolio_posicoes.length > 0) {
+          dados = { ...dados, portfolio_posicoes: atual.portfolio_posicoes };
+        }
+        if ((!dados.realData || Object.keys(dados.realData).length === 0) && atual.realData && Object.keys(atual.realData).length > 0) {
+          dados = { ...atual, ...dados, realData: atual.realData, portfolio_posicoes: dados.portfolio_posicoes || atual.portfolio_posicoes };
+        }
+        if (!dados.seguranca && atual.seguranca) {
+          dados = { ...dados, seguranca: atual.seguranca };
+        }
+      }
+    } catch {}
+  }
+  guardarDados(dados);
+  return { ok: true };
+});
+
+ipcMain.handle('fetch-price', async (_, ticker, nome) => {
+  return fetchPrice(ticker, nome);
+});
+
+ipcMain.handle('fetch-price-history', async (_, ticker, range, nome) => {
+  const hist = await fetchPriceHistory(ticker, range || '3mo', nome);
+  if (Array.isArray(hist) && hist.length > 0) return hist;
+  if (hist && Array.isArray(hist.points) && hist.points.length > 0) return hist;
+  const binanceHist = await fetchBinanceHistoryFallback(ticker, range || '1y');
+  return binanceHist;
+});
+
+async function refreshPricesLogic() {
+  if (ficheiroPrincipalEstaEncriptado() && !cachedKey) {
+    return { ok: false, updated: 0, total: 0, locked: true };
+  }
+  const dados = lerDados();
+  const posicoes = dados.portfolio_posicoes || [];
+  let updated = 0;
+
+  // Pedidos em paralelo (Yahoo Finance aguenta bem; sem throttle artificial)
+  const results = await Promise.all(
+    posicoes.map(pos => fetchPrice(pos.ticker, pos.nome).catch(e => { console.error(`FALHA em ${pos.ticker}:`, e.message); return null; }))
+  );
+
+  results.forEach((result, i) => {
+    const pos = posicoes[i];
+    if (result) {
+      pos.precoAnterior = pos.precoActual;
+      pos.precoActual   = result.price;
+      pos.change24      = result.change24;
+      pos.priceSource   = result.source || null;
+      pos.priceUpdatedAt = new Date().toISOString();
+      updated++;
+    }
+  });
+
+  dados.portfolio_posicoes = posicoes;
+  dados.quotes_last_update = new Date().toISOString();
+
+  // Snapshot histórico — guarda valor total do dia
+  const valorTotal = posicoes.reduce((s, p) => s + (p.precoActual || 0) * (p.quantidade || 0), 0);
+  const hoje = new Date().toISOString().slice(0, 10);
+  const historico = dados.portfolio_historico || [];
+  const ultimoIdx = historico.findIndex(h => h.data === hoje);
+  if (ultimoIdx >= 0) {
+    historico[ultimoIdx].valor = Math.round(valorTotal);
+  } else {
+    historico.push({ data: hoje, valor: Math.round(valorTotal) });
+  }
+  // Manter apenas os últimos 365 dias
+  dados.portfolio_historico = historico.slice(-365);
+
+  guardarDados(dados);
+  return { ok: true, updated, total: posicoes.length };
+}
+
+ipcMain.handle('refresh-prices', async () => refreshPricesLogic());
+
+// ── Bloqueio da app: PIN + Touch ID (#54) ───────────────────────────────────
+// O PIN nunca é guardado em texto simples — só um hash (scrypt) + salt
+// aleatório, ambos no dados.json. Sem mecanismo de recuperação automático:
+// se o PIN for esquecido, a única forma de desbloquear é editar o dados.json
+// directamente e remover o campo "seguranca" (decisão consciente, aceite
+// para uma app local de uso pessoal).
+function hashPin(pin, salt) {
+  return crypto.scryptSync(pin, salt, 64).toString('hex');
+}
+
+ipcMain.handle('security-status', async () => {
+  // Peek directo ao ficheiro, sem depender de lerDados() (que devolve vazio
+  // se ainda estiver bloqueado) — senão o ecrã de bloqueio seria saltado
+  // indevidamente logo a seguir a activar a encriptação.
+  let enabled = false;
+  let encryptionEnabled = false;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
+    if (parsed.__encrypted) {
+      enabled = !!parsed.authPinHash;
+      encryptionEnabled = true;
+    } else {
+      enabled = !!(parsed.seguranca || {}).enabled;
+    }
+  } catch {}
+  // Nota: Touch ID via Electron só funciona fiavelmente numa app empacotada e
+  // assinada digitalmente — não no processo genérico "Electron" usado em
+  // desenvolvimento. Por isso, sinalizamos sempre canTouchID=false aqui e o
+  // ecrã de bloqueio usa só PIN, mantendo o fluxo de trabalho rápido actual.
+  return { enabled, canTouchID: false, encryptionEnabled };
+});
+
+ipcMain.handle('security-set-pin', async (_, pin) => {
+  if (!pin || String(pin).length < 4) return { ok: false, error: 'PIN deve ter pelo menos 4 dígitos' };
+  const jaEncriptado = ficheiroPrincipalEstaEncriptado();
+  if (jaEncriptado && !cachedKey) {
+    return { ok: false, error: 'Desbloqueia a app antes de alterar o PIN' };
+  }
+  const dados = lerDados();
+  const salt = crypto.randomBytes(16).toString('hex');
+  const pinHash = hashPin(String(pin), salt);
+  dados.seguranca = { enabled: true, pinHash, salt };
+  if (jaEncriptado) {
+    // Mudar o PIN implica uma chave de encriptação nova — nunca reutilizar a
+    // chave antiga derivada do PIN anterior.
+    let sqlitePlainBuf = null;
+    if (fs.existsSync(CASHBOARD_ENC_PATH)) {
+      try {
+        const activeTmp = getActiveSqlitePath();
+        if (activeTmp && fs.existsSync(activeTmp)) sqlitePlainBuf = fs.readFileSync(activeTmp);
+      } catch {}
+    }
+    const novoEncKeySalt = crypto.randomBytes(16).toString('hex');
+    cachedKey = deriveKey(pin, novoEncKeySalt);
+    cachedSalt = novoEncKeySalt;
+    if (sqlitePlainBuf) {
+      try {
+        const iv = crypto.randomBytes(12);
+        const cipher = crypto.createCipheriv('aes-256-gcm', cachedKey, iv);
+        const encData = Buffer.concat([cipher.update(sqlitePlainBuf), cipher.final()]);
+        const authTag = cipher.getAuthTag();
+        writeFileAtomicSync(CASHBOARD_ENC_PATH, JSON.stringify({
+          __encrypted: true,
+          salt: novoEncKeySalt,
+          iv: iv.toString('hex'),
+          authTag: authTag.toString('hex'),
+          data: encData.toString('base64'),
+          authPinHash: pinHash,
+          authPinSalt: salt,
+        }));
+      } catch {}
+    }
+  }
+  guardarDados(dados);
+  return { ok: true };
+});
+
+ipcMain.handle('security-disable', async () => {
+  if (ficheiroPrincipalEstaEncriptado()) {
+    return { ok: false, error: 'Desativa primeiro a encriptação, depois o PIN' };
+  }
+  const dados = lerDados();
+  dados.seguranca = { enabled: false };
+  guardarDados(dados);
+  return { ok: true };
+});
+
+let pinFailedAttempts = 0;
+let pinLockUntil = 0;
+
+ipcMain.handle('security-enable-encryption', async (event, pin) => {
+  assertTrustedSender(event);
+  if (ficheiroPrincipalEstaEncriptado()) return { ok: false, error: 'Já está encriptado' };
+  const dados = lerDados();
+  const seg = dados.seguranca || {};
+  if (!seg.enabled || !seg.pinHash || !seg.salt) return { ok: false, error: 'Define um PIN primeiro' };
+  const attempt = hashPin(String(pin || ''), seg.salt);
+  let match = false;
+  try { match = crypto.timingSafeEqual(Buffer.from(attempt, 'hex'), Buffer.from(seg.pinHash, 'hex')); } catch {}
+  if (!match) return { ok: false, error: 'PIN incorreto' };
+
+  const encKeySalt = crypto.randomBytes(16).toString('hex');
+  cachedKey = deriveKey(pin, encKeySalt);
+  cachedSalt = encKeySalt;
+
+  const payload = encryptJSON(dados, cachedKey, cachedSalt);
+  writeFileAtomicSync(DATA_PATH, JSON.stringify(payload));
+
+  // Re-encriptar backups em texto simples existentes na pasta backups/
+  try {
+    if (fs.existsSync(BACKUP_DIR)) {
+      const files = fs.readdirSync(BACKUP_DIR).filter(f => f.startsWith('dados_') && f.endsWith('.json'));
+      for (const f of files) {
+        const bPath = path.join(BACKUP_DIR, f);
+        try {
+          const parsedB = JSON.parse(fs.readFileSync(bPath, 'utf8'));
+          if (!parsedB.__encrypted) {
+            writeFileAtomicSync(bPath, JSON.stringify(encryptJSON(parsedB, cachedKey, cachedSalt)));
+          }
+        } catch {}
+      }
+    }
+  } catch {}
+
+  return { ok: true };
+});
+
+ipcMain.handle('security-disable-encryption', async (event, pin) => {
+  assertTrustedSender(event);
+  if (!ficheiroPrincipalEstaEncriptado()) return { ok: false, error: 'Não está encriptado' };
+  if (!cachedKey) return { ok: false, error: 'Desbloqueia a app antes' };
+
+  let parsed;
+  try { parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8')); } catch { return { ok: false, error: 'Erro ao ler ficheiro' }; }
+  const attempt = hashPin(String(pin || ''), parsed.authPinSalt);
+  let match = false;
+  try { match = crypto.timingSafeEqual(Buffer.from(attempt, 'hex'), Buffer.from(parsed.authPinHash, 'hex')); } catch {}
+  if (!match) return { ok: false, error: 'PIN incorreto' };
+
+  const dados = decryptJSON(parsed, cachedKey);
+  writeFileAtomicSync(DATA_PATH, JSON.stringify(dados, null, 2));
+  cachedKey = null;
+  cachedSalt = null;
+  return { ok: true };
+});
+
+ipcMain.handle('security-verify-pin', async (event, pin) => {
+  assertTrustedSender(event);
+  if (Date.now() < pinLockUntil) {
+    return { ok: false, locked: true, retryAfterMs: pinLockUntil - Date.now() };
+  }
+
+  let pinHash, pinSalt, encriptado = false, encKeySalt = null;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
+    if (parsed.__encrypted) {
+      encriptado = true;
+      pinHash = parsed.authPinHash;
+      pinSalt = parsed.authPinSalt;
+      encKeySalt = parsed.salt;
+    } else {
+      const seg = parsed.seguranca || {};
+      pinHash = seg.pinHash;
+      pinSalt = seg.salt;
+    }
+  } catch {
+    return { ok: false };
+  }
+
+  if (!pinHash || !pinSalt) return { ok: false };
+  const attempt = hashPin(String(pin || ''), pinSalt);
+  let ok = false;
+  try {
+    ok = crypto.timingSafeEqual(Buffer.from(attempt, 'hex'), Buffer.from(pinHash, 'hex'));
+  } catch {
+    ok = false;
+  }
+
+  if (!ok) {
+    pinFailedAttempts++;
+    if (pinFailedAttempts >= 5) {
+      pinLockUntil = Date.now() + 30000;
+    }
+    return { ok: false };
+  }
+
+  pinFailedAttempts = 0;
+  pinLockUntil = 0;
+  if (encriptado && encKeySalt) {
+    cachedKey = deriveKey(pin, encKeySalt);
+    cachedSalt = encKeySalt;
+  }
+
+  return { ok };
+});
+
+ipcMain.handle('security-touch-id', async (_, reason) => {
+  try {
+    await systemPreferences.promptTouchID(reason || 'Desbloquear o Veltro Pro');
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+// ── Exportar Relatório Mensal em PDF (#36) ─────────────────────────────────
+// Abre uma janela invisível a carregar a página "/relatorio" (estilizada
+// especificamente para impressão), espera que renderize, e usa a API nativa
+// do Electron para converter em PDF — sem dependências externas.
+ipcMain.handle('export-pdf', async () => {
+  const isDev = process.env.NODE_ENV === 'development';
+  const printWin = new BrowserWindow({
+    show: false,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, 'preload.js') },
+  });
+  attachNavigationGuards(printWin);
+
+  try {
+    if (isDev) {
+      await printWin.loadURL('http://localhost:3000/#/relatorio');
+    } else {
+      await printWin.loadFile(path.join(__dirname, 'build', 'index.html'), { hash: '/relatorio' });
+    }
+
+    // Dá tempo à página React para calcular e renderizar os dados antes do print
+    await new Promise(resolve => setTimeout(resolve, 1200));
+
+    const pdfBuffer = await printWin.webContents.printToPDF({
+      printBackground: true,
+      pageSize: 'A4',
+      margins: { top: 0, bottom: 0, left: 0, right: 0 },
+    });
+
+    const hoje = new Date().toISOString().slice(0, 10);
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: 'Exportar Relatório Mensal',
+      defaultPath: path.join(app.getPath('documents'), `VeltroPro-Relatorio-${hoje}.pdf`),
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    });
+
+    if (canceled || !filePath) {
+      return { ok: false, cancelled: true };
+    }
+
+    fs.writeFileSync(filePath, pdfBuffer);
+    return { ok: true, path: filePath };
+  } catch (e) {
+    console.error('Erro ao exportar PDF:', e.message);
+    return { ok: false, error: e.message };
+  } finally {
+    printWin.destroy();
+  }
+});
+
+ipcMain.handle('export-encrypted-backup', async () => {
+  try {
+    const encPath = path.join(os.homedir(), '.cashboard', 'cashboard.db.enc');
+    if (!fs.existsSync(encPath)) {
+      return { ok: false, error: 'Base de dados encriptada não encontrada' };
+    }
+    const hoje = new Date().toISOString().slice(0, 10);
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: 'Exportar Cópia de Segurança Encriptada',
+      defaultPath: path.join(app.getPath('documents'), `VeltroPro-Backup-Encriptado-${hoje}.enc`),
+      filters: [
+        { name: 'Cópia Encriptada Veltro', extensions: ['enc'] },
+        { name: 'Todos os ficheiros', extensions: ['*'] }
+      ],
+    });
+
+    if (canceled || !filePath) {
+      return { ok: false, cancelled: true };
+    }
+
+    // Garante que o ficheiro mais recente em memória está sincronizado
+    try { syncEncryptedSqlite(); } catch {}
+
+    fs.copyFileSync(encPath, filePath);
+    return { ok: true, path: filePath };
+  } catch (e) {
+    console.error('Erro ao exportar backup encriptado:', e.message);
+    return { ok: false, error: e.message };
+  }
+});
+
+// ── INTEGRAÇÃO CASHBOARD SQLite (~/.cashboard/cashboard.db) ─────────────────
+const { execFileSync } = require('child_process');
+const os = require('os');
+const CASHBOARD_DB_PATH = process.env.CASHBOARD_DB_PATH || path.join(os.homedir(), '.cashboard', 'cashboard.db');
+const CASHBOARD_ENC_PATH = path.join(os.homedir(), '.cashboard', 'cashboard.db.enc');
+let unlockedSqliteTmpPath = null;
+
+function getActiveSqlitePath() {
+  if (fs.existsSync(CASHBOARD_ENC_PATH)) {
+    if (!cachedKey) return null;
+    if (!unlockedSqliteTmpPath || !fs.existsSync(unlockedSqliteTmpPath)) {
+      const payload = JSON.parse(fs.readFileSync(CASHBOARD_ENC_PATH, 'utf8'));
+      const decipher = crypto.createDecipheriv('aes-256-gcm', cachedKey, Buffer.from(payload.iv, 'hex'));
+      decipher.setAuthTag(Buffer.from(payload.authTag, 'hex'));
+      const buf = Buffer.concat([decipher.update(Buffer.from(payload.data, 'base64')), decipher.final()]);
+      const tmp = path.join(os.tmpdir(), `veltro_cashboard_${process.pid}.db`);
+      fs.writeFileSync(tmp, buf, { mode: 0o600 });
+      unlockedSqliteTmpPath = tmp;
+    }
+    return unlockedSqliteTmpPath;
+  }
+  return fs.existsSync(CASHBOARD_DB_PATH) ? CASHBOARD_DB_PATH : null;
+}
+
+function syncEncryptedSqlite() {
+  if (!cachedKey || !unlockedSqliteTmpPath || !fs.existsSync(unlockedSqliteTmpPath) || !fs.existsSync(CASHBOARD_ENC_PATH)) return;
+  const oldPayload = JSON.parse(fs.readFileSync(CASHBOARD_ENC_PATH, 'utf8'));
+  const dbBuf = fs.readFileSync(unlockedSqliteTmpPath);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', cachedKey, iv);
+  const enc = Buffer.concat([cipher.update(dbBuf), cipher.final()]);
+  writeFileAtomicSync(CASHBOARD_ENC_PATH, JSON.stringify({
+    __encrypted: true,
+    format: 'sqlite-aes-256-gcm',
+    salt: oldPayload.salt,
+    iv: iv.toString('hex'),
+    authTag: cipher.getAuthTag().toString('hex'),
+    data: enc.toString('base64'),
+    authPinHash: oldPayload.authPinHash || null,
+    authPinSalt: oldPayload.authPinSalt || null,
+  }));
+}
+
+function cleanupTempSqlite() {
+  try { syncEncryptedSqlite(); } catch {}
+  try {
+    if (unlockedSqliteTmpPath && fs.existsSync(unlockedSqliteTmpPath)) {
+      fs.unlinkSync(unlockedSqliteTmpPath);
+      unlockedSqliteTmpPath = null;
+    }
+  } catch {}
+}
+
+// Limpa ficheiros temporários órfãos de sessões anteriores (ex: crash ou kill -9)
+try {
+  for (const f of fs.readdirSync(os.tmpdir())) {
+    if (f.startsWith('veltro_cashboard_') && f.endsWith('.db')) {
+      try { fs.unlinkSync(path.join(os.tmpdir(), f)); } catch {}
+    }
+  }
+} catch {}
+
+app.on('will-quit', cleanupTempSqlite);
+if (typeof process?.on === 'function') {
+  process.on('exit', cleanupTempSqlite);
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(sig, () => { cleanupTempSqlite(); process.exit(0); });
+  }
+}
+
+function sqliteQueryJson(sql) {
+  const dbFile = getActiveSqlitePath();
+  if (!dbFile) return [];
+  try {
+    const out = execFileSync('/usr/bin/sqlite3', ['-json', dbFile, sql], {
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+    });
+    const trimmed = (out || '').trim();
+    return trimmed ? JSON.parse(trimmed) : [];
+  } catch (e) {
+    console.error('Erro sqliteQueryJson:', e.message);
+    return [];
+  }
+}
+
+function sqliteExec(sql) {
+  const dbFile = getActiveSqlitePath();
+  if (!dbFile) throw new Error('Base de dados bloqueada ou inexistente');
+  execFileSync('/usr/bin/sqlite3', [dbFile, sql], { encoding: 'utf8' });
+  syncEncryptedSqlite();
+}
+
+const {
+  sqlStr,
+  mapCategoryToTrackerBucket,
+  mapInvestmentToTrackerBucket,
+  computeCashboardAggregates,
+} = require('./electron/sqlite');
+
+ipcMain.handle('cashboard-load', async () => {
+  const accounts = sqliteQueryJson('SELECT * FROM accounts ORDER BY name ASC');
+  const categories = sqliteQueryJson('SELECT * FROM categories ORDER BY name ASC');
+  const goals = sqliteQueryJson('SELECT * FROM goals ORDER BY created_at DESC');
+  const transactions = sqliteQueryJson('SELECT * FROM transactions ORDER BY date DESC, created_at DESC');
+  const rules = sqliteQueryJson('SELECT * FROM rules ORDER BY created_at DESC');
+  let netWorthHistory = [];
+  try {
+    netWorthHistory = sqliteQueryJson('SELECT * FROM net_worth_history ORDER BY ym ASC');
+  } catch {}
+  const { byPlanM, byYearMonth } = computeCashboardAggregates(accounts, categories, transactions);
+  return {
+    dbPath: CASHBOARD_DB_PATH,
+    accounts,
+    categories,
+    goals,
+    transactions,
+    rules,
+    byPlanM,
+    byYearMonth,
+    netWorthHistory,
+  };
+});
+
+ipcMain.handle('cashboard-save-networth-snapshot', async (_, row) => {
+  try {
+    if (!row || !row.ym) return { ok: false, error: 'ym obrigatório' };
+    const now = new Date().toISOString();
+    sqliteExec(`
+      CREATE TABLE IF NOT EXISTS net_worth_history (
+        ym TEXT PRIMARY KEY,
+        label TEXT NOT NULL,
+        ordem REAL NOT NULL,
+        fm REAL NOT NULL,
+        carro REAL NOT NULL,
+        casa REAL NOT NULL,
+        tradicional REAL NOT NULL,
+        crypto REAL NOT NULL,
+        total REAL NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      INSERT OR REPLACE INTO net_worth_history (ym, label, ordem, fm, carro, casa, tradicional, crypto, total, updated_at)
+      VALUES (
+        ${sqlStr(row.ym)},
+        ${sqlStr(row.label || row.ym)},
+        ${Number(row.ordem) || 0},
+        ${Number(row.fm) || 0},
+        ${Number(row.carro) || 0},
+        ${Number(row.casa) || 0},
+        ${Number(row.tradicional) || 0},
+        ${Number(row.crypto) || 0},
+        ${Number(row.total) || 0},
+        ${sqlStr(row.updated_at || now)}
+      );
+    `);
+    notifyCashboardChange();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+function notifyCashboardChange() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('cashboard-updated');
+  }
+}
+
+ipcMain.handle('cashboard-add-tx', async (_, tx) => {
+  try {
+    const id = tx.id || crypto.randomUUID();
+    const userId = '00000000-0000-0000-0000-000000000000';
+    const amt = Math.round((Number(tx.amount) || 0) * 100) / 100;
+    const type = tx.type || 'expense';
+    const accId = tx.account_id || null;
+    const toAccId = tx.to_account_id || null;
+
+    let sql = 'BEGIN TRANSACTION;\n';
+    sql += `INSERT INTO transactions (id, user_id, account_id, amount, type, category, description, date, is_recurring, recurring_interval, to_account_id, is_amortized, total_units, unit_type, amortization_start) VALUES (${sqlStr(id)}, ${sqlStr(userId)}, ${sqlStr(accId)}, ${amt}, ${sqlStr(type)}, ${sqlStr(tx.category)}, ${sqlStr(tx.description)}, ${sqlStr(tx.date)}, ${tx.is_recurring ? 1 : 0}, ${sqlStr(tx.recurring_interval)}, ${sqlStr(toAccId)}, ${tx.is_amortized ? 1 : 0}, ${tx.total_units ? Number(tx.total_units) : 'NULL'}, ${sqlStr(tx.unit_type)}, ${sqlStr(tx.amortization_start)});\n`;
+
+    if (accId && amt !== 0) {
+      if (type === 'income') {
+        sql += `UPDATE accounts SET balance = ROUND(balance + ${amt}, 2) WHERE id = ${sqlStr(accId)};\n`;
+      } else if (['expense', 'savings', 'investment', 'transfer'].includes(type)) {
+        sql += `UPDATE accounts SET balance = ROUND(balance - ${amt}, 2) WHERE id = ${sqlStr(accId)};\n`;
+      }
+    }
+    if (toAccId && amt !== 0) {
+      sql += `UPDATE accounts SET balance = ROUND(balance + ${amt}, 2) WHERE id = ${sqlStr(toAccId)};\n`;
+    }
+    sql += 'COMMIT;';
+    sqliteExec(sql);
+    notifyCashboardChange();
+    return { ok: true, id };
+  } catch (e) {
+    console.error('Erro cashboard-add-tx:', e.message);
+    return { ok: false, error: e.message };
+  }
+});
+
+ipcMain.handle('cashboard-delete-tx', async (_, id) => {
+  try {
+    const rows = sqliteQueryJson(`SELECT * FROM transactions WHERE id = ${sqlStr(id)}`);
+    if (!rows.length) return { ok: false, error: 'Transação não encontrada' };
+    const tx = rows[0];
+    const amt = Number(tx.amount) || 0;
+    let sql = 'BEGIN TRANSACTION;\n';
+    if (tx.account_id && amt !== 0) {
+      if (tx.type === 'income') {
+        sql += `UPDATE accounts SET balance = ROUND(balance - ${amt}, 2) WHERE id = ${sqlStr(tx.account_id)};\n`;
+      } else if (['expense', 'savings', 'investment', 'transfer'].includes(tx.type)) {
+        sql += `UPDATE accounts SET balance = ROUND(balance + ${amt}, 2) WHERE id = ${sqlStr(tx.account_id)};\n`;
+      }
+    }
+    if (tx.to_account_id && amt !== 0) {
+      sql += `UPDATE accounts SET balance = ROUND(balance - ${amt}, 2) WHERE id = ${sqlStr(tx.to_account_id)};\n`;
+    }
+    sql += `DELETE FROM transactions WHERE id = ${sqlStr(id)};\nCOMMIT;`;
+    sqliteExec(sql);
+    notifyCashboardChange();
+    return { ok: true };
+  } catch (e) {
+    console.error('Erro cashboard-delete-tx:', e.message);
+    return { ok: false, error: e.message };
+  }
+});
+
+ipcMain.handle('cashboard-update-budget', async (_, { id, budget }) => {
+  try {
+    const b = Math.max(0, Math.round((Number(budget) || 0) * 100) / 100);
+    sqliteExec(`UPDATE categories SET budget = ${b} WHERE id = ${sqlStr(id)};`);
+    notifyCashboardChange();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+ipcMain.handle('cashboard-update-tx', async (_, tx) => {
+  try {
+    const oldRows = sqliteQueryJson(`SELECT * FROM transactions WHERE id = ${sqlStr(tx.id)}`);
+    if (!oldRows.length) return { ok: false, error: 'Movimento não encontrado' };
+    const old = oldRows[0];
+    const oldAmt = Number(old.amount) || 0;
+    const newAmt = Math.round((Number(tx.amount) || 0) * 100) / 100;
+    const type = tx.type || old.type || 'expense';
+    const accId = tx.account_id || old.account_id || null;
+    const toAccId = tx.to_account_id !== undefined ? tx.to_account_id : old.to_account_id;
+
+    let sql = 'BEGIN TRANSACTION;\n';
+    // Reverter impacto antigo
+    if (old.account_id && oldAmt !== 0) {
+      if (old.type === 'income') sql += `UPDATE accounts SET balance = ROUND(balance - ${oldAmt}, 2) WHERE id = ${sqlStr(old.account_id)};\n`;
+      else sql += `UPDATE accounts SET balance = ROUND(balance + ${oldAmt}, 2) WHERE id = ${sqlStr(old.account_id)};\n`;
+    }
+    if (old.to_account_id && oldAmt !== 0) {
+      sql += `UPDATE accounts SET balance = ROUND(balance - ${oldAmt}, 2) WHERE id = ${sqlStr(old.to_account_id)};\n`;
+    }
+    // Atualizar linha
+    sql += `UPDATE transactions SET account_id=${sqlStr(accId)}, amount=${newAmt}, type=${sqlStr(type)}, category=${sqlStr(tx.category)}, description=${sqlStr(tx.description)}, date=${sqlStr(tx.date)}, is_recurring=${tx.is_recurring ? 1 : 0}, to_account_id=${sqlStr(toAccId)}, notes=${sqlStr(tx.notes)}, tags=${sqlStr(tx.tags)}, is_amortized=${tx.is_amortized ? 1 : 0}, total_units=${tx.total_units ? Number(tx.total_units) : 'NULL'}, unit_type=${sqlStr(tx.unit_type)}, amortization_start=${sqlStr(tx.amortization_start)} WHERE id=${sqlStr(tx.id)};\n`;
+    // Aplicar impacto novo
+    if (accId && newAmt !== 0) {
+      if (type === 'income') sql += `UPDATE accounts SET balance = ROUND(balance + ${newAmt}, 2) WHERE id = ${sqlStr(accId)};\n`;
+      else sql += `UPDATE accounts SET balance = ROUND(balance - ${newAmt}, 2) WHERE id = ${sqlStr(accId)};\n`;
+    }
+    if (toAccId && newAmt !== 0) {
+      sql += `UPDATE accounts SET balance = ROUND(balance + ${newAmt}, 2) WHERE id = ${sqlStr(toAccId)};\n`;
+    }
+    sql += 'COMMIT;';
+    sqliteExec(sql);
+    notifyCashboardChange();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+ipcMain.handle('cashboard-save-account', async (_, acc) => {
+  try {
+    const id = acc.id || crypto.randomUUID();
+    const userId = '00000000-0000-0000-0000-000000000000';
+    const bal = Math.round((Number(acc.balance) || 0) * 100) / 100;
+    if (acc.id) {
+      sqliteExec(`UPDATE accounts SET name=${sqlStr(acc.name)}, type=${sqlStr(acc.type || 'checking')}, balance=${bal}, color=${sqlStr(acc.color || '#10b981')} WHERE id=${sqlStr(id)};`);
+    } else {
+      sqliteExec(`INSERT INTO accounts (id, user_id, name, type, balance, color) VALUES (${sqlStr(id)}, ${sqlStr(userId)}, ${sqlStr(acc.name)}, ${sqlStr(acc.type || 'checking')}, ${bal}, ${sqlStr(acc.color || '#10b981')});`);
+    }
+    notifyCashboardChange();
+    return { ok: true, id };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+ipcMain.handle('cashboard-save-goal', async (_, g) => {
+  try {
+    const id = g.id || crypto.randomUUID();
+    const userId = '00000000-0000-0000-0000-000000000000';
+    const target = Math.round((Number(g.target_amount) || 0) * 100) / 100;
+    const current = Math.round((Number(g.current_amount) || 0) * 100) / 100;
+    if (g.id) {
+      sqliteExec(`UPDATE goals SET name=${sqlStr(g.name)}, target_amount=${target}, current_amount=${current}, deadline=${sqlStr(g.deadline)}, color=${sqlStr(g.color || '#10b981')} WHERE id=${sqlStr(id)};`);
+    } else {
+      sqliteExec(`INSERT INTO goals (id, user_id, name, target_amount, current_amount, deadline, color) VALUES (${sqlStr(id)}, ${sqlStr(userId)}, ${sqlStr(g.name)}, ${target}, ${current}, ${sqlStr(g.deadline)}, ${sqlStr(g.color || '#10b981')});`);
+    }
+    notifyCashboardChange();
+    return { ok: true, id };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+ipcMain.handle('cashboard-save-rule', async (_, r) => {
+  try {
+    const id = r.id || crypto.randomUUID();
+    const userId = '00000000-0000-0000-0000-000000000000';
+    sqliteExec(`INSERT OR REPLACE INTO rules (id, user_id, name, condition_field, condition_operator, condition_value, action_type, action_value, is_active) VALUES (${sqlStr(id)}, ${sqlStr(userId)}, ${sqlStr(r.name || 'Regra')}, 'description', 'contains', ${sqlStr(r.keyword)}, 'category', ${sqlStr(r.categoryId)}, 1);`);
+    notifyCashboardChange();
+    return { ok: true, id };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+ipcMain.handle('cashboard-delete-rule', async (_, id) => {
+  try {
+    sqliteExec(`DELETE FROM rules WHERE id = ${sqlStr(id)};`);
+    notifyCashboardChange();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});

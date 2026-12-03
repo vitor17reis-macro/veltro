@@ -1,0 +1,545 @@
+import { useState, useEffect } from "react";
+import { useApp } from "../context/AppContext";
+import { useToast } from "../context/ToastContext";
+import { Card, Btn, PageHeader } from "../components/ui";
+import { ff, mLabel } from "../engine";
+
+const CAMPOS_OPERACIONAIS = [
+  "portfolio_posicoes", "portfolio_historico", "portfolio_dividendos",
+  "realData", "notifications", "metas", "transferencias",
+  "quotes_last_update", "favoritosMercado",
+];
+
+function ModalResetSistema({ onConfirm, onClose }) {
+  const { T } = useApp();
+  const [texto, setTexto] = useState("");
+  const [resetting, setResetting] = useState(false);
+  const podeConfirmar = texto.trim().toUpperCase() === "RESETAR";
+
+  const handleConfirm = async () => {
+    if (!podeConfirmar || resetting) return;
+    setResetting(true);
+    await onConfirm();
+    setResetting(false);
+  };
+
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
+      <div style={{ background: "#0d0d0d", border: `1px solid ${T.rose}30`, borderRadius: 20, padding: "36px", width: "min(440px, 90vw)" }} onClick={e => e.stopPropagation()}>
+        <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: "#fff", marginBottom: 10 }}>Reset do Sistema</div>
+        <div style={{ fontSize: 13, color: "#888", marginBottom: 20, lineHeight: 1.6 }}>
+          Isto vai apagar permanentemente: posições e histórico do portfólio, dados reais mensais, metas, transferências e favoritos do mercado. Os parâmetros de planeamento (salário, crescimento, etc.) são mantidos.
+        </div>
+        <div style={{ fontSize: 13, color: "#888", marginBottom: 10, lineHeight: 1.6 }}>
+          Escreve <span style={{ color: T.rose, fontWeight: 700, fontFamily: "monospace" }}>RESETAR</span> para confirmar:
+        </div>
+        <input
+          type="text"
+          value={texto}
+          onChange={e => setTexto(e.target.value)}
+          placeholder="RESETAR"
+          autoFocus
+          style={{
+            width: "100%", background: "#0a0a0a", border: `1px solid ${podeConfirmar ? T.rose + "60" : "#2a2a2a"}`,
+            borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#fff",
+            outline: "none", boxSizing: "border-box", fontFamily: "monospace", marginBottom: 24,
+          }}
+        />
+        <div style={{ display: "flex", gap: 10 }}>
+          <button onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: "#555", border: "1px solid #222", borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
+          <button
+            onClick={handleConfirm}
+            disabled={!podeConfirmar || resetting}
+            style={{
+              flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em",
+              background: podeConfirmar ? `${T.rose}15` : "transparent",
+              color: podeConfirmar ? T.rose : "#444",
+              border: `1px solid ${podeConfirmar ? T.rose + "30" : "#222"}`,
+              borderRadius: 10, cursor: podeConfirmar && !resetting ? "pointer" : "default",
+              opacity: resetting ? 0.5 : 1,
+            }}
+          >{resetting ? "A resetar..." : "Confirmar Reset"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ToggleGroup({ options, value, onChange, T }) {
+  return (
+    <div style={{ display: "flex", gap: 6 }}>
+      {options.map(o => (
+        <button
+          key={o.value}
+          onClick={() => onChange(o.value)}
+          style={{
+            padding: "8px 16px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em",
+            background: value === o.value ? T.text : "transparent",
+            color: value === o.value ? T.bg : T.textMuted,
+            border: `1px solid ${value === o.value ? T.text : T.border}`,
+            borderRadius: 8, cursor: "pointer", transition: "all 0.15s",
+          }}
+        >{o.label}</button>
+      ))}
+    </div>
+  );
+}
+
+function ModalDefinirPin({ onConfirm, onClose, requireCurrentPin = false }) {
+  const { T } = useApp();
+  const [currentPin, setCurrentPin] = useState("");
+  const [pin, setPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [erro, setErro] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const handleConfirm = async () => {
+    if (requireCurrentPin && !currentPin) { setErro("Insere o PIN atual"); return; }
+    if (pin.length < 6) { setErro("PIN deve ter pelo menos 6 caracteres (letras, números ou símbolos)"); return; }
+    if (pin !== confirmPin) { setErro("Os PINs não coincidem"); return; }
+    setErro("");
+    setSaving(true);
+    if (requireCurrentPin && window.electronAPI?.securityVerifyPin) {
+      const check = await window.electronAPI.securityVerifyPin(currentPin);
+      if (!check?.ok) {
+        setErro(check?.locked ? "Demasiadas tentativas. Aguarda um momento." : "PIN atual incorreto");
+        setSaving(false);
+        return;
+      }
+    }
+    await onConfirm(pin);
+    setSaving(false);
+  };
+
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 4000, backdropFilter: "blur(4px)" }} onClick={onClose}>
+      <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 20, padding: "32px", width: "min(360px, 90vw)" }} onClick={e => e.stopPropagation()}>
+        <div style={{ fontSize: 16, fontWeight: 800, color: T.text, marginBottom: 20, fontFamily: "'Syne', sans-serif" }}>{requireCurrentPin ? "Alterar PIN" : "Definir PIN"}</div>
+        {requireCurrentPin && (
+          <>
+            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>PIN Atual</div>
+            <input type="password" value={currentPin} onChange={e => setCurrentPin(e.target.value)} style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, color: T.text, fontSize: 14, marginBottom: 14, outline: "none" }} autoFocus />
+          </>
+        )}
+        <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>Novo PIN</div>
+        <input type="password" value={pin} onChange={e => setPin(e.target.value)} style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, color: T.text, fontSize: 14, marginBottom: 14, outline: "none" }} />
+        <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>Confirmar PIN</div>
+        <input type="password" value={confirmPin} onChange={e => setConfirmPin(e.target.value)} onKeyDown={e => e.key === "Enter" && handleConfirm()} style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, color: T.text, fontSize: 14, marginBottom: 14, outline: "none" }} />
+        {erro && <div style={{ color: T.rose, fontSize: 11, marginBottom: 12 }}>{erro}</div>}
+        <div style={{ display: "flex", gap: 10 }}>
+          <Btn variant="secondary" onClick={onClose} style={{ flex: 1 }}>Cancelar</Btn>
+          <Btn variant="primary" onClick={handleConfirm} disabled={saving} style={{ flex: 1 }}>{saving ? "A guardar..." : "Confirmar"}</Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ModalConfirmarPin({ titulo, aviso, onConfirm, onClose }) {
+  const { T } = useApp();
+  const [pin, setPin] = useState("");
+  const [erro, setErro] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const handleConfirm = async () => {
+    if (!pin) { setErro("Introduz o teu PIN"); return; }
+    setErro("");
+    setSaving(true);
+    const res = await onConfirm(pin);
+    setSaving(false);
+    if (res?.error) setErro(res.error);
+  };
+
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 4000, backdropFilter: "blur(4px)" }} onClick={onClose}>
+      <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 20, padding: "32px", width: "min(360px, 90vw)" }} onClick={e => e.stopPropagation()}>
+        <div style={{ fontSize: 16, fontWeight: 800, color: T.text, marginBottom: 8, fontFamily: "'Syne', sans-serif" }}>{titulo}</div>
+        {aviso && <div style={{ fontSize: 11, color: T.rose, marginBottom: 16, lineHeight: 1.5 }}>{aviso}</div>}
+        <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>PIN</div>
+        <input type="password" value={pin} onChange={e => setPin(e.target.value)} onKeyDown={e => e.key === "Enter" && handleConfirm()} style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, color: T.text, fontSize: 14, marginBottom: 14, outline: "none" }} autoFocus />
+        {erro && <div style={{ color: T.rose, fontSize: 11, marginBottom: 12 }}>{erro}</div>}
+        <div style={{ display: "flex", gap: 10 }}>
+          <Btn variant="secondary" onClick={onClose} style={{ flex: 1 }}>Cancelar</Btn>
+          <Btn variant="primary" onClick={handleConfirm} disabled={saving} style={{ flex: 1 }}>{saving ? "A verificar..." : "Confirmar"}</Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function Configuracoes() {
+  const { T, preferencias, savePreferencias } = useApp();
+  const { showToast } = useToast();
+  const [modalReset, setModalReset] = useState(false);
+  const [secStatus, setSecStatus] = useState(null);
+  const [autoLockMin, setAutoLockMin] = useState(() => String(localStorage.getItem("veltro_autolock_min") ?? "15"));
+  const [modalPin, setModalPin] = useState(false);
+
+  useEffect(() => {
+    window.electronAPI?.securityStatus?.().then(setSecStatus).catch(() => {});
+  }, []);
+
+  const [auditLog, setAuditLog] = useState([]);
+  useEffect(() => {
+    window.electronAPI?.loadData?.().then(d => setAuditLog((d?.auditLog || []).slice().reverse())).catch(() => {});
+  }, []);
+
+  const handleDefinirPin = async (pin) => {
+    const res = await window.electronAPI?.securitySetPin?.(pin);
+    if (res?.ok) {
+      setSecStatus(s => ({ ...s, enabled: true }));
+      setModalPin(false);
+      showToast("✓ Bloqueio ativado", "success");
+    } else {
+      showToast(res?.error || "Erro ao definir PIN", "error");
+    }
+  };
+
+  const handleDesativarSeguranca = async () => {
+    const res = await window.electronAPI?.securityDisable?.();
+    if (res?.ok) {
+      setSecStatus(s => ({ ...s, enabled: false }));
+      showToast("Bloqueio desativado", "info");
+    } else if (res?.error) {
+      showToast(res.error, "error");
+    }
+  };
+
+  const [modalEncriptar, setModalEncriptar] = useState(null); // "on" | "off" | null
+
+  const handleConfirmarEncriptacao = async (pin) => {
+    const fn = modalEncriptar === "on" ? window.electronAPI?.securityEnableEncryption : window.electronAPI?.securityDisableEncryption;
+    const res = await fn?.(pin);
+    if (res?.ok) {
+      setSecStatus(s => ({ ...s, encryptionEnabled: modalEncriptar === "on" }));
+      setModalEncriptar(null);
+      showToast(modalEncriptar === "on" ? "✓ Dados encriptados" : "Encriptação desativada", "success");
+      return {};
+    }
+    return { error: res?.error || "Erro" };
+  };
+
+  const handlePref = async (campo, valor) => {
+    await savePreferencias({ [campo]: valor });
+    showToast("✓ Preferência atualizada", "success");
+  };
+
+  const handleExportarBackup = async () => {
+    if (!window.electronAPI?.loadData) return;
+    try {
+      const dados = await window.electronAPI.loadData();
+      const json = JSON.stringify(dados, null, 2);
+      const blob = new Blob([json], { type: "application/json;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const hoje = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `dashboard-backup-${hoje}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast("✓ Backup exportado", "success");
+    } catch (e) {
+      console.error("Erro ao exportar backup:", e);
+      showToast("Erro ao exportar backup", "error");
+    }
+  };
+
+  const handleExportarBackupEncriptado = async () => {
+    if (!window.electronAPI?.exportEncryptedBackup) return;
+    try {
+      showToast("A preparar cópia encriptada...", "info");
+      const res = await window.electronAPI.exportEncryptedBackup();
+      if (res?.ok) {
+        showToast("✓ Backup encriptado guardado com sucesso", "success");
+      } else if (!res?.cancelled) {
+        showToast(res?.error || "Erro ao exportar backup encriptado", "error");
+      }
+    } catch (e) {
+      console.error("Erro ao exportar backup encriptado:", e);
+      showToast("Erro ao exportar backup encriptado", "error");
+    }
+  };
+
+  const handleExportarPDF = async () => {
+    if (!window.electronAPI?.exportPDF) return;
+    showToast("A gerar relatório...", "info");
+    try {
+      const result = await window.electronAPI.exportPDF();
+      if (result?.ok) {
+        showToast("✓ Relatório exportado", "success");
+      } else if (!result?.cancelled) {
+        showToast("Erro ao exportar relatório", "error");
+      }
+    } catch (e) {
+      console.error("Erro ao exportar PDF:", e);
+      showToast("Erro ao exportar relatório", "error");
+    }
+  };
+
+  const handleResetSistema = async () => {
+    try {
+      const dados = await window.electronAPI.loadData();
+      const limpos = { ...dados };
+      for (const campo of CAMPOS_OPERACIONAIS) {
+        delete limpos[campo];
+      }
+      await window.electronAPI.saveData(limpos);
+      setModalReset(false);
+      showToast("✓ Sistema resetado", "info");
+    } catch (e) {
+      console.error("Erro ao resetar sistema:", e);
+      showToast("Erro ao resetar sistema", "error");
+    }
+  };
+
+  return (
+    <div style={{ padding: "36px 44px", maxWidth: 980, margin: "0 auto", display: "flex", flexDirection: "column", gap: 24, minHeight: "100vh" }}>
+<PageHeader eyebrow="Sistema" title="CONFIGURAÇÕES" size={48} />
+
+      {(() => {
+        const { nomeUtilizador } = preferencias || {};
+        const nome = nomeUtilizador || "Utilizador Veltro";
+        const initials = nome.split(" ").filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "VP";
+        const now = new Date();
+        const bYear = Number(preferencias?.birthYear || 2001);
+        const bMonth = Number(preferencias?.birthMonth || 8);
+        const idade = now.getFullYear() - bYear - ((now.getMonth() + 1) < bMonth ? 1 : 0);
+        const appCtx = useApp();
+        return (
+          <Card style={{ padding: 28, border: `1px solid ${T.cyan}35` }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+                <div className="font-syne" style={{ width: 52, height: 52, borderRadius: 14, background: `${T.cyan}20`, border: `1px solid ${T.cyan}50`, color: T.cyan, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 900 }}>
+                  {initials}
+                </div>
+                <div>
+                  <div style={{ fontSize: 10, fontWeight: 800, color: T.cyan, textTransform: "uppercase", letterSpacing: "0.08em" }}>O Meu Perfil</div>
+                  <div className="font-syne" style={{ fontSize: 20, fontWeight: 900, color: T.text }}>{nome}</div>
+                  <div style={{ fontSize: 11, color: T.textMuted, marginTop: 2 }}>
+                    🎂 {idade} anos · Início do Plano: <strong style={{ color: T.text }}>{mLabel(1, appCtx.planStartYear || 2026, appCtx.planStartMonth || 4)}</strong>
+                  </div>
+                </div>
+              </div>
+              <Btn variant="primary" onClick={() => window.dispatchEvent(new Event("show-onboarding"))}>
+                🧙 Editar Perfil &amp; Plano
+              </Btn>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12, marginTop: 20, paddingTop: 16, borderTop: `1px solid ${T.border}` }}>
+              <div>
+                <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Salário Líquido Base</div>
+                <div className="font-syne money-blur" style={{ fontSize: 16, fontWeight: 800, color: T.text, marginTop: 3 }}>{ff(appCtx.sal)}</div>
+              </div>
+              <div>
+                <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Alvo FIRE (s/ Casa)</div>
+                <div className="font-syne money-blur" style={{ fontSize: 16, fontWeight: 800, color: T.cyan, marginTop: 3 }}>{ff(appCtx.plan?.fire_n1)}</div>
+              </div>
+              <div>
+                <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Estrutura do Plano</div>
+                <div className="font-syne" style={{ fontSize: 16, fontWeight: 800, color: T.violet, marginTop: 3 }}>{appCtx.numFases ?? 4} {(appCtx.numFases ?? 4) === 1 ? "Fase" : "Fases"}</div>
+              </div>
+            </div>
+          </Card>
+        );
+      })()}
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 20, alignItems: "start" }}>
+      <Card style={{ padding: 28 }}>
+        <div style={{ fontSize: 14, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>Preferências</div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderBottom: `1px solid ${T.border}` }}>
+          <div>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Tema</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Aparência clara ou escura da app.</div>
+          </div>
+          <ToggleGroup
+            T={T}
+            value={preferencias.tema}
+            onChange={v => handlePref("tema", v)}
+            options={[{ value: "dark", label: "Escuro" }, { value: "light", label: "Claro" }]}
+          />
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderBottom: `1px solid ${T.border}` }}>
+          <div>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Densidade</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Espaçamento normal ou compacto entre elementos.</div>
+          </div>
+          <ToggleGroup
+            T={T}
+            value={preferencias.densidade || "normal"}
+            onChange={v => handlePref("densidade", v)}
+            options={[{ value: "normal", label: "Normal" }, { value: "compact", label: "Compacto" }]}
+          />
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderBottom: `1px solid ${T.border}` }}>
+          <div>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Símbolo de Moeda</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Só troca o símbolo apresentado — não converte valores.</div>
+          </div>
+          <ToggleGroup
+            T={T}
+            value={preferencias.moeda}
+            onChange={v => handlePref("moeda", v)}
+            options={[{ value: "EUR", label: "€ EUR" }, { value: "USD", label: "$ USD" }, { value: "GBP", label: "£ GBP" }]}
+          />
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0" }}>
+          <div>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Formato de Data</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Como as datas são apresentadas na app.</div>
+          </div>
+          <ToggleGroup
+            T={T}
+            value={preferencias.formatoData}
+            onChange={v => handlePref("formatoData", v)}
+            options={[{ value: "DD/MM/AAAA", label: "DD/MM/AAAA" }, { value: "MM/DD/AAAA", label: "MM/DD/AAAA" }]}
+          />
+        </div>
+      </Card>
+
+      <Card style={{ padding: 28 }}>
+        <div style={{ fontSize: 14, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>Segurança</div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0" }}>
+          <div>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Bloqueio com PIN</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>
+              {secStatus?.enabled ? "Ativo — a app pede o PIN ao abrir." : "Desativado — qualquer pessoa com acesso ao Mac pode abrir a app."}
+            </div>
+          </div>
+          {secStatus?.enabled ? (
+            <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+              <Btn variant="primary" onClick={() => setModalPin(true)}>ALTERAR PIN</Btn>
+              <Btn variant="secondary" onClick={handleDesativarSeguranca}>DESATIVAR</Btn>
+            </div>
+          ) : (
+            <Btn variant="primary" onClick={() => setModalPin(true)}>ATIVAR</Btn>
+          )}
+        </div>
+        {secStatus?.enabled && (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderTop: `1px solid ${T.border}` }}>
+            <div>
+              <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Auto-Lock por inatividade</div>
+              <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Bloqueia a app com o PIN após X minutos sem interação.</div>
+            </div>
+            <ToggleGroup
+              T={T}
+              value={autoLockMin}
+              onChange={v => { setAutoLockMin(v); localStorage.setItem("veltro_autolock_min", v); showToast("✓ Auto-Lock atualizado (aplica-se no próximo desbloqueio)", "success"); }}
+              options={[{ value: "0", label: "Off" }, { value: "5", label: "5 min" }, { value: "15", label: "15 min" }, { value: "30", label: "30 min" }]}
+            />
+          </div>
+        )}
+        {secStatus?.enabled && (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0" }}>
+            <div>
+              <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Encriptar dados em repouso</div>
+              <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4, maxWidth: 420, lineHeight: 1.5 }}>
+                {secStatus?.encryptionEnabled
+                  ? "Ativo — dados.json e backups estão cifrados (AES-256). Sem recuperação se esqueceres o PIN."
+                  : "Cifra o dados.json e os backups diários. Sem qualquer forma de recuperação se esqueceres o PIN — perda permanente de dados."}
+              </div>
+            </div>
+            {secStatus?.encryptionEnabled ? (
+              <Btn variant="secondary" onClick={() => setModalEncriptar("off")}>DESATIVAR</Btn>
+            ) : (
+              <Btn variant="primary" onClick={() => setModalEncriptar("on")}>ATIVAR</Btn>
+            )}
+          </div>
+        )}
+      </Card>
+      </div>
+
+      <Card style={{ padding: 28 }}>
+        <div style={{ fontSize: 14, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>Log de Auditoria</div>
+        {auditLog.length === 0 ? (
+          <div style={{ fontSize: 12, color: T.textMuted, fontStyle: "italic" }}>Sem alterações registadas ainda.</div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 320, overflowY: "auto" }}>
+            {auditLog.slice(0, 50).map((e, i) => (
+              <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: i < auditLog.length - 1 ? `1px solid ${T.border}` : "none", gap: 16 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{e.campo}</div>
+                  <div style={{ fontSize: 12, color: T.text, marginTop: 2 }}>{e.resumo}</div>
+                </div>
+                <div style={{ fontSize: 10, color: T.textFaint, whiteSpace: "nowrap", flexShrink: 0 }}>
+                  {new Date(e.ts).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card style={{ padding: 28 }}>
+        <div style={{ fontSize: 14, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 16 }}>⌨️ Atalhos de Teclado &amp; Produtividade</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+          {[
+            { k: "Esc", d: "Fechar Assistente / Modais" },
+            { k: "⌘ + 1", d: "Ir para Início (Dashboard)" },
+            { k: "⌘ + 2", d: "Ir para Movimentos" },
+            { k: "⌘ + 3", d: "Ir para Auditoria Mensal" },
+            { k: "⌘ + 4", d: "Ir para Portfólio" },
+            { k: "⌘ + 5", d: "Ir para O Meu Plano" },
+            { k: "⌘ + 6", d: "Ir para Pensões PT" },
+            { k: "⌘ + 7", d: "Ir para Configurações" },
+          ].map((item, idx) => (
+            <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 12px", borderRadius: 10, border: `1px solid ${T.border}`, background: T.bgInput }}>
+              <span style={{ fontSize: 11, color: T.textMuted }}>{item.d}</span>
+              <kbd style={{ fontSize: 10, fontWeight: 800, color: T.cyan, background: `${T.cyan}15`, border: `1px solid ${T.cyan}40`, borderRadius: 6, padding: "3px 8px" }}>{item.k}</kbd>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card style={{ padding: 28 }}>
+        <div style={{ fontSize: 14, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>Base de Dados</div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderBottom: `1px solid ${T.border}` }}>
+          <div>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Cópia Encriptada (.enc)</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Exporta a base de dados SQLite protegida com o teu PIN (ideal para guardar em iCloud ou pen drive).</div>
+          </div>
+          <Btn variant="primary" onClick={handleExportarBackupEncriptado}>GUARDAR .ENC</Btn>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderBottom: `1px solid ${T.border}` }}>
+          <div>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Exportar Backup JSON</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Guarda um snapshot JSON legível de todos os teus dados.</div>
+          </div>
+          <Btn variant="secondary" onClick={handleExportarBackup}>DOWNLOAD .JSON</Btn>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderBottom: `1px solid ${T.border}` }}>
+          <div>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Relatório Mensal (PDF)</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Exporta um resumo com património, alocação, histórico mensal e métricas FIRE.</div>
+          </div>
+          <Btn variant="primary" onClick={handleExportarPDF}>EXPORTAR PDF</Btn>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderBottom: `1px solid ${T.border}` }}>
+          <div>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Tour de Boas-Vindas</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Revê a introdução às secções principais da app.</div>
+          </div>
+          <Btn variant="primary" onClick={() => window.dispatchEvent(new Event("show-onboarding"))}>REVER TOUR</Btn>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0" }}>
+          <div>
+            <div style={{ fontSize: 13, color: T.rose, fontWeight: 600 }}>Zona de Perigo</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Apagar todos os dados operacionais (irrecuperável).</div>
+          </div>
+          <Btn variant="danger" onClick={() => setModalReset(true)}>RESET SISTEMA</Btn>
+        </div>
+      </Card>
+
+      {modalReset && <ModalResetSistema onConfirm={handleResetSistema} onClose={() => setModalReset(false)} />}
+      {modalPin && <ModalDefinirPin requireCurrentPin={Boolean(secStatus?.enabled)} onConfirm={handleDefinirPin} onClose={() => setModalPin(false)} />}
+      {modalEncriptar && (
+        <ModalConfirmarPin
+          titulo={modalEncriptar === "on" ? "Ativar Encriptação" : "Desativar Encriptação"}
+          aviso={modalEncriptar === "on" ? "Confirma o teu PIN para cifrar os dados. Se esqueceres o PIN depois disto, os dados ficam permanentemente inacessíveis." : undefined}
+          onConfirm={handleConfirmarEncriptacao}
+          onClose={() => setModalEncriptar(null)}
+        />
+      )}
+    </div>
+  );
+}

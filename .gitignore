@@ -1,0 +1,16 @@
+.env
+dados.json
+backups/
+*.bak
+*.bak2
+*.bak3
+*.bak4
+*.bak5
+node_modules/
+build/
+dist/
+veltro-copilot-wasm/target/
+.DS_Store
+src/.DS_Store
+*.enc
+*.db
