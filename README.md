@@ -4,13 +4,63 @@ Aplicação desktop (Electron + React) para gestão financeira pessoal, planeame
 
 ---
 
-## Funcionalidades Principais
+## Guia Visual da Aplicação
 
-* **Assistente de Plano Personalizado (4 Passos):** Configuração guiada de perfil, idade, mês/ano de início do plano, objetivos principais e **objetivos extra ilimitados**, toggles explícitos de ETF/Cripto, número de fases (`1` a `4`) e gatilhos de transição (**Por Meta** ou **Por Mês Fixo**).
-* **O Meu Plano:** Motor de simulação para 417 meses com alertas de sobrealocação, comparação Real vs. Planeado, regimes salariais futuros e edição completa por fase.
-* **Dashboard & Portfólio:** Património líquido consolidado, alocação Core/Satélite, alertas de rebalanceamento (`±5%`), Benchmark e métricas FIRE (Monte Carlo, Coast FIRE, VaR, Drawdown).
-* **Pensões PT:** Simulador de reforma em Portugal com regras da Segurança Social, bonificações e impacto na independência financeira.
-* **Configurações & Produtividade:** Cartão de **O Meu Perfil**, preferências visuais (tema, densidade, moeda, formato de data), exportação JSON/PDF, log de auditoria e atalhos de teclado.
+> **Nota:** Todas as capturas abaixo utilizam uma **conta fictícia de demonstração** (*Ana Ferreira*, nascida em 1995), sem quaisquer dados pessoais reais.
+
+### 1. Criação de Perfil & Assistente Inicial (Onboarding)
+Ao abrir o Veltro Pro pela primeira vez, um assistente guiado de 4 passos configura o teu perfil (nome, ano de nascimento, rendimento líquido e despesas fixas), os teus objetivos financeiros (Fundo de Emergência, Carro, Casa e objetivos extra ilimitados), as preferências de investimento (ETFs/Cripto) e o número de fases do teu plano até à reforma aos 67 anos.
+
+![Assistente Inicial — Criação de Perfil](docs/screenshots/01_onboarding.png)
+
+---
+
+### 2. Visão Geral (Dashboard)
+O centro de comando do teu património. Mostra o património líquido consolidado, a evolução histórica, o fluxo do salário mensal, a composição dos ativos (Liquidez, ETFs, Cripto), o progresso de cada objetivo e os indicadores de independência financeira (FIRE).
+
+![Visão Geral — Dashboard](docs/screenshots/02_visao_geral.png)
+
+---
+
+### 3. Movimentos & Contas
+Gestão do dia-a-dia com registo de receitas, despesas e transferências entre contas bancárias/corretoras. Permite categorizar movimentos, acompanhar saldos por conta e manter o histórico financeiro organizado localmente em SQLite.
+
+![Movimentos e Contas](docs/screenshots/03_movimentos.png)
+
+---
+
+### 4. Auditoria Mensal
+Permite fechar e auditar cada mês com os valores reais de poupança, despesas, aportes em ETF/Cripto e fundo de emergência. Ao bloquear um mês auditado, o Veltro Pro compara automaticamente a tua execução **Real vs. Planeada** e recalcula o resto do horizonte.
+
+![Auditoria Mensal](docs/screenshots/04_auditoria.png)
+
+---
+
+### 5. Portfólio de Investimentos
+Acompanhamento detalhado das tuas posições em ETFs, ações e criptoativos (com integração de cotações de mercado e API Binance), alocação **Core vs. Satélite**, alertas automáticos de rebalanceamento (`±5%`), Benchmark e métricas de risco/FIRE (Monte Carlo, Coast FIRE, VaR e Drawdown).
+
+![Portfólio de Investimentos](docs/screenshots/05_portfolio.png)
+
+---
+
+### 6. O Meu Plano
+Motor de simulação patrimonial multi-fase (1 a 4 fases) com horizonte dinâmico ajustado à tua idade até aos 67 anos. Permite definir gatilhos de transição (**Por Meta** ou **Por Mês Fixo**), simular regimes salariais futuros, detetar alertas de sobrealocação e visualizar a trajetória completa do património.
+
+![O Meu Plano — Motor Multi-Fase](docs/screenshots/06_plano.png)
+
+---
+
+### 7. Pensões PT
+Simulador de reforma adaptado às regras da Segurança Social em Portugal. Calcula a pensão estimada com base nos anos de descontos, idade de reforma, bonificações/penalizações e mostra o impacto direto da pensão pública no teu plano de independência financeira.
+
+![Pensões PT — Simulador de Reforma](docs/screenshots/07_pensoes.png)
+
+---
+
+### 8. Configurações, Perfil & Segurança (PIN)
+Gestão do perfil do utilizador, preferências visuais (tema, densidade, moeda, formato de data), exportação/importação de cópias de segurança (JSON/PDF), log de auditoria e **definição/alteração de PIN** com encriptação local **AES-256-GCM** e suporte a Touch ID no macOS.
+
+![Configurações, Perfil e Segurança PIN](docs/screenshots/08_configuracoes.png)
 
 ---
 
@@ -49,7 +99,7 @@ npm run prod
 # Build web (pasta build/)
 npm run build
 
-# Executar suíte de testes unitários e de segurança (29 testes)
+# Executar suíte de testes unitários e de segurança
 npm test
 
 # Empacotar aplicação nativa
