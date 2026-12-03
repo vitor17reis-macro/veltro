@@ -18,7 +18,7 @@ const DEFAULT_GOAL_LABELS = {
 };
 
 const DEFAULTS = {
-  birthYear: 2001, birthMonth: 8,
+  birthYear: 1995, birthMonth: 1,
   planStartYear: 2026, planStartMonth: 4,
   numFases: 4, usarAno2026: true,
   goalLabels: DEFAULT_GOAL_LABELS,

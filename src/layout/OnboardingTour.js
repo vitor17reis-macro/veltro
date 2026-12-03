@@ -479,7 +479,7 @@ export default function OnboardingTour() {
                     type="text"
                     value={nome}
                     onChange={e => setNome(e.target.value)}
-                    placeholder="Ex.: Vitor Reis"
+                    placeholder="Ex.: Ana Ferreira"
                     style={{ width: "100%", background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 12px", color: T.text, fontSize: 12 }}
                   />
                 </div>

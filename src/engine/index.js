@@ -34,7 +34,7 @@ export const mLabel = (m, startYear = PLAN_START_YEAR, startMonth = PLAN_START_M
 // ── Motor Principal ───────────────────────────────────────────────────────────
 // Idade no fim do mês m do plano. Nascimento predefinido: 17/08/2001,
 // configurável no Onboarding/Preferências para qualquer utilizador.
-let USER_BIRTH_YEAR = 2001;
+let USER_BIRTH_YEAR = 1995;
 let USER_BIRTH_MONTH = 8;
 export function setBirthDatePref(year, month) {
   if (year && !isNaN(year)) USER_BIRTH_YEAR = Number(year);
