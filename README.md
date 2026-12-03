@@ -22,22 +22,24 @@ O centro de comando do teu património. Mostra o património líquido consolidad
 
 ---
 
-### 3. Movimentos & Contas
-Gestão do dia-a-dia com registo de receitas, despesas e transferências entre contas bancárias/corretoras. Permite categorizar movimentos, acompanhar saldos por conta e manter o histórico financeiro organizado localmente em SQLite.
+### 3. Movimentos & Contas (2.º ícone da barra lateral)
+**Começa sempre por aqui no teu dia-a-dia.** Regista todas as tuas despesas, receitas, transferências e compras de investimentos (cripto ou ativos tradicionais). Este registo em SQLite alimenta diretamente a auditoria mensal e garante consistência com o portfólio.
 
 ![Movimentos e Contas](docs/screenshots/03_movimentos.png)
 
 ---
 
-### 4. Auditoria Mensal
-Permite fechar e auditar cada mês com os valores reais de poupança, despesas, aportes em ETF/Cripto e fundo de emergência. Ao bloquear um mês auditado, o Veltro Pro compara automaticamente a tua execução **Real vs. Planeada** e recalcula o resto do horizonte.
+### 4. Auditoria Mensal (3.º ícone da barra lateral)
+Depois de registares as despesas e receitas em **Movimentos**, faz aqui o fecho do mês. A auditoria pode ser feita de forma **automática** a partir dos movimentos já lançados (ou ajustada manualmente). Ao bloquear um mês auditado, o Veltro Pro compara a execução **Real vs. Planeada** e recalcula o resto do horizonte.
 
 ![Auditoria Mensal](docs/screenshots/04_auditoria.png)
 
 ---
 
-### 5. Portfólio de Investimentos
-Acompanhamento detalhado das tuas posições em ETFs, ações e criptoativos (com integração de cotações de mercado e API Binance), alocação **Core vs. Satélite**, alertas automáticos de rebalanceamento (`±5%`), Benchmark e métricas de risco/FIRE (Monte Carlo, Coast FIRE, VaR e Drawdown).
+### 5. Portfólio de Investimentos (4.º ícone da barra lateral)
+Acompanhamento detalhado das tuas posições em ETFs, ações e criptoativos (com cotações de mercado e integração Binance), alocação **Core vs. Satélite**, alertas automáticos de rebalanceamento (`±5%`), Benchmark e métricas de risco/FIRE (Monte Carlo, Coast FIRE, VaR e Drawdown).
+
+> **Dica de fluxo:** Sempre que registares um novo investimento (em cripto ou mercado tradicional) no **Portfólio**, certifica-te de que o registas primeiro em **Movimentos** (2.º ícone) para que o fluxo de caixa e a auditoria mensal fiquem certos.
 
 ![Portfólio de Investimentos](docs/screenshots/05_portfolio.png)
 
