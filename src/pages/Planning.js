@@ -3,6 +3,8 @@ import { useLocation } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { Card, Slider, InfoTip, PageHeader } from "../components/ui";
 import VeltroTabs from "../components/VeltroTabs";
+import DarkDropdown from "../components/DarkDropdown";
+import { RegimeHistoryPanel, DecisionJournalCard } from "../components/PlanningPanels";
 import { T as THEME } from "../theme";
 import { ff, ff2, fmt, pp, f3, mLabel, runPlan, MO, idadeNoMes } from "../engine";
 import {
@@ -40,75 +42,6 @@ function Tip({ active, payload, label, T }) {
   );
 }
 
-function RegimeHistoryPanel({ paramHistory, currentParams, saveNewRegime, saveStatus, T }) {
-  const [open, setOpen] = useState(false);
-  const [monthInput, setMonthInput] = useState("");
-  const [labelInput, setLabelInput] = useState("");
-
-  const cCyan = T?.cyan || THEME.teal;
-  const cSub = T?.textSub || "rgba(255,255,255,0.4)";
-  const cText = T?.text || "#fff";
-  const cViolet = T?.violet || THEME.violet;
-
-  const sorted = [...(paramHistory || [])].sort((a, b) => (a.planMonthFrom || 1) - (b.planMonthFrom || 1));
-
-  const handleSave = async () => {
-    const fromMonth = Number(monthInput);
-    if (!fromMonth || fromMonth < 1) return;
-    await saveNewRegime(fromMonth, currentParams, labelInput || undefined);
-    setMonthInput("");
-    setLabelInput("");
-    setOpen(false);
-  };
-
-  return (
-    <Card style={{ padding: 24 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: open ? 20 : 0 }}>
-        <div>
-          <div className="sec-title" style={{ marginBottom: open ? 6 : 0, color: cViolet }}>📜 Regimes & Evolução Salarial ao Longo do Plano</div>
-          {open && <div style={{ fontSize: 11, color: cSub }}>Grava os parâmetros atuais como um novo regime a partir de um mês futuro (ex.: subida salarial em 2027).</div>}
-        </div>
-        <button className="tab-btn" onClick={() => setOpen(o => !o)}>{open ? "Fechar" : `${sorted.length} regime${sorted.length !== 1 ? "s" : ""} gravado${sorted.length !== 1 ? "s" : ""}`}</button>
-      </div>
-
-      {open && (
-        <>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 20 }}>
-            {sorted.map((r, i) => (
-              <div key={r.id || i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "rgba(255,255,255,0.02)", border: `1px solid ${cViolet}20`, borderRadius: 10, padding: "10px 14px" }}>
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: cText, textTransform: "uppercase" }}>{r.label || `Regime #${i + 1}`}</div>
-                  <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>Desde {mLabel(r.planMonthFrom || 1)} · gravado a {r.dateFrom}</div>
-                </div>
-                <div style={{ textAlign: "right" }}>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: cCyan, fontFamily: "'Syne',sans-serif" }}><span className="money-blur">{ff(r.params?.sal)}</span>/mês</div>
-                  <div style={{ fontSize: 9, color: cSub }}>Poupança S&P {pp(r.params?.sp_pct || 0)}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 14, alignItems: "end", paddingTop: 16, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-            <div>
-              <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", marginBottom: 6 }}>Nome do regime</div>
-              <input value={labelInput} onChange={e => setLabelInput(e.target.value)} placeholder="ex: Aumento salarial 2027"
-                style={{ width: "100%", background: "rgba(0,0,0,0.4)", border: `1px solid ${cViolet}40`, borderRadius: 8, color: cText, fontSize: 12, padding: "9px 12px", outline: "none" }} />
-            </div>
-            <div>
-              <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", marginBottom: 6 }}>A partir do mês (nº do plano)</div>
-              <input type="number" value={monthInput} onChange={e => setMonthInput(e.target.value)} placeholder="ex: 13 = Abr 2027"
-                style={{ width: "100%", background: "rgba(0,0,0,0.4)", border: `1px solid ${cViolet}40`, borderRadius: 8, color: cText, fontSize: 12, padding: "9px 12px", outline: "none" }} />
-            </div>
-            <button onClick={handleSave} disabled={!monthInput || saveStatus === "saving"} className="tab-btn cyan" style={{ padding: "10px 18px" }}>
-              {saveStatus === "saving" ? "A guardar..." : "💾 Gravar Regime"}
-            </button>
-          </div>
-        </>
-      )}
-    </Card>
-  );
-}
-
 export default function Planning() {
   const ctx = useApp();
   const {
@@ -133,6 +66,34 @@ export default function Planning() {
   const [usarAno2026, setUsarAno2026] = useState(ctx.usarAno2026 ?? true);
   const [f1_end_m, setF1EndM] = useState(ctx.f1_end_m ?? 0);
   const [f2_end_m, setF2EndM] = useState(ctx.f2_end_m ?? 0);
+  const decisionLog = useMemo(() => Array.isArray(ctx.decisionLog) ? ctx.decisionLog : [], [ctx.decisionLog]);
+
+  const savePlanWithLog = (payload) => {
+    if (!savePlanConfig) return;
+    const prevSnap = {
+      sal: Number(ctx.sal || 0),
+      desp: Number(ctx.desp || 0),
+      fm_t: Number(ctx.fm_t || 0),
+      car_t: Number(ctx.car_t || 0),
+      cas_t: Number(ctx.cas_t || 0),
+    };
+    const nextSnap = {
+      sal: Number(payload.sal ?? ctx.sal ?? 0),
+      desp: Number(payload.desp ?? ctx.desp ?? 0),
+      fm_t: Number(payload.fm_t ?? ctx.fm_t ?? 0),
+      car_t: Number(payload.car_t ?? ctx.car_t ?? 0),
+      cas_t: Number(payload.casa_v ?? ctx.cas_t ?? 0),
+    };
+    const entry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      date: new Date().toISOString().slice(0, 10),
+      title: "Atualização de Parâmetros do Plano",
+      note: "",
+      prevSnapshot: prevSnap,
+      snapshot: nextSnap,
+    };
+    savePlanConfig({ ...payload, decisionLog: [entry, ...decisionLog] });
+  };
   const [f3_end_m, setF3EndM] = useState(ctx.f3_end_m ?? 0);
   const [goalLabels, setGoalLabels] = useState(() => ({
     fm:  { nome: ctx.goalLabels?.fm?.nome  || "Fundo de Maneio",  icon: ctx.goalLabels?.fm?.icon  || "🛡️", ativo: (ctx.fm_t ?? 15000) > 0 },
@@ -674,7 +635,7 @@ export default function Planning() {
                   <button
                     className="tab-btn cyan on"
                     disabled={saveStatus === "saving"}
-                    onClick={() => savePlanConfig && savePlanConfig({
+                    onClick={() => savePlanWithLog({
                       numFases, usarAno2026, goalLabels,
                       planStartYear: Number(planStartYear), planStartMonth: Number(planStartMonth),
                       extraGoals, f1_end_m: Number(f1_end_m), f2_end_m: Number(f2_end_m), f3_end_m: Number(f3_end_m),
@@ -719,13 +680,13 @@ export default function Planning() {
                     📅 Início do Plano (Mês #1 = {mLabel(1, planStartYear, planStartMonth)})
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                    <select
+                    <DarkDropdown
                       value={planStartMonth}
-                      onChange={e => setPlanStartMonth(Number(e.target.value))}
-                      style={{ background: "rgba(0,0,0,0.4)", border: "1px solid rgba(255,255,255,0.12)", color: cText, borderRadius: 8, padding: "6px 8px", fontSize: 11, fontWeight: 700 }}
-                    >
-                      {MO.map((mName, idx) => <option key={idx + 1} value={idx + 1}>{idx + 1} — {mName}</option>)}
-                    </select>
+                      onChange={v => setPlanStartMonth(Number(v))}
+                      T={T}
+                      options={MO.map((mName, idx) => ({ value: idx + 1, label: `${idx + 1} — ${mName}` }))}
+                      buttonStyle={{ padding: "6px 8px", fontSize: 11, fontWeight: 700 }}
+                    />
                     <input
                       type="number" min={2020} max={2040} value={planStartYear}
                       onChange={e => setPlanStartYear(Number(e.target.value))}
@@ -1030,7 +991,7 @@ export default function Planning() {
                       <Slider label="📈 ETF S&P 500 %" value={sp_pct} min={0.00} max={0.60} step={0.01} onChange={setSpPct} fmtFn={pp} color={cOrange} />
                       {renderAlert(s1)}
                     </div>
-                    <div style={{ background: "rgba(0,245,212,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${s2 > 1.0001 ? cRose : s2 > saveCapPct + 0.0001 ? cYellow : cCyan}40` }}>
+                    <div style={{ display: activePhaseEdit === 2 ? "block" : "none", background: "rgba(0,245,212,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${s2 > 1.0001 ? cRose : s2 > saveCapPct + 0.0001 ? cYellow : cCyan}40` }}>
                       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
                         <span style={{ fontSize: 10, fontWeight: 800, color: cCyan }}>FASE 2 · Transição FM</span>
                         <span style={{ fontSize: 10, fontWeight: 800, color: s2 > 1.0001 ? cRose : s2 > saveCapPct + 0.0001 ? cYellow : cText }}>Soma: {pp(s2)}</span>
@@ -1042,7 +1003,7 @@ export default function Planning() {
                       <Slider label="📈 ETF S&P 500 %" value={sp_pct} min={0.00} max={0.60} step={0.01} onChange={setSpPct} fmtFn={pp} color={cOrange} />
                       {renderAlert(s2)}
                     </div>
-                    <div style={{ background: "rgba(251,146,60,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${s3 > 1.0001 ? cRose : s3 > saveCapPct + 0.0001 ? cYellow : cOrange}40` }}>
+                    <div style={{ display: activePhaseEdit === 3 ? "block" : "none", background: "rgba(251,146,60,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${s3 > 1.0001 ? cRose : s3 > saveCapPct + 0.0001 ? cYellow : cOrange}40` }}>
                       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
                         <span style={{ fontSize: 10, fontWeight: 800, color: cOrange }}>FASE 3 · Foco Carro & Casa</span>
                         <span style={{ fontSize: 10, fontWeight: 800, color: s3 > 1.0001 ? cRose : s3 > saveCapPct + 0.0001 ? cYellow : cText }}>Soma: {pp(s3)}</span>
@@ -1055,7 +1016,7 @@ export default function Planning() {
                       <Slider label="Subsídio → Casa %" value={casa_sub_f3} min={0.00} max={1.00} step={0.05} onChange={setCasaSubF3} fmtFn={pp} color={cOrange} />
                       {renderAlert(s3)}
                     </div>
-                    <div style={{ background: "rgba(244,63,94,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${s4 > 1.0001 ? cRose : s4 > saveCapPct + 0.0001 ? cYellow : cRose}40` }}>
+                    <div style={{ display: activePhaseEdit === 4 ? "block" : "none", background: "rgba(244,63,94,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${s4 > 1.0001 ? cRose : s4 > saveCapPct + 0.0001 ? cYellow : cRose}40` }}>
                       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
                         <span style={{ fontSize: 10, fontWeight: 800, color: cRose }}>FASE 4 · Entrada Imóvel</span>
                         <span style={{ fontSize: 10, fontWeight: 800, color: s4 > 1.0001 ? cRose : s4 > saveCapPct + 0.0001 ? cYellow : cText }}>Soma: {pp(s4)}</span>
@@ -1079,7 +1040,7 @@ export default function Planning() {
                   <button
                     className="tab-btn cyan on"
                     disabled={saveStatus === "saving"}
-                    onClick={() => savePlanConfig && savePlanConfig({
+                    onClick={() => savePlanWithLog({
                       numFases, usarAno2026, goalLabels,
                       planStartYear: Number(planStartYear), planStartMonth: Number(planStartMonth),
                       extraGoals, f1_end_m: Number(f1_end_m), f2_end_m: Number(f2_end_m), f3_end_m: Number(f3_end_m),
@@ -1087,7 +1048,7 @@ export default function Planning() {
                       fm_t: effectiveFmT, fm_26, fm_f1, fm_f2, fm_sub,
                       car_t: effectiveCarT, ca_f3,
                       casa_v: effectiveCasaV, cs_f3, cs_f4,
-                      fire_desp, fire_desp2, fm_f2_thresh, casa_obj_pct,
+                      fire_desp, fire_desp2, fm_f2_thresh, casa_obj_pct: effectiveCasaPct,
                       car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3,
                       sal_novo, sal_novo_inicio, sub_val, sub_mes_1, sub_mes_2,
                     })}
@@ -1408,14 +1369,16 @@ export default function Planning() {
                 style={{ padding: "6px 12px", fontSize: 10 }}
                 onClick={() => setGridFilterYr("all")}
               >Resumo Trimestral</button>
-              <select
+              <DarkDropdown
                 value={gridFilterYr}
-                onChange={e => setGridFilterYr(e.target.value)}
-                style={{ background: T.bgInput, border: `1px solid ${T.border}`, color: cText, borderRadius: 8, padding: "7px 12px", fontSize: 11, fontWeight: 700 }}
-              >
-                <option value="all">Escolher Ano Específico...</option>
-                {yearsList.map(yr => <option key={yr} value={yr}>Ano {yr} (12 meses)</option>)}
-              </select>
+                onChange={v => setGridFilterYr(v)}
+                T={T}
+                options={[
+                  { value: "all", label: "Escolher Ano Específico..." },
+                  ...yearsList.map(yr => ({ value: yr, label: `Ano ${yr} (12 meses)` })),
+                ]}
+                buttonStyle={{ padding: "7px 12px", fontSize: 11, fontWeight: 700 }}
+              />
             </div>
           </div>
 
@@ -1458,6 +1421,8 @@ export default function Planning() {
           </div>
         </Card>
       )}
+
+      <DecisionJournalCard decisionLog={decisionLog} savePlanConfig={savePlanConfig} T={T} />
     </div>
   );
 }

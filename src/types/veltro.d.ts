@@ -73,16 +73,52 @@ export interface CashboardSummary {
   byPlanM: Record<string, Record<string, number>>;
   byYearMonth: Record<string, Record<string, number>>;
   netWorthHistory?: NetWorthHistoryRow[];
+  decisionLog?: DecisionLogEntry[];
+}
+
+export interface DecisionLogEntry {
+  id: string;
+  date: string;
+  title: string;
+  note: string;
+}
+
+export interface VeltroAppData {
+  decisionLog?: DecisionLogEntry[];
+  [key: string]: unknown;
 }
 
 export interface ElectronAPI {
-  loadData?: () => Promise<Record<string, unknown>>;
-  saveData?: (data: Record<string, unknown>) => Promise<{ ok: boolean }>;
+  loadData?: () => Promise<VeltroAppData>;
+  saveData?: (data: VeltroAppData) => Promise<{ ok: boolean }>;
   cashboardLoad?: () => Promise<CashboardSummary>;
+  cashboardAddTx?: (tx: CashboardTransaction) => Promise<{ ok: boolean; id?: string; error?: string }>;
+  cashboardUpdateTx?: (tx: CashboardTransaction) => Promise<{ ok: boolean; error?: string }>;
+  cashboardDeleteTx?: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  cashboardUpdateBudget?: (categoryId: string, budget: number) => Promise<{ ok: boolean; error?: string }>;
+  cashboardSaveAccount?: (account: Partial<CashboardAccount>) => Promise<{ ok: boolean; error?: string }>;
+  cashboardSaveGoal?: (goal: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
+  cashboardSaveRule?: (rule: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
+  cashboardDeleteRule?: (id: string) => Promise<{ ok: boolean; error?: string }>;
   cashboardSaveNetWorthSnapshot?: (row: NetWorthHistoryRow) => Promise<{ ok: boolean; error?: string }>;
   onCashboardUpdated?: (cb: () => void) => () => void;
-  fetchPriceHistory?: (ticker: string, range?: string) => Promise<Array<{ date: string; close: number }>>;
+  fetchPrice?: (ticker: string, nome?: string) => Promise<unknown>;
+  fetchPriceHistory?: (ticker: string, range?: string, nome?: string) => Promise<Array<{ date: string; close: number }>>;
+  refreshPrices?: () => Promise<{ updated: number; total: number }>;
   getInflationData?: () => Promise<unknown>;
+  securityStatus?: () => Promise<{ hasPin?: boolean; touchId?: boolean; encrypted?: boolean }>;
+  securitySetPin?: (pin: string) => Promise<{ ok: boolean; error?: string }>;
+  securityDisable?: (pin?: string) => Promise<{ ok: boolean; error?: string }>;
+  securityVerifyPin?: (pin: string) => Promise<{ ok: boolean; error?: string }>;
+  securityTouchID?: () => Promise<{ ok: boolean; error?: string }>;
+  securityEnableEncryption?: (pin: string) => Promise<{ ok: boolean; error?: string }>;
+  securityDisableEncryption?: (pin: string) => Promise<{ ok: boolean; error?: string }>;
+  exportPDF?: (options?: Record<string, unknown>) => Promise<{ ok: boolean; path?: string; error?: string }>;
+  exportEncryptedBackup?: (options?: Record<string, unknown>) => Promise<{ ok: boolean; path?: string; error?: string }>;
+  updateTray?: (payload: Record<string, unknown>) => void;
+  onAppClosing?: (cb: () => void) => () => void;
+  onNavigateTo?: (cb: (route: string) => void) => () => void;
+  onDataUpdated?: (cb: () => void) => () => void;
 }
 
 declare global {

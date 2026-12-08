@@ -101,8 +101,9 @@ export default function Home() {
     if (!rvPrev) return null;
     const prevNW = (rvPrev.fm ?? 0) + (rvPrev.sp ?? 0) + (rvPrev.crypto ?? 0) + (rvPrev.car ?? 0) + (rvPrev.cas ?? 0);
     if (prevNW <= 0) return null;
-    return ((acc.nwMetas - prevNW) / prevNW) * 100;
-  }, [rvPrev, acc.nwMetas]);
+    const currCashBoard = acc.fm + acc.sp + acc.cryptoCashBoard + acc.car + acc.cas;
+    return ((currCashBoard - prevNW) / prevNW) * 100;
+  }, [rvPrev, acc.fm, acc.sp, acc.cryptoCashBoard, acc.car, acc.cas]);
 
   const kpis = {
     fm:  { val: acc.fm,  t: fm_t,         p: Math.min(acc.fm / (fm_t || 1), 1) },
@@ -595,18 +596,18 @@ export default function Home() {
             );
           })()}
 
-          <Card style={{ padding: 24, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: T.text, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>
-              Composição do Património Atual ({ff2(acc.nwTotal)})
+          <Card style={{ padding: 24, display: "flex", flexDirection: "column", justifyContent: "center", gap: 16 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: T.text, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+              Composição do Património Atual ({valoresEscondidos ? "••••" : ff2(acc.nwTotal)})
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "130px 1fr", alignItems: "center", gap: 14 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "130px 1fr", alignItems: "center", gap: 16, flex: 1 }}>
               <ResponsiveContainer width={130} height={130}>
                 <PieChart>
                   <Pie data={aData} dataKey="v" nameKey="n" innerRadius={40} outerRadius={58} stroke="none" paddingAngle={3}>
                     {aData.map((e, i) => <Cell key={i} fill={e.c} />)}
                   </Pie>
                   <Tooltip
-                    formatter={(v, name) => [ff2(v), name]}
+                    formatter={(v, name) => [valoresEscondidos ? "••••" : ff2(v), name]}
                     contentStyle={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 8, fontSize: 11, color: T.text }}
                     itemStyle={{ color: T.text, fontWeight: 700 }}
                     labelStyle={{ color: T.textSub }}
@@ -732,8 +733,8 @@ export default function Home() {
                   </linearGradient>
                 </defs>
                 <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} dy={6} />
-                <YAxis tickFormatter={fmt} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} width={48} />
-                <Tooltip contentStyle={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 10, color: T.text }} labelStyle={{ color: T.cyan, fontWeight: 700 }} formatter={(v) => ff(v)} />
+                <YAxis tickFormatter={v => (valoresEscondidos ? "•••" : fmt(v))} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} width={48} />
+                <Tooltip contentStyle={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 10, color: T.text }} labelStyle={{ color: T.cyan, fontWeight: 700 }} formatter={(v) => (valoresEscondidos ? "••••" : ff(v))} />
                 <Area type="monotone" dataKey="Riqueza" stroke={T.text} fill="url(#gradRiqueza)" strokeWidth={2.4} />
                 <Area type="monotone" dataKey="SP500" stroke={K_META.sp.c} fill="url(#gradSP500)" strokeWidth={2.2} />
                 {eventMarkers.map((ev, i) => (

@@ -69,7 +69,7 @@ function computeCashboardAggregates(accounts, categories, transactions) {
     };
 
     const targets = [ensureBucket(byYearMonth, ym)];
-    if (planM >= 1 && planM <= 417) targets.push(ensureBucket(byPlanM, planM));
+    if (planM >= 1 && planM <= 1200) targets.push(ensureBucket(byPlanM, planM));
 
     for (const b of targets) {
       b.txCount += 1;

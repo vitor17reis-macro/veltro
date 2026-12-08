@@ -4,7 +4,7 @@ import {
   calcSMA, calcEMA, calcRSI, calcBollinger, analyzePriceSeries,
   calcDCABacktest, calcReverseAverageDown, calcCryptoTaxExemption,
   detectETFOverlap, calcPortfolioAllocationImpact,
-} from "../src/engine/marketAnalytics.js";
+} from "../src/engine/marketAnalytics.ts";
 
 test("calcSMA e calcBollinger calculam medias e bandas sem NaN", () => {
   const prices = Array.from({ length: 30 }, (_, i) => 100 + i * 2);

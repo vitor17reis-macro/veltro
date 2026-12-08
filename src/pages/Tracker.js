@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { useApp } from "../context/AppContext";
 import { ff, ff2, pp, mLabel } from "../engine";
 import makeTheme from "../theme";
@@ -225,6 +225,33 @@ export default function Tracker() {
 
   const rvAnterior = realData?.[viewM - 1] || null;
   const mesVazio = !rv || Object.keys(rv).length === 0 || Object.values(rv).every(v => v == null || v === false);
+  const [pendingSync, setPendingSync] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (isConfirmed || !window.electronAPI?.cashboardLoad) {
+      setPendingSync(null);
+      return;
+    }
+    window.electronAPI.cashboardLoad().then((res) => {
+      if (cancelled) return;
+      const bucket = res?.byPlanM?.[viewM];
+      if (!bucket || !bucket.txCount) {
+        setPendingSync(null);
+        return;
+      }
+      const differs = mesVazio ||
+        Number(rv.sal_real || 0) !== Number(bucket.sal_real || 0) ||
+        Number(rv.d_renda || 0) !== Number(bucket.d_renda || 0) ||
+        Number(rv.sp || 0) !== Number(bucket.sp || 0) ||
+        Number(rv.fm || 0) !== Number(bucket.fm || 0) ||
+        Number(rv.crypto || 0) !== Number(bucket.crypto || 0);
+      setPendingSync(differs ? { txCount: bucket.txCount } : null);
+    }).catch(() => {
+      if (!cancelled) setPendingSync(null);
+    });
+    return () => { cancelled = true; };
+  }, [viewM, isConfirmed, mesVazio, rv]);
 
   const handleDuplicarMesAnterior = () => {
     if (!rvAnterior || !updateReal) return;
@@ -410,11 +437,18 @@ export default function Tracker() {
               title="Preenche automaticamente salários, despesas por categoria e aportes a partir dos movimentos do CashBoard SQLite"
               style={{
                 padding: "9px 14px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800,
-                background: `${T.cyan}18`, border: `1px solid ${T.cyan}60`, color: T.cyan,
+                background: pendingSync ? `${T.cyan}30` : `${T.cyan}18`,
+                border: `1px solid ${pendingSync ? T.cyan : `${T.cyan}60`}`,
+                color: T.cyan,
                 display: "flex", alignItems: "center", gap: 6,
               }}
             >
               ⚡ Auto-Preencher SQLite
+              {pendingSync && (
+                <span style={{ background: T.cyan, color: "#05070a", borderRadius: 999, padding: "1px 6px", fontSize: 10, fontWeight: 900 }}>
+                  {pendingSync.txCount} novo(s)
+                </span>
+              )}
             </button>
 
             <button
@@ -614,6 +648,7 @@ export default function Tracker() {
               planValue={getP("sal")}
               onChange={v => handleUpdate("sal_real", v)}
               disabled={isConfirmed}
+              isReadOnly={true}
               color={T.green}
               isOutflow={false}
             />
@@ -631,6 +666,7 @@ export default function Tracker() {
                   value={rv[cat.k]}
                   onChange={v => handleUpdate(cat.k, v)}
                   disabled={isConfirmed}
+                  isReadOnly={true}
                   color={T.rose}
                   isOutflow={true}
                 />
@@ -644,7 +680,7 @@ export default function Tracker() {
               planValue={getP("desp")}
               disabled={isConfirmed}
               color={T.rose}
-              isReadOnly={totalSubCats > 0}
+              isReadOnly={true}
               isOutflow={true}
               onChange={v => totalSubCats === 0 && handleUpdate("desp_real", v)}
             />
@@ -674,6 +710,7 @@ export default function Tracker() {
                   planValue={getP(cat.p, true)}
                   onChange={v => handleUpdate(cat.k, v)}
                   disabled={isConfirmed}
+                  isReadOnly={true}
                   color={cat.c}
                   isOutflow={false}
                 />
@@ -686,6 +723,7 @@ export default function Tracker() {
                 planValue={getP("livre")}
                 onChange={v => handleUpdate("livre", v)}
                 disabled={isConfirmed}
+                isReadOnly={true}
                 color={T.amber}
                 isOutflow={false}
               />

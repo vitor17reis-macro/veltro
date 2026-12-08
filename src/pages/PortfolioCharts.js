@@ -32,17 +32,21 @@ export function BenchmarkChart({ portfolio_historico }) {
 
   const merged = React.useMemo(() => {
     if (!portfolio_historico.length) return [];
-    const portMap = Object.fromEntries(portfolio_historico.map(h => [h.data, h.valor]));
+    const portMap = Object.fromEntries(portfolio_historico.map(h => [h.data, h]));
     const portDates = portfolio_historico.map(h => h.data).sort();
     const firstDate = portDates[0];
-    const firstPortVal = portMap[firstDate];
+    const firstPortVal = portMap[firstDate]?.valor;
     const benchMap = Object.fromEntries(benchData.map(d => [d.data, d.close]));
     const firstBenchEntry = benchData.find(d => d.data >= firstDate);
     const firstBenchVal = firstBenchEntry?.close;
 
     return portDates.map(data => {
-      const portVal = portMap[data];
-      const portPct = firstPortVal > 0 ? ((portVal - firstPortVal) / firstPortVal) * 100 : 0;
+      const entry = portMap[data];
+      const portVal = entry?.valor ?? 0;
+      const inv = entry?.investido ?? entry?.invested ?? entry?.custo;
+      const portPct = inv > 0
+        ? ((portVal - inv) / inv) * 100
+        : (firstPortVal > 0 ? ((portVal - firstPortVal) / firstPortVal) * 100 : 0);
       const bc = benchMap[data] ?? benchData.filter(d => d.data <= data).slice(-1)[0]?.close ?? null;
       const benchPct = bc != null && firstBenchVal > 0 ? ((bc - firstBenchVal) / firstBenchVal) * 100 : null;
       return { label: data.slice(5), portPct: +portPct.toFixed(2), benchPct: benchPct != null ? +benchPct.toFixed(2) : null };
@@ -56,7 +60,7 @@ export function BenchmarkChart({ portfolio_historico }) {
     </div>
   );
 
-  const { AreaChart, Area, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContainer } = require("recharts");
+  const { AreaChart, Area, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContainer, CartesianGrid } = require("recharts");
   const portColor  = T.cyan;
   const benchColor = bench === "BTC" ? T.orange : T.violet;
 
@@ -99,9 +103,16 @@ export function BenchmarkChart({ portfolio_historico }) {
                 <stop offset="100%" stopColor={portColor} stopOpacity={0} />
               </linearGradient>
             </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke={T.border} vertical={false} />
             <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill:T.textMuted, fontSize:9 }} tickLine={false} axisLine={false} interval={Math.floor(merged.length/6)} />
             <YAxis tickFormatter={v => `${v>0?"+":""}${v.toFixed(0)}%`} stroke={T.textFaint} tick={{ fill:T.textMuted, fontSize:9 }} tickLine={false} axisLine={false} width={42} />
-            <Tooltip contentStyle={{ background:T.bgHover, border:"1px solid #333", borderRadius:8, color:T.text }}
+            <Tooltip contentStyle={{ background:T.bgHover, border:"1px solid #333", borderRadius:8, color:T.text, fontSize: 11 }}
+              labelFormatter={(label, payload) => {
+                const pt = payload?.[0]?.payload;
+                if (!pt || pt.benchPct == null) return label;
+                const diff = pt.portPct - pt.benchPct;
+                return `${label} · Spread: ${diff >= 0 ? "+" : ""}${diff.toFixed(2)} p.p.`;
+              }}
               formatter={(v,n) => [`${v>0?"+":""}${v.toFixed(2)}%`, n === "portPct" ? "Portfólio" : bench]} />
             <ReferenceLine y={0} stroke={T.textFaint} strokeDasharray="4 4" />
             <Area type="monotone" dataKey="portPct" stroke={portColor} fill="url(#gPort)" strokeWidth={2} dot={false} />

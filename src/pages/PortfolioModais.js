@@ -3,6 +3,7 @@ import { AreaChart, Area, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, Refe
 import { ff, fmt } from "../engine";
 import { InfoTip, Badge, TableHeader, TableRow, ChartSkeleton } from "../components/ui";
 import { useApp } from "../context/AppContext";
+import DarkDropdown from "../components/DarkDropdown";
 import { getPL, getAlerta, formatarPreco, getCatColors, fmtPctSafe } from "./portfolioHelpers";
 import { WATCHLIST } from "../data/watchlist";
 import {
@@ -133,13 +134,13 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: T.sp(16), marginBottom: 32 }}>
           {[
             { label: "Preço Atual",     value: `€${pos.precoActual.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`, color: T.text, isMoney: true },
-            { label: "Preço Médio",     value: `€${pos.precoMedio.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`, color: T.textSub, isMoney: true },
+            { label: "Preço Médio",     value: `€${pos.precoMedio.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, color: T.textSub, isMoney: true },
             { label: "Variação 24h",    value: `${pos.change24 >= 0 ? "▲" : "▼"} ${fmtPctSafe(pos.change24)}`, color: change24Color },
-            { label: "Quantidade",      value: Number(pos.quantidade || 0).toLocaleString("pt-PT", { maximumFractionDigits: 6 }), color: T.text },
+            { label: "Quantidade",      value: Number(pos.quantidade || 0).toLocaleString("pt-PT", { maximumFractionDigits: Number(pos.quantidade || 0) < 1 ? 6 : 4 }), color: T.text },
           ].map((k, i) => (
             <div key={i} style={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 12, padding: `${T.sp(16)}px ${T.sp(20)}px`, minWidth: 0 }}>
               <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>{k.label}</div>
-              <div className="font-syne" style={{ fontSize: 18, fontWeight: 800, color: k.color, wordBreak: "break-word" }}>{k.isMoney ? <span className="money-blur">{k.value}</span> : k.value}</div>
+              <div className="font-syne" style={{ fontSize: "clamp(13px, 1.5vw, 17px)", fontWeight: 800, color: k.color, whiteSpace: "nowrap" }}>{k.isMoney ? <span className="money-blur">{k.value}</span> : k.value}</div>
             </div>
           ))}
         </div>
@@ -153,9 +154,9 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
           </div>
           <div style={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 16, padding: `${T.sp(24)}px ${T.sp(28)}px` }}>
             <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 12 }}>Posição</div>
-            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-              <span style={{ fontSize: 11, color: T.textMuted }}>Investido</span>
-              <span className="font-syne" style={{ fontSize: 13, color: T.textSub, fontWeight: 700 }}><span className="money-blur">{ff(pos.invested)}</span></span>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, paddingBottom: 6, borderBottom: `1px solid ${T.border}` }}>
+              <span style={{ fontSize: 11, color: T.text, fontWeight: 700 }}>Investimento Total</span>
+              <span className="font-syne" style={{ fontSize: 15, color: T.cyan, fontWeight: 800 }}><span className="money-blur">{ff(pos.invested)}</span></span>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
               <span style={{ fontSize: 11, color: T.textMuted }}>P&L 24h</span>
@@ -205,7 +206,7 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
                   { value: "10y", label: "10 Anos" },
                 ]}
               />
-              {[["linha","Linha"],["candela","Candela"]].map(([v,l]) => (
+              {[["linha","Linha"],["candela","VELAS"]].map(([v,l]) => (
                 <button key={v} onClick={() => hasOHLC && setChartType(v)} disabled={!hasOHLC && v === "candela"} title={!hasOHLC && v === "candela" ? "OHLC indisponível para este ativo/período" : undefined} style={{
                   padding: `${T.sp(4)}px ${T.sp(10)}px`, fontSize: 9, fontWeight: 700, textTransform: "uppercase",
                   background: chartType === v ? T.text : "transparent", color: chartType === v ? T.bg : (!hasOHLC && v === "candela" ? T.textFaint : T.textMuted),
@@ -432,7 +433,12 @@ export function DCAModal({ pos, onClose }) {
         <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 14, marginBottom: 20 }}>
           <div>
             <label style={{ fontSize:9, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, display:"block", marginBottom:8 }}>Montante a Investir (€)</label>
-            <input type="number" value={extra} placeholder="ex: 300" onChange={e => setExtra(e.target.value)}
+            <input type="number" max={100000000} value={extra} placeholder="ex: 300" onChange={e => {
+              const raw = e.target.value;
+              if (raw === "") { setExtra(""); return; }
+              const num = Number(raw);
+              setExtra(num > 100000000 ? "100000000" : raw);
+            }}
               style={{ width:"100%", background:T.bgInput, border:"1px solid #2a2a2a", borderRadius:8, padding: `${T.sp(12)}px ${T.sp(16)}px`, fontSize:16, color:T.text, outline:"none", boxSizing:"border-box", fontFamily:"inherit" }}
               onFocus={e => e.target.style.borderColor=T.cyan} onBlur={e => e.target.style.borderColor="#2a2a2a"} />
           </div>
@@ -467,17 +473,17 @@ export function DCAModal({ pos, onClose }) {
                 ["Capital Investido", `€${Math.round(result.novoInv).toLocaleString("pt-PT")}`, T.textSub, true, `+€${Number(extra)}`],
                 ["Peso no Portfólio", `${result.novoPeso.toFixed(1)}%`, T.cyan, false, `era ${result.pesoAtual.toFixed(1)}%`]
               ].map(([l,v,c,isMoney, sub])=>(
-                <div key={l} style={{ background:T.bgHover, border:`1px solid ${T.border}`, borderRadius:10, padding: `${T.sp(14)}px ${T.sp(16)}px` }}>
+                <div key={l} style={{ background:T.bgHover, border:`1px solid ${T.border}`, borderRadius:10, padding: `${T.sp(14)}px ${T.sp(16)}px`, minWidth: 0, overflow: "hidden" }}>
                   <div style={{ fontSize:9, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}>{l}</div>
-                  <div className="font-syne" style={{ fontSize:14, fontWeight:800, color:c }}>{isMoney ? <span className="money-blur">{v}</span> : v}</div>
-                  {sub && <div style={{ fontSize:9, color:c, opacity:0.8, marginTop:2 }}>{sub}</div>}
+                  <div className="font-syne" style={{ fontSize:14, fontWeight:800, color:c, overflow: "hidden", textOverflow: "ellipsis", wordBreak: "break-word" }}>{isMoney ? <span className="money-blur">{v}</span> : v}</div>
+                  {sub && <div style={{ fontSize:9, color:c, opacity:0.8, marginTop:2, overflow: "hidden", textOverflow: "ellipsis", wordBreak: "break-word" }}>{sub}</div>}
                 </div>
               ))}
             </div>
-            <div style={{ background:`${plColor}08`, border:`1px solid ${plColor}25`, borderRadius:10, padding: `${T.sp(14)}px ${T.sp(16)}px`, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-              <span style={{ fontSize:10, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.08em" }}>Novo P&L Estimado</span>
-              <div style={{ textAlign:"right" }}>
-                <div className="font-syne" style={{ fontSize:16, fontWeight:800, color:plColor }}>{result.novoPL>=0?"+":""}<span className="money-blur">{Math.round(result.novoPL).toLocaleString("pt-PT")}€</span></div>
+            <div style={{ background:`${plColor}08`, border:`1px solid ${plColor}25`, borderRadius:10, padding: `${T.sp(14)}px ${T.sp(16)}px`, display:"flex", justifyContent:"space-between", alignItems:"center", gap: 12, minWidth: 0, overflow: "hidden" }}>
+              <span style={{ fontSize:10, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.08em", flexShrink: 0 }}>Novo P&L Estimado</span>
+              <div style={{ textAlign:"right", minWidth: 0, overflow: "hidden" }}>
+                <div className="font-syne" style={{ fontSize:16, fontWeight:800, color:plColor, overflow: "hidden", textOverflow: "ellipsis", wordBreak: "break-word" }}>{result.novoPL>=0?"+":""}<span className="money-blur">{Math.round(result.novoPL).toLocaleString("pt-PT")}€</span></div>
                 <div style={{ fontSize:10, color:plColor, opacity:0.7 }}>{result.novoPct>=0?"+":""}{result.novoPct.toFixed(2)}%</div>
               </div>
             </div>
@@ -789,9 +795,14 @@ export function TrocaDiretaModal({ ativoDestino, precoDestinoAtual, minhasPosico
         <div style={{ display: "flex", flexDirection: "column", gap: T.sp(12), marginBottom: 20 }}>
           <div>
             <label style={labelStyle}>Vender qual ativo teu</label>
-            <select value={origemId} onChange={e => setOrigemId(e.target.value)} style={{ ...inputStyle, cursor: "pointer" }}>
-              {minhasPosicoes.map(p => <option key={p.id} value={p.id} style={{ background: T.bgHover }}>{p.nome} ({p.ticker}) — tens {p.quantidade}</option>)}
-            </select>
+            <DarkDropdown
+              value={origemId}
+              onChange={setOrigemId}
+              T={T}
+              options={minhasPosicoes.map(p => ({ value: p.id, label: `${p.nome} (${p.ticker}) — tens ${p.quantidade}` }))}
+              style={{ width: "100%" }}
+              buttonStyle={{ padding: "10px 14px", fontSize: 13 }}
+            />
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: T.sp(10) }}>
             <div>

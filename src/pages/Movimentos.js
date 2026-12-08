@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import VeltroDatePicker from "../components/VeltroDatePicker";
 import VeltroSelect from "../components/VeltroSelect";
 import VeltroTabs from "../components/VeltroTabs";
+import DarkDropdown from "../components/DarkDropdown";
+import AmortizationEvolutionCard from "../components/AmortizationEvolutionCard";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
@@ -55,7 +57,7 @@ function getAmortizedSliceForYm(tx, targetYm) {
 }
 
 export default function Movimentos() {
-  const { T, updateReal, refreshCashboardSummary, cfg } = useApp();
+  const { T, realData, updateReal, refreshCashboardSummary, cfg } = useApp();
   const { showToast } = useToast();
   const nav = useNavigate();
 
@@ -107,6 +109,8 @@ export default function Movimentos() {
   // Regras state
   const [ruleKeyword, setRuleKeyword] = useState("");
   const [ruleCategoryId, setRuleCategoryId] = useState("");
+  const [transferFromId, setTransferFromId] = useState("");
+  const [transferToId, setTransferToId] = useState("");
 
   const loadCashboard = useCallback(async () => {
     if (!window.electronAPI?.cashboardLoad) {
@@ -328,6 +332,10 @@ export default function Movimentos() {
     }
     const [yrStr, moStr] = ym.split("-");
     const planM = Math.max(1, (Number(yrStr) - 2026) * 12 + (Number(moStr) - 4) + 1);
+    if (realData?.[planM]?.confirmado) {
+      showToast(`🔒 ${mLabel(planM)} já está fechado (LOCKED). Reabre na Auditoria Mensal antes de sobrescrever.`, "warn");
+      return;
+    }
     const keys = [
       "sal_real", "d_renda", "d_alimentacao", "d_transporte",
       "d_saude", "d_lazer", "d_outros", "fm", "sp", "car", "cas", "crypto", "livre",
@@ -676,13 +684,17 @@ export default function Movimentos() {
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div>
                   <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", marginBottom: 4 }}>Categoria</div>
-                  <select
-                    value={categoryId} onChange={e => setCategoryId(e.target.value)}
-                    style={{ width: "100%", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "10px 10px", color: T.text, fontSize: 12, outline: "none" }}
-                  >
-                    <option value="">Selecionar...</option>
-                    {availableCategories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
+                  <DarkDropdown
+                    value={categoryId}
+                    onChange={val => setCategoryId(val)}
+                    T={T}
+                    style={{ width: "100%" }}
+                    buttonStyle={{ background: T.bgInput, padding: "10px 10px", fontSize: 12 }}
+                    options={[
+                      { value: "", label: "Selecionar..." },
+                      ...availableCategories.map(c => ({ value: c.id, label: c.name })),
+                    ]}
+                  />
                 </div>
                 <div>
                   <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", marginBottom: 4 }}>Data</div>
@@ -695,25 +707,33 @@ export default function Movimentos() {
 
               <div>
                 <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", marginBottom: 4 }}>Conta de Origem</div>
-                <select
-                  value={accountId} onChange={e => setAccountId(e.target.value)}
-                  style={{ width: "100%", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "10px 10px", color: T.text, fontSize: 12, outline: "none" }}
-                >
-                  <option value="">Selecionar conta...</option>
-                  {(dbState.accounts || []).map(a => <option key={a.id} value={a.id}>{a.name} ({ff(a.balance)})</option>)}
-                </select>
+                <DarkDropdown
+                  value={accountId}
+                  onChange={val => setAccountId(val)}
+                  T={T}
+                  style={{ width: "100%" }}
+                  buttonStyle={{ background: T.bgInput, padding: "10px 10px", fontSize: 12 }}
+                  options={[
+                    { value: "", label: "Selecionar conta..." },
+                    ...(dbState.accounts || []).map(a => ({ value: a.id, label: `${a.name} (${ff(a.balance)})` })),
+                  ]}
+                />
               </div>
 
               {(txType === "savings" || txType === "investment") && (
                 <div>
                   <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", marginBottom: 4 }}>Conta de Destino (opcional)</div>
-                  <select
-                    value={toAccountId} onChange={e => setToAccountId(e.target.value)}
-                    style={{ width: "100%", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "10px 10px", color: T.text, fontSize: 12, outline: "none" }}
-                  >
-                    <option value="">Nenhuma (só registar)</option>
-                    {(dbState.accounts || []).filter(a => a.id !== accountId).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-                  </select>
+                  <DarkDropdown
+                    value={toAccountId}
+                    onChange={val => setToAccountId(val)}
+                    T={T}
+                    style={{ width: "100%" }}
+                    buttonStyle={{ background: T.bgInput, padding: "10px 10px", fontSize: 12 }}
+                    options={[
+                      { value: "", label: "Nenhuma (só registar)" },
+                      ...(dbState.accounts || []).filter(a => a.id !== accountId).map(a => ({ value: a.id, label: a.name })),
+                    ]}
+                  />
                 </div>
               )}
 
@@ -731,9 +751,14 @@ export default function Movimentos() {
                   <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                     <div>
                       <div style={{ fontSize: 9, color: T.textSub, textTransform: "uppercase", marginBottom: 3 }}>Unidade</div>
-                      <select value={unitType} onChange={e => setUnitType(e.target.value)} style={{ width: "100%", background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 6, padding: 6, color: T.text, fontSize: 11 }}>
-                        {UNIT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                      </select>
+                      <DarkDropdown
+                        value={unitType}
+                        onChange={val => setUnitType(val)}
+                        T={T}
+                        style={{ width: "100%" }}
+                        buttonStyle={{ background: T.bgCard, padding: 6, fontSize: 11, borderRadius: 6 }}
+                        options={UNIT_OPTIONS.map(o => ({ value: o.value, label: o.label }))}
+                      />
                     </div>
                     <div>
                       <div style={{ fontSize: 9, color: T.textSub, textTransform: "uppercase", marginBottom: 3 }}>Nº Unidades</div>
@@ -838,7 +863,7 @@ export default function Movimentos() {
 
             <TableHeader
               columns={["Data", "Descrição", "Categoria", "Conta", "Valor", "Ações"]}
-              gridTemplateColumns="0.85fr 1.8fr 1.2fr 1.1fr 0.9fr 64px"
+              gridTemplateColumns="0.8fr 1.6fr 1.45fr 1fr 0.85fr 64px"
             />
 
             <div style={{ maxHeight: 520, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4 }}>
@@ -854,7 +879,7 @@ export default function Movimentos() {
                   const tm = TYPE_META[tx.type] || TYPE_META.expense;
                   const col = T[tm.colorKey] || T.text;
                   return (
-                    <TableRow key={tx.id} index={idx} gridTemplateColumns="0.85fr 1.8fr 1.2fr 1.1fr 0.9fr 64px" style={{ padding: "10px 14px", alignItems: "center" }}>
+                    <TableRow key={tx.id} index={idx} gridTemplateColumns="0.8fr 1.6fr 1.45fr 1fr 0.85fr 64px" style={{ padding: "10px 14px", alignItems: "center", gap: 8 }}>
                       <div style={{ fontSize: 11, color: T.textSub }}>{fData(tx.date)}</div>
                       <div style={{ fontSize: 12, fontWeight: 600, color: T.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {tx.description || "—"}
@@ -869,7 +894,7 @@ export default function Movimentos() {
                           </span>
                         )}
                       </div>
-                      <div>
+                      <div style={{ minWidth: 0, overflow: "hidden", display: "flex", alignItems: "center" }}>
                         <Badge color={cat?.color || col}>{cat?.name || tx.category || tm.label}</Badge>
                       </div>
                       <div style={{ fontSize: 11, color: T.textSub }}>{acc?.name || "—"}</div>
@@ -956,12 +981,19 @@ export default function Movimentos() {
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr 1fr auto", gap: 10 }}>
                 <input type="text" placeholder="Nome da conta" value={accForm.name} onChange={e => setAccForm(f => ({ ...f, name: e.target.value }))} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "9px 12px", color: T.text, fontSize: 12 }} />
-                <select value={accForm.type} onChange={e => setAccForm(f => ({ ...f, type: e.target.value }))} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "9px 10px", color: T.text, fontSize: 12 }}>
-                  <option value="checking">Conta à Ordem</option>
-                  <option value="savings">Poupança</option>
-                  <option value="investment">Investimento</option>
-                  <option value="cash">Numerário</option>
-                </select>
+                <DarkDropdown
+                  value={accForm.type}
+                  onChange={val => setAccForm(f => ({ ...f, type: val }))}
+                  T={T}
+                  style={{ width: "100%" }}
+                  buttonStyle={{ background: T.bgInput, padding: "9px 10px", fontSize: 12 }}
+                  options={[
+                    { value: "checking", label: "Conta à Ordem" },
+                    { value: "savings", label: "Poupança" },
+                    { value: "investment", label: "Investimento" },
+                    { value: "cash", label: "Numerário" },
+                  ]}
+                />
                 <input type="number" step="0.01" placeholder="Saldo (€)" value={accForm.balance} onChange={e => setAccForm(f => ({ ...f, balance: e.target.value }))} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "9px 12px", color: T.text, fontSize: 12 }} />
                 <button
                   onClick={async () => {
@@ -1023,12 +1055,28 @@ export default function Movimentos() {
                   style={{ display: "flex", flexDirection: "column", gap: 10 }}
                 >
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                    <select name="fromId" defaultValue={dbState.accounts[0]?.id} style={{ width: "100%", minWidth: 0, background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "9px 10px", color: T.text, fontSize: 12 }}>
-                      {dbState.accounts.map(a => <option key={a.id} value={a.id}>De: {a.name} ({ff(a.balance || 0)})</option>)}
-                    </select>
-                    <select name="toId" defaultValue={dbState.accounts[1]?.id} style={{ width: "100%", minWidth: 0, background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "9px 10px", color: T.text, fontSize: 12 }}>
-                      {dbState.accounts.map(a => <option key={a.id} value={a.id}>Para: {a.name} ({ff(a.balance || 0)})</option>)}
-                    </select>
+                    <div>
+                      <input type="hidden" name="fromId" value={transferFromId || dbState.accounts[0]?.id || ""} />
+                      <DarkDropdown
+                        value={transferFromId || dbState.accounts[0]?.id || ""}
+                        onChange={val => setTransferFromId(val)}
+                        T={T}
+                        style={{ width: "100%", minWidth: 0 }}
+                        buttonStyle={{ background: T.bgInput, padding: "9px 10px", fontSize: 12 }}
+                        options={dbState.accounts.map(a => ({ value: a.id, label: `De: ${a.name} (${ff(a.balance || 0)})` }))}
+                      />
+                    </div>
+                    <div>
+                      <input type="hidden" name="toId" value={transferToId || dbState.accounts[1]?.id || ""} />
+                      <DarkDropdown
+                        value={transferToId || dbState.accounts[1]?.id || ""}
+                        onChange={val => setTransferToId(val)}
+                        T={T}
+                        style={{ width: "100%", minWidth: 0 }}
+                        buttonStyle={{ background: T.bgInput, padding: "9px 10px", fontSize: 12 }}
+                        options={dbState.accounts.map(a => ({ value: a.id, label: `Para: ${a.name} (${ff(a.balance || 0)})` }))}
+                      />
+                    </div>
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 10 }}>
                     <input name="amount" type="text" inputMode="decimal" placeholder="Valor a transferir (€)" style={{ width: "100%", minWidth: 0, background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "9px 12px", color: T.text, fontSize: 12 }} />
@@ -1297,6 +1345,15 @@ export default function Movimentos() {
             </div>
           </Card>
 
+          <AmortizationEvolutionCard
+            T={T}
+            transactions={dbState.transactions}
+            activeYm={activeYm}
+            monthStats={monthStats}
+            getAmortizedSliceForYm={getAmortizedSliceForYm}
+            unitsToMonths={unitsToMonths}
+          />
+
         </div>
       )}
 
@@ -1407,10 +1464,17 @@ export default function Movimentos() {
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8, marginBottom: 10 }}>
                 <input type="text" placeholder="Se descrição contém (ex: Continente)" value={ruleKeyword} onChange={e => setRuleKeyword(e.target.value)} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 10px", color: T.text, fontSize: 11 }} />
-                <select value={ruleCategoryId} onChange={e => setRuleCategoryId(e.target.value)} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 10px", color: T.text, fontSize: 11 }}>
-                  <option value="">Atribuir categoria...</option>
-                  {(dbState.categories || []).map(c => <option key={c.id} value={c.id}>{c.name} ({c.type})</option>)}
-                </select>
+                <DarkDropdown
+                  value={ruleCategoryId}
+                  onChange={val => setRuleCategoryId(val)}
+                  T={T}
+                  style={{ width: "100%" }}
+                  buttonStyle={{ background: T.bgInput, padding: "8px 10px", fontSize: 11 }}
+                  options={[
+                    { value: "", label: "Atribuir categoria..." },
+                    ...(dbState.categories || []).map(c => ({ value: c.id, label: `${c.name} (${c.type})` })),
+                  ]}
+                />
                 <button
                   onClick={async () => {
                     if (!ruleKeyword || !ruleCategoryId) return;

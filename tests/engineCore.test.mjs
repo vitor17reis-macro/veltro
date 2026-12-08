@@ -30,8 +30,8 @@ const BASE_CFG = {
 };
 
 test("idadeNoMes calcula idade corretamente com default e parametros custom", () => {
-  assert.equal(idadeNoMes(1), 24);  // Abr 2026 (antes de Ago)
-  assert.equal(idadeNoMes(5), 25);  // Ago 2026
+  assert.equal(idadeNoMes(1), 30);  // Abr 2026 (default birthYear 1995)
+  assert.equal(idadeNoMes(5), 31);  // Ago 2026
   assert.equal(idadeNoMes(1, 1995, 1), 31); // Jan 1995 -> 31 em Abr 2026
 });
 

@@ -1,6 +1,28 @@
 // Motor de Análise Técnica e Quantitativa para o Radar de Mercado e Detalhe de Ativos
 
-export function calcSMA(values, period = 20) {
+export interface PricePoint {
+  date?: string;
+  price?: number | string;
+}
+
+export interface MarketTx {
+  tipo?: string;
+  type?: string;
+  data?: string;
+  date?: string;
+}
+
+export interface MarketPosition {
+  ticker?: string;
+  nome?: string;
+  categoria?: string;
+  quantidade?: number;
+  precoMedio?: number;
+  precoActual?: number;
+  current?: number;
+}
+
+export function calcSMA(values: number[], period = 20): Array<number | null> {
   return values.map((_, i) => {
     if (i < period - 1) return null;
     let sum = 0;
@@ -9,7 +31,7 @@ export function calcSMA(values, period = 20) {
   });
 }
 
-export function calcEMA(values, period = 50) {
+export function calcEMA(values: number[], period = 50): Array<number | null> {
   if (!values.length) return [];
   const k = 2 / (period + 1);
   const out = [];
@@ -21,21 +43,22 @@ export function calcEMA(values, period = 50) {
   return out;
 }
 
-export function calcBollinger(values, period = 20, mult = 2) {
+export function calcBollinger(values: number[], period = 20, mult = 2) {
   const sma = calcSMA(values, period);
   return values.map((_, i) => {
-    if (sma[i] == null) return { upper: null, lower: null };
+    const mid = sma[i];
+    if (mid == null) return { upper: null, lower: null };
     let sq = 0;
     for (let j = i - period + 1; j <= i; j++) {
-      const diff = values[j] - sma[i];
+      const diff = values[j] - mid;
       sq += diff * diff;
     }
     const std = Math.sqrt(sq / period);
-    return { upper: sma[i] + mult * std, lower: sma[i] - mult * std };
+    return { upper: mid + mult * std, lower: mid - mult * std };
   });
 }
 
-export function calcRSI(values, period = 14) {
+export function calcRSI(values: number[], period = 14): number | null {
   if (values.length <= period) return null;
   let gains = 0;
   let losses = 0;
@@ -56,7 +79,7 @@ export function calcRSI(values, period = 14) {
   return 100 - 100 / (1 + rs);
 }
 
-export function analyzePriceSeries(historico = []) {
+export function analyzePriceSeries(historico: PricePoint[] = []) {
   const valid = historico
     .map(d => ({ date: d.date || "", price: Number(d.price) }))
     .filter(d => Number.isFinite(d.price) && d.price > 0);
@@ -127,10 +150,10 @@ export function analyzePriceSeries(historico = []) {
       label: parts.length === 3 ? `${parts[2]}/${parts[1]}` : iso,
       fullDate: parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso,
       price: d.price,
-      sma20: sma20[i] != null ? Number(sma20[i].toFixed(4)) : null,
-      ema50: ema50[i] != null ? Number(ema50[i].toFixed(4)) : null,
-      bbUpper: bb[i].upper != null ? Number(bb[i].upper.toFixed(4)) : null,
-      bbLower: bb[i].lower != null ? Number(bb[i].lower.toFixed(4)) : null,
+      sma20: sma20[i] != null ? Number((sma20[i] as number).toFixed(4)) : null,
+      ema50: ema50[i] != null ? Number((ema50[i] as number).toFixed(4)) : null,
+      bbUpper: bb[i].upper != null ? Number((bb[i].upper as number).toFixed(4)) : null,
+      bbLower: bb[i].lower != null ? Number((bb[i].lower as number).toFixed(4)) : null,
     };
   });
 
@@ -156,7 +179,7 @@ export function analyzePriceSeries(historico = []) {
 }
 
 // 1. Backtest DCA ("E se eu tivesse investido X€/mês neste período?")
-export function calcDCABacktest(historico = [], monthlyAmount = 100) {
+export function calcDCABacktest(historico: PricePoint[] = [], monthlyAmount = 100) {
   const valid = historico
     .map(d => ({ date: (d.date || "").slice(0, 10), price: Number(d.price) }))
     .filter(d => d.date && Number.isFinite(d.price) && d.price > 0);
@@ -188,7 +211,7 @@ export function calcDCABacktest(historico = [], monthlyAmount = 100) {
 }
 
 // 2. Averaging Down Reverso ("Quanto investir hoje para baixar PM para €X?")
-export function calcReverseAverageDown(qtdAtual, pmAtual, precoAtual, targetPM) {
+export function calcReverseAverageDown(qtdAtual: number, pmAtual: number, precoAtual: number, targetPM: number) {
   const q = Number(qtdAtual) || 0;
   const pm = Number(pmAtual) || 0;
   const p = Number(precoAtual) || 0;
@@ -202,7 +225,7 @@ export function calcReverseAverageDown(qtdAtual, pmAtual, precoAtual, targetPM) 
 }
 
 // 3. Contador de Isenção Fiscal Crypto PT (365 dias)
-export function calcCryptoTaxExemption(transacoes = [], nowDate = new Date()) {
+export function calcCryptoTaxExemption(transacoes: MarketTx[] = [], nowDate = new Date()) {
   const buys = (transacoes || []).filter(t => (t.tipo || t.type) === "compra" || (t.tipo || t.type) === "buy");
   if (!buys.length) return null;
   const nowMs = nowDate.getTime();
@@ -237,9 +260,9 @@ const SP500_TOP_WEIGHTS = {
   JPM: 1.3, LLY: 1.3, V: 1.1, ADBE: 0.5, AMD: 0.5, NFLX: 0.7,
 };
 
-export function detectETFOverlap(ticker, portfolioPosicoes = []) {
+export function detectETFOverlap(ticker: string, portfolioPosicoes: MarketPosition[] = []) {
   const t = String(ticker || "").toUpperCase().replace(/\..*$/, "");
-  const weight = SP500_TOP_WEIGHTS[t];
+  const weight = (SP500_TOP_WEIGHTS as Record<string, number>)[t];
   if (!weight) return null;
   const spEtf = (portfolioPosicoes || []).find(p =>
     /SXR8|CSPX|VUAA|SPY|VOO|IWDA|VWCE|S&P\s*500/i.test(`${p.ticker || ""} ${p.nome || ""}`)
@@ -248,7 +271,7 @@ export function detectETFOverlap(ticker, portfolioPosicoes = []) {
   return { etfName: spEtf.nome || spEtf.ticker, weightPct: weight };
 }
 
-export function calcPortfolioAllocationImpact(categoria, addAmount, portfolioPosicoes = []) {
+export function calcPortfolioAllocationImpact(categoria: string, addAmount: number, portfolioPosicoes: MarketPosition[] = []) {
   const extra = Math.max(0, Number(addAmount) || 0);
   const totalBefore = (portfolioPosicoes || []).reduce((s, p) => s + (Number(p.current) || (Number(p.quantidade) || 0) * (Number(p.precoActual) || Number(p.precoMedio) || 0)), 0);
   const catBefore = (portfolioPosicoes || [])

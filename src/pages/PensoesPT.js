@@ -539,7 +539,10 @@ export default function PensoesPT() {
     casa_sub_f3: cfg?.casa_sub_f3 ?? 0.40,
     ppr_m: 0,
     ppr_ret: 0.02,
-  }), [cfg]);
+    numFases: cfg?.numFases ?? ctx.numFases ?? 4,
+    usarAno2026: cfg?.usarAno2026 ?? ctx.usarAno2026 ?? true,
+    extraGoals: cfg?.extraGoals ?? ctx.extraGoals ?? [],
+  }), [cfg, ctx.numFases, ctx.usarAno2026, ctx.extraGoals]);
 
   return (
     <div style={{ padding: `${T.sp(28)}px ${T.sp(36)}px`, maxWidth: 1480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 22 }}>

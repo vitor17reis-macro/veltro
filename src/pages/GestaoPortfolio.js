@@ -2,6 +2,7 @@ import React, { useState, useRef } from "react";
 import { EmptyState } from "../components/ui";
 import { useToast } from "../context/ToastContext";
 import { fData } from "../engine";
+import DarkDropdown from "../components/DarkDropdown";
 
 const CATEGORIAS = ["Crypto", "ETF", "Acoes", "Outro"];
 const MOEDAS = ["EUR", "USD", "GBP"];
@@ -23,9 +24,13 @@ function Campo({ label, value, onChange, type = "text", placeholder = "", option
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       <label style={{ fontSize: 9, color: "#555", textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700 }}>{label}</label>
       {options ? (
-        <select value={value} onChange={e => onChange(e.target.value)} style={{ ...inputStyle, cursor: "pointer" }}>
-          {options.map(o => <option key={o} value={o} style={{ background: "#111" }}>{o}</option>)}
-        </select>
+        <DarkDropdown
+          value={value}
+          onChange={onChange}
+          options={options.map(o => ({ value: o, label: o }))}
+          style={{ width: "100%" }}
+          buttonStyle={{ padding: "10px 14px", fontSize: 13, background: "#0a0a0a", border: "1px solid #2a2a2a" }}
+        />
       ) : (
         <input type={type} value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)} style={inputStyle}
           onFocus={e => e.target.style.borderColor = "#444"} onBlur={e => e.target.style.borderColor = "#2a2a2a"} />
@@ -291,12 +296,18 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
         <div style={{ background: "#111", border: "1px solid #1a1a1a", borderRadius: 12, padding: "18px", marginBottom: 20, display: "flex", flexDirection: "column", gap: 12 }}>
           <div>
             <label style={labelStyle}>Tipo</label>
-            <select value={novaTx.tipo} onChange={e => setNovaTx(f => ({ ...EMPTY_TX, tipo: e.target.value, preco: ativo.precoActual ? String(ativo.precoActual) : "" }))} style={{ ...inputStyle, cursor: "pointer" }}>
-              <option value="compra" style={{ background: "#111" }}>Compra</option>
-              <option value="venda" style={{ background: "#111" }}>Venda</option>
-              <option value="troca" style={{ background: "#111" }}>Troca por outro ativo</option>
-              <option value="ajuste" style={{ background: "#111" }}>Ajuste de quantidade (arredondamentos)</option>
-            </select>
+            <DarkDropdown
+              value={novaTx.tipo}
+              onChange={val => setNovaTx(f => ({ ...EMPTY_TX, tipo: val, preco: ativo.precoActual ? String(ativo.precoActual) : "" }))}
+              options={[
+                { value: "compra", label: "Compra" },
+                { value: "venda", label: "Venda" },
+                { value: "troca", label: "Troca por outro ativo" },
+                { value: "ajuste", label: "Ajuste de quantidade (arredondamentos)" },
+              ]}
+              style={{ width: "100%" }}
+              buttonStyle={{ padding: "10px 14px", fontSize: 13, background: "#0a0a0a", border: "1px solid #2a2a2a" }}
+            />
           </div>
 
           {isAjuste ? (
@@ -386,14 +397,19 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, paddingTop: 4, borderTop: "1px solid #1a1a1a", marginTop: 4 }}>
               <div>
                 <label style={labelStyle}>Trocar por</label>
-                <select value={novaTx.destinoId} onChange={e => {
-                  const destId = e.target.value;
-                  const destAtivo = outrosAtivos.find(a => String(a.id) === String(destId));
-                  setNovaTx(f => ({ ...f, destinoId: destId, precoDestino: destAtivo?.precoActual ? String(destAtivo.precoActual) : f.precoDestino }));
-                }} style={{ ...inputStyle, cursor: "pointer" }}>
-                  <option value="" style={{ background: "#111" }}>Escolher ativo...</option>
-                  {outrosAtivos.map(a => <option key={a.id} value={a.id} style={{ background: "#111" }}>{a.nome} ({a.ticker})</option>)}
-                </select>
+                <DarkDropdown
+                  value={novaTx.destinoId}
+                  onChange={destId => {
+                    const destAtivo = outrosAtivos.find(a => String(a.id) === String(destId));
+                    setNovaTx(f => ({ ...f, destinoId: destId, precoDestino: destAtivo?.precoActual ? String(destAtivo.precoActual) : f.precoDestino }));
+                  }}
+                  options={[
+                    { value: "", label: "Escolher ativo..." },
+                    ...outrosAtivos.map(a => ({ value: a.id, label: `${a.nome} (${a.ticker})` })),
+                  ]}
+                  style={{ width: "100%" }}
+                  buttonStyle={{ padding: "10px 14px", fontSize: 13, background: "#0a0a0a", border: "1px solid #2a2a2a" }}
+                />
               </div>
               <div>
                 <label style={labelStyle}>Preço {destino?.ticker || "destino"} (€)</label>

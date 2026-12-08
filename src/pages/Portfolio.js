@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useCallback, useEffect, useRef } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
-import { ResponsiveContainer, AreaChart, XAxis, YAxis, Tooltip, Area, Brush } from "recharts";
+import { ResponsiveContainer, AreaChart, XAxis, YAxis, Tooltip, Area, Brush, CartesianGrid } from "recharts";
 import { ModalForm, ModalConfirmar, ModalTransacoes } from "./GestaoPortfolio";
 import { ff, ff2, fmt, calcPosicaoFromTransacoes, calcMaisValiasRealizadas } from "../engine";
 import { PageHeader, Badge, TableHeader, TableRow, exportChartAsPng } from "../components/ui";
@@ -14,6 +14,7 @@ import { DetalheAtivo, DCAModal } from "./PortfolioModais";
 import VeltroTabs from "../components/VeltroTabs";
 import { ScoreConcentracao, Alocacao, Rebalanceamento, FIREContributionTable, CoreSatellite, MercadoView } from "./PortfolioPaineis";
 import { RiskPanel, PLDistribution, EfficientFrontierChart, BenchmarkChart, Heatmap } from "./PortfolioCharts";
+import DarkDropdown from "../components/DarkDropdown";
 
 export default function Portfolio() {
   const context = useApp();
@@ -25,6 +26,7 @@ export default function Portfolio() {
   const CAT_COLORS = getCatColors(T);
 
   const location = useLocation();
+  const navigate = useNavigate();
   const [vista, setVista] = useState(location.state?.vista || "posicoes"); // "posicoes" | "alocacao" | "mercado" | "transacoes"
   const [filtroTxTipo, setFiltroTxTipo] = useState("todos");
   const [filtroTxAtivo, setFiltroTxAtivo] = useState("todos");
@@ -381,6 +383,18 @@ export default function Portfolio() {
         </div>
 
         {/* ── 2. SEGMENTED CONTROL MODERNO (5 ABAS UNIFORMIZADAS) ── */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "8px 14px", marginBottom: 12, borderRadius: 10, background: "rgba(255,255,255,0.03)", border: `1px solid ${T.border}` }}>
+          <span style={{ fontSize: 11, color: T.textSub }}>
+            💡 <strong style={{ color: T.text }}>Fluxo recomendado:</strong> Regista primeiro os aportes de ETFs/Cripto em <strong style={{ color: T.cyan }}>Movimentos</strong> para manter a Auditoria Mensal 100% alinhada.
+          </span>
+          <button
+            type="button"
+            onClick={() => navigate("/movimentos")}
+            style={{ background: "rgba(255,255,255,0.06)", border: `1px solid ${T.border}`, color: T.cyan, borderRadius: 7, padding: "4px 10px", fontSize: 10, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}
+          >
+            Ir para Movimentos →
+          </button>
+        </div>
         <VeltroTabs
           active={vista}
           onChange={setVista}
@@ -490,9 +504,14 @@ export default function Portfolio() {
                         <stop offset="100%" stopColor={T.cyan} stopOpacity={0} />
                       </linearGradient>
                     </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke={T.border} vertical={false} />
                     <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} dy={8} />
-                    <YAxis tickFormatter={fmt} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} width={40} />
-                    <Tooltip contentStyle={{ background: T.bgHover, border: "1px solid #333", borderRadius: 8, color: T.text }} formatter={(v) => ff2(v)} />
+                    <YAxis domain={["auto", "auto"]} tickFormatter={fmt} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} width={48} />
+                    <Tooltip
+                      contentStyle={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 10, color: T.text, fontSize: 11 }}
+                      labelStyle={{ color: T.cyan, fontWeight: 700, marginBottom: 4 }}
+                      formatter={(v) => [ff2(v), "Valor da Carteira"]}
+                    />
                     <Area type="monotone" dataKey="Valor" stroke={T.cyan} fill="url(#gradPort)" strokeWidth={2.2} />
                     <Brush dataKey="label" height={20} stroke={T.cyan} fill={T.bgHover} travellerWidth={8} />
                   </AreaChart>
@@ -791,18 +810,26 @@ export default function Portfolio() {
                       placeholder="Pesquisar ativo ou nota..."
                       style={{ padding: "7px 12px", fontSize: 11, background: T.bg, color: T.text, border: `1px solid ${T.border}`, borderRadius: 8, outline: "none" }}
                     />
-                    <select value={filtroTxTipo} onChange={e => setFiltroTxTipo(e.target.value)} style={{ padding: "7px 10px", fontSize: 11, background: T.bg, color: T.text, border: `1px solid ${T.border}`, borderRadius: 8, cursor: "pointer" }}>
-                      <option value="todos">Todos os tipos</option>
-                      <option value="compra">Compra</option>
-                      <option value="venda">Venda</option>
-                      <option value="ajuste">Ajuste</option>
-                    </select>
-                    <select value={filtroTxAtivo} onChange={e => setFiltroTxAtivo(e.target.value)} style={{ padding: "7px 10px", fontSize: 11, background: T.bg, color: T.text, border: `1px solid ${T.border}`, borderRadius: 8, cursor: "pointer" }}>
-                      <option value="todos">Todos os ativos</option>
-                      {portfolio_posicoes.map(p => (
-                        <option key={p.id} value={p.id}>{p.nome} ({p.ticker})</option>
-                      ))}
-                    </select>
+                    <DarkDropdown
+                      value={filtroTxTipo}
+                      onChange={setFiltroTxTipo}
+                      T={T}
+                      options={[
+                        { value: "todos", label: "Todos os tipos" },
+                        { value: "compra", label: "Compra" },
+                        { value: "venda", label: "Venda" },
+                        { value: "ajuste", label: "Ajuste" },
+                      ]}
+                    />
+                    <DarkDropdown
+                      value={filtroTxAtivo}
+                      onChange={setFiltroTxAtivo}
+                      T={T}
+                      options={[
+                        { value: "todos", label: "Todos os ativos" },
+                        ...portfolio_posicoes.map(p => ({ value: p.id, label: `${p.nome} (${p.ticker})` })),
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -1257,7 +1284,10 @@ export default function Portfolio() {
             <div onClick={e => e.stopPropagation()} style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 16, padding: 24, width: 420, maxHeight: "80vh", overflowY: "auto" }}>
               <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", letterSpacing: "0.08em" }}>Alocar capital disponível</div>
               <div className="font-syne" style={{ fontSize: 22, fontWeight: 800, color: T.text, margin: "6px 0 4px" }}>€{alocarPick.valor.toLocaleString("pt-PT", { minimumFractionDigits: 2 })}</div>
-              <div style={{ fontSize: 11, color: T.textSub, marginBottom: 16 }}>Escolhe o ativo. O valor fica pré-preenchido — revê preço e quantidade antes de guardar (podes alocar só parte).</div>
+              <div style={{ fontSize: 11, color: T.textSub, marginBottom: 10 }}>Escolhe o ativo. O valor fica pré-preenchido — revê preço e quantidade antes de guardar (podes alocar só parte).</div>
+              <div style={{ fontSize: 10, color: T.amber, background: `${T.amber}12`, border: `1px solid ${T.amber}30`, borderRadius: 8, padding: "8px 10px", marginBottom: 14 }}>
+                💡 Fluxo recomendado: confirma que já registaste este aporte em <strong>Movimentos</strong> para manter o saldo líquido alinhado.
+              </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 {lista.map(p => (
                   <button key={p.id} onClick={() => { setAlocarValor(alocarPick.valor); setModalTransacoes(p); setAlocarPick(null); }}

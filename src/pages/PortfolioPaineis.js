@@ -13,6 +13,7 @@ import { useApp } from "../context/AppContext";
 import { getCatColors, TIPO_PARA_CATEGORIA, formatarPreco } from "./portfolioHelpers";
 import { Sparkline, CardSkeleton } from "./PortfolioCharts";
 import { MercadoDetalheModal, TrocaDiretaModal, CompareModal } from "./PortfolioModais";
+import DarkDropdown from "../components/DarkDropdown";
 
 export function ScoreConcentracao({ posicoes, totais }) {
   const { T } = useApp();
@@ -22,7 +23,18 @@ export function ScoreConcentracao({ posicoes, totais }) {
   const hhi = totais.current > 0
     ? posicoes.reduce((s,p) => s + Math.pow(p.current / totais.current, 2), 0)
     : 0;
-  const score = Math.max(0, Math.round((1 - hhi) * 100));
+  const catMap = {};
+  if (totais.current > 0) {
+    posicoes.forEach(p => {
+      const cat = p.categoria || "Outros";
+      catMap[cat] = (catMap[cat] || 0) + p.current;
+    });
+  }
+  const hhiCat = totais.current > 0
+    ? Object.values(catMap).reduce((s, v) => s + Math.pow(v / totais.current, 2), 0)
+    : 0;
+  const hhiCombinado = 0.55 * hhi + 0.45 * hhiCat;
+  const score = Math.max(0, Math.round((1 - hhiCombinado) * 100));
   const scoreColor = score >= 70 ? T.green : score >= 40 ? T.amber : T.rose;
   return (
     <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 24, padding: `${T.sp(28)}px ${T.sp(32)}px` }}>
@@ -53,6 +65,44 @@ export function ScoreConcentracao({ posicoes, totais }) {
       {alertas.length === 0 && (
         <div style={{ fontSize: 11, color: `${T.green}60`, fontStyle: "italic" }}>Nenhum ativo com concentração excessiva ✓</div>
       )}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginTop: 18, paddingTop: 14, borderTop: `1px solid ${T.border}` }}>
+        <div>
+          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Ativos / Classes</div>
+          <div className="font-syne" style={{ fontSize: 14, fontWeight: 800, color: T.text, marginTop: 2 }}>{posicoes.length} · {Object.keys(catMap).length}</div>
+        </div>
+        <div>
+          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>HHI / Top 3</div>
+          <div className="font-syne" style={{ fontSize: 14, fontWeight: 800, color: T.text, marginTop: 2 }}>
+            {hhiCombinado.toFixed(2)} · {totais.current > 0 ? ((top.slice(0, 3).reduce((s, p) => s + p.current, 0) / totais.current) * 100).toFixed(0) : 0}%
+          </div>
+        </div>
+        <div>
+          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Maior Posição</div>
+          <div className="font-syne" style={{ fontSize: 13, fontWeight: 800, color: T.cyan, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {top[0] ? `${top[0].ticker || top[0].nome} (${totais.current > 0 ? ((top[0].current / totais.current) * 100).toFixed(0) : 0}%)` : "—"}
+          </div>
+        </div>
+      </div>
+      {(() => {
+        const cryptoVal = Object.entries(catMap).filter(([k]) => k.toLowerCase().includes("crypto")).reduce((s, [, v]) => s + v, 0);
+        const etfVal = Object.entries(catMap).filter(([k]) => k.toLowerCase().includes("etf") || k.toLowerCase().includes("ação") || k.toLowerCase().includes("acoes")).reduce((s, [, v]) => s + v, 0);
+        const cryptoPct = totais.current > 0 ? (cryptoVal / totais.current) * 100 : 0;
+        const etfPct = totais.current > 0 ? (etfVal / totais.current) * 100 : 0;
+        const dica = cryptoPct > 50
+          ? "Concentração elevada em Crypto — reforça ETFs/Obrigações para reduzir volatilidade."
+          : score >= 70
+            ? "Boa diversificação entre ativos e classes."
+            : "Considera distribuir novos aportes por classes com menor peso.";
+        return (
+          <div style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${T.border}`, display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: T.textSub }}>
+              <span>Crypto: <strong style={{ color: T.orange }}>{cryptoPct.toFixed(0)}%</strong></span>
+              <span>ETFs/Ações: <strong style={{ color: T.violet }}>{etfPct.toFixed(0)}%</strong></span>
+            </div>
+            <div style={{ fontSize: 10, color: T.textMuted, fontStyle: "italic" }}>💡 {dica}</div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
@@ -590,15 +640,14 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
             <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr 1fr", gap: 12, marginBottom: 16 }}>
               <div>
                 <div style={{ fontSize: 9, color: T.textSub, textTransform: "uppercase", marginBottom: 4 }}>Ativo da Carteira</div>
-                <select
+                <DarkDropdown
                   value={posSimulada?.id || ""}
-                  onChange={e => { setDcaPosId(e.target.value); setDcaPrecoExec(""); }}
-                  style={{ width: "100%", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "9px 10px", color: T.text, fontSize: 12, fontWeight: 700 }}
-                >
-                  {portfolio_posicoes.map(p => (
-                    <option key={p.id} value={p.id}>{p.nome} ({p.ticker})</option>
-                  ))}
-                </select>
+                  onChange={val => { setDcaPosId(val); setDcaPrecoExec(""); }}
+                  T={T}
+                  options={portfolio_posicoes.map(p => ({ value: p.id, label: `${p.nome} (${p.ticker})` }))}
+                  style={{ width: "100%" }}
+                  buttonStyle={{ padding: "9px 10px", fontSize: 12, fontWeight: 700, background: T.bgInput }}
+                />
               </div>
               <div>
                 <div style={{ fontSize: 9, color: T.textSub, textTransform: "uppercase", marginBottom: 4 }}>Montante a Investir (€)</div>
