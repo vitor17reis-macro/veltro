@@ -1223,7 +1223,7 @@ function sqliteQueryJson(sql) {
 function sqliteExec(sql) {
   const dbFile = getActiveSqlitePath();
   if (!dbFile) throw new Error('Base de dados bloqueada ou inexistente');
-  execFileSync(SQLITE_BIN, [dbFile, sql], { encoding: 'utf8' });
+  execFileSync(SQLITE_BIN, [dbFile, `PRAGMA busy_timeout=5000;\n${sql}`], { encoding: 'utf8' });
   syncEncryptedSqlite();
 }
 
@@ -1244,6 +1244,11 @@ ipcMain.handle('cashboard-load', async () => {
   try {
     netWorthHistory = sqliteQueryJson('SELECT * FROM net_worth_history ORDER BY ym ASC');
   } catch {}
+  let portfolioHistory = [];
+  try {
+    sqliteExec('CREATE TABLE IF NOT EXISTS portfolio_history (date TEXT PRIMARY KEY, valor REAL NOT NULL, investido REAL NOT NULL, updated_at TEXT NOT NULL);');
+    portfolioHistory = sqliteQueryJson('SELECT * FROM portfolio_history ORDER BY date ASC');
+  } catch {}
   const { byPlanM, byYearMonth } = computeCashboardAggregates(accounts, categories, transactions);
   return {
     dbPath: CASHBOARD_DB_PATH,
@@ -1255,6 +1260,7 @@ ipcMain.handle('cashboard-load', async () => {
     byPlanM,
     byYearMonth,
     netWorthHistory,
+    portfolioHistory,
   };
 });
 
@@ -1291,6 +1297,29 @@ ipcMain.handle('cashboard-save-networth-snapshot', async (_, row) => {
     `);
     notifyCashboardChange();
     return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+ipcMain.handle('cashboard-save-portfolio-history', async (_, rows) => {
+  try {
+    const list = Array.isArray(rows) ? rows : (rows ? [rows] : []);
+    const now = new Date().toISOString();
+    const inserts = list
+      .filter((r) => r && (r.date || r.data))
+      .map((r) => `INSERT OR REPLACE INTO portfolio_history (date, valor, investido, updated_at) VALUES (${sqlStr(String(r.date || r.data).slice(0, 10))}, ${Number(r.valor ?? r.total) || 0}, ${Number(r.investido ?? r.invested ?? r.custo) || 0}, ${sqlStr(r.updated_at || now)});`)
+      .join('\n');
+    sqliteExec(`
+      CREATE TABLE IF NOT EXISTS portfolio_history (
+        date TEXT PRIMARY KEY,
+        valor REAL NOT NULL,
+        investido REAL NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      ${inserts}
+    `);
+    return { ok: true, count: list.length };
   } catch (e) {
     return { ok: false, error: e.message };
   }
@@ -1372,6 +1401,7 @@ ipcMain.handle('cashboard-update-budget', async (_, { id, budget }) => {
   }
 });
 
+
 ipcMain.handle('cashboard-update-tx', async (_, tx) => {
   try {
     const oldRows = sqliteQueryJson(`SELECT * FROM transactions WHERE id = ${sqlStr(tx.id)}`);
@@ -1410,6 +1440,7 @@ ipcMain.handle('cashboard-update-tx', async (_, tx) => {
     return { ok: false, error: e.message };
   }
 });
+
 
 ipcMain.handle('cashboard-save-account', async (_, acc) => {
   try {
@@ -1467,3 +1498,4 @@ ipcMain.handle('cashboard-delete-rule', async (_, id) => {
     return { ok: false, error: e.message };
   }
 });
+

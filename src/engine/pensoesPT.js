@@ -27,6 +27,18 @@ export const PT_PENSION_CONSTANTS = {
   AGEING_REPORT_BASELINE_REPLACEMENT: 0.70,
 };
 
+export const DEFAULT_PT_PENSION_CONSTANTS = { ...PT_PENSION_CONSTANTS };
+
+export function setPtPensionOverrides(overrides) {
+  Object.assign(PT_PENSION_CONSTANTS, DEFAULT_PT_PENSION_CONSTANTS);
+  if (!overrides || typeof overrides !== "object") return;
+  if (Number(overrides.IAS_2026) > 0) PT_PENSION_CONSTANTS.IAS_2026 = Number(overrides.IAS_2026);
+  if (Number(overrides.FS_2026) > 0 && Number(overrides.FS_2026) <= 1) PT_PENSION_CONSTANTS.FS_2026 = Number(overrides.FS_2026);
+  if (Number(overrides.IDADE_NORMAL_2027_ANOS) >= 60 && Number(overrides.IDADE_NORMAL_2027_ANOS) <= 75) {
+    PT_PENSION_CONSTANTS.IDADE_NORMAL_2027_ANOS = Number(overrides.IDADE_NORMAL_2027_ANOS);
+  }
+}
+
 export const IAS_BRACKETS = [
   { id: "b1", label: "≤ 1,1 × IAS",     minMult: 0,   maxMult: 1.1,      rate: 0.0230 },
   { id: "b2", label: "1,1 – 2 × IAS",   minMult: 1.1, maxMult: 2.0,      rate: 0.0225 },

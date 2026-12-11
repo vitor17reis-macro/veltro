@@ -455,6 +455,11 @@ export default function Portfolio() {
                             <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                               <span style={{ fontSize: 9, color: T.textMuted }}>{pos.ticker}</span>
                               <Badge color={catColor} filled size="sm">{pos.categoria}</Badge>
+                              {Math.abs(Number(pos.variacao24h ?? pos.var24h ?? 0)) >= 60 && (
+                                <span title="Variação ≥ 60% em 24h — verifica se houve stock split ou mudança de ticker">
+                                  <Badge color={T.amber} filled size="sm">⚠ Split?</Badge>
+                                </span>
+                              )}
                             </div>
                           </div>
                           <div className="font-syne" style={{ fontSize: 12, color: T.textSub, alignSelf: "center" }}>

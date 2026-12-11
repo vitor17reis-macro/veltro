@@ -9,6 +9,7 @@ import {
   calcFMProjectedRunway, calcPlanAccuracy, calcCashflowVolatility, calcRetirementComparison, calcSequenceRisk,
   calcRebalanceamento, setCurrencySymbol, setDateFormatPref, setBirthDatePref, setPlanStartPref, ff,
 } from "../engine";
+import { setPtPensionOverrides } from "../engine/pensoesPT";
 
 
 const DEFAULT_GOAL_LABELS = {
@@ -162,6 +163,7 @@ export const AppProvider = ({ children }) => {
     setCurrencySymbol(MOEDA_SIMBOLOS[preferencias.moeda] || "€");
     setDateFormatPref(preferencias.formatoData);
     setBirthDatePref(preferencias.birthYear || cfg.birthYear || 2001, preferencias.birthMonth || cfg.birthMonth || 8);
+    setPtPensionOverrides(preferencias.ptPensionOverrides || null);
     setPlanStartPref(cfg.planStartYear || 2026, cfg.planStartMonth || 4);
 
     // ── Histórico de Estratégia (regimes) ──────────────────────────────────

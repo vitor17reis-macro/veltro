@@ -9,7 +9,7 @@ test("Electron arranca janela principal e expõe electronAPI", async () => {
 
   try {
     const win = await electronApp.firstWindow();
-    await win.waitForLoadState("domcontentloaded");
+    await win.waitForFunction(() => Boolean(window.electronAPI && typeof window.electronAPI.loadData === "function"), { timeout: 15000 });
     const hasApi = await win.evaluate(() => Boolean(window.electronAPI && typeof window.electronAPI.loadData === "function"));
     expect(hasApi).toBe(true);
   } finally {

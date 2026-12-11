@@ -73,6 +73,7 @@ export interface CashboardSummary {
   byPlanM: Record<string, Record<string, number>>;
   byYearMonth: Record<string, Record<string, number>>;
   netWorthHistory?: NetWorthHistoryRow[];
+  portfolioHistory?: Array<{ date: string; valor: number; investido: number; updated_at?: string }>;
   decisionLog?: DecisionLogEntry[];
 }
 
@@ -101,6 +102,7 @@ export interface ElectronAPI {
   cashboardSaveRule?: (rule: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
   cashboardDeleteRule?: (id: string) => Promise<{ ok: boolean; error?: string }>;
   cashboardSaveNetWorthSnapshot?: (row: NetWorthHistoryRow) => Promise<{ ok: boolean; error?: string }>;
+  cashboardSavePortfolioHistory?: (rows: Array<{ date: string; valor: number; investido: number }>) => Promise<{ ok: boolean; count?: number; error?: string }>;
   onCashboardUpdated?: (cb: () => void) => () => void;
   fetchPrice?: (ticker: string, nome?: string) => Promise<unknown>;
   fetchPriceHistory?: (ticker: string, range?: string, nome?: string) => Promise<Array<{ date: string; close: number }>>;

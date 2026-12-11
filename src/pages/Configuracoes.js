@@ -169,6 +169,9 @@ function ModalConfirmarPin({ titulo, aviso, onConfirm, onClose }) {
 
 export default function Configuracoes() {
   const { T, preferencias, savePreferencias } = useApp();
+  const [ptIas, setPtIas] = useState(String(preferencias?.ptPensionOverrides?.IAS_2026 ?? 537.13));
+  const [ptFs, setPtFs] = useState(String(preferencias?.ptPensionOverrides?.FS_2026 ?? 0.8237));
+  const [ptIdade, setPtIdade] = useState(String(preferencias?.ptPensionOverrides?.IDADE_NORMAL_2027_ANOS ?? 66.92));
   const { showToast } = useToast();
   const [modalReset, setModalReset] = useState(false);
   const [secStatus, setSecStatus] = useState(null);
@@ -527,6 +530,74 @@ export default function Configuracoes() {
             <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Apagar todos os dados operacionais (irrecuperável).</div>
           </div>
           <Btn variant="danger" onClick={() => setModalReset(true)}>RESET SISTEMA</Btn>
+        </div>
+      </Card>
+
+      <Card style={{ padding: T.sp(20), marginTop: 18 }}>
+        <div style={{ fontSize: 13, fontWeight: 800, color: T.text, marginBottom: 4 }}>
+          Parâmetros Fiscais & Pensões PT
+        </div>
+        <div style={{ fontSize: 11, color: T.textMuted, marginBottom: 14 }}>
+          Atualiza anualmente os valores legais de Portugal (IAS, Fator de Sustentabilidade e Idade Normal de Reforma) sem precisar de nova versão da app.
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginBottom: 14 }}>
+          <div>
+            <div style={{ fontSize: 10, color: T.textMuted, fontWeight: 700, marginBottom: 4 }}>IAS (€)</div>
+            <input
+              type="number"
+              step="0.01"
+              value={ptIas}
+              onChange={(e) => setPtIas(e.target.value)}
+              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, background: T.bgInput || "#0d0d12", border: `1px solid ${T.border}`, color: T.text, fontSize: 12 }}
+            />
+          </div>
+          <div>
+            <div style={{ fontSize: 10, color: T.textMuted, fontWeight: 700, marginBottom: 4 }}>Fator Sustentabilidade</div>
+            <input
+              type="number"
+              step="0.0001"
+              value={ptFs}
+              onChange={(e) => setPtFs(e.target.value)}
+              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, background: T.bgInput || "#0d0d12", border: `1px solid ${T.border}`, color: T.text, fontSize: 12 }}
+            />
+          </div>
+          <div>
+            <div style={{ fontSize: 10, color: T.textMuted, fontWeight: 700, marginBottom: 4 }}>Idade Normal Reforma (anos)</div>
+            <input
+              type="number"
+              step="0.01"
+              value={ptIdade}
+              onChange={(e) => setPtIdade(e.target.value)}
+              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, background: T.bgInput || "#0d0d12", border: `1px solid ${T.border}`, color: T.text, fontSize: 12 }}
+            />
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 10 }}>
+          <button
+            type="button"
+            onClick={() => savePreferencias({
+              ptPensionOverrides: {
+                IAS_2026: Number(ptIas) || 537.13,
+                FS_2026: Number(ptFs) || 0.8237,
+                IDADE_NORMAL_2027_ANOS: Number(ptIdade) || 66.92,
+              },
+            })}
+            style={{ background: T.cyan, color: "#05070a", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}
+          >
+            Guardar Parâmetros
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPtIas("537.13");
+              setPtFs("0.8237");
+              setPtIdade("66.92");
+              savePreferencias({ ptPensionOverrides: null });
+            }}
+            style={{ background: "transparent", color: T.textMuted, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+          >
+            Repor Defaults
+          </button>
         </div>
       </Card>
 

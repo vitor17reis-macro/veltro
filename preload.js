@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   securityDisableEncryption: (pin) => ipcRenderer.invoke("security-disable-encryption", pin),
   cashboardLoad:             () => ipcRenderer.invoke("cashboard-load"),
   cashboardSaveNetWorthSnapshot: (row) => ipcRenderer.invoke("cashboard-save-networth-snapshot", row),
+  cashboardSavePortfolioHistory: (rows) => ipcRenderer.invoke("cashboard-save-portfolio-history", rows),
   cashboardAddTx:            (tx) => ipcRenderer.invoke("cashboard-add-tx", tx),
   cashboardUpdateTx:         (tx) => ipcRenderer.invoke("cashboard-update-tx", tx),
   cashboardDeleteTx:         (id) => ipcRenderer.invoke("cashboard-delete-tx", id),
