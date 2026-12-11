@@ -130,6 +130,9 @@ npm run build
 # Executar suíte de testes unitários e de segurança
 npm test
 
+# Executar teste E2E em Electron real (Playwright)
+npm run test:e2e
+
 # Empacotar aplicação nativa
 npm run dist:mac   # macOS (.dmg / .zip)
 npm run dist:win   # Windows (.exe NSIS / portátil)
