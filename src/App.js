@@ -1,16 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { HashRouter, Routes, Route, useLocation, useNavigate } from "react-router-dom";
 import { AppProvider, useApp } from "./context/AppContext";
 import { ToastProvider } from "./context/ToastContext";
 import Sidebar from "./layout/Sidebar";
 import Home from "./pages/Home";
-import Movimentos from "./pages/Movimentos";
-import Tracker from "./pages/Tracker";
-import Portfolio from "./pages/Portfolio";
-import Planning from "./pages/Planning";
-import PensoesPT from "./pages/PensoesPT";
-import Configuracoes from "./pages/Configuracoes";
-import Relatorio from "./pages/Relatorio";
+const Movimentos = lazy(() => import("./pages/Movimentos"));
+const Tracker = lazy(() => import("./pages/Tracker"));
+const Portfolio = lazy(() => import("./pages/Portfolio"));
+const Planning = lazy(() => import("./pages/Planning"));
+const PensoesPT = lazy(() => import("./pages/PensoesPT"));
+const Configuracoes = lazy(() => import("./pages/Configuracoes"));
 import CommandPalette from "./layout/CommandPalette";
 import OnboardingTour from "./layout/OnboardingTour";
 import LockScreen from "./layout/LockScreen";
@@ -83,15 +82,17 @@ function AppLayout() {
       >
         <div key={location.pathname} className="page-transition">
           <ErrorBoundary key={location.pathname} onReset={() => navigate("/")}>
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/movimentos" element={<Movimentos />} />
-              <Route path="/tracker" element={<Tracker />} />
-              <Route path="/portfolio" element={<Portfolio />} />
-              <Route path="/plano" element={<Planning />} />
-              <Route path="/pensoes" element={<PensoesPT />} />
-              <Route path="/configuracoes" element={<Configuracoes />} />
-            </Routes>
+            <Suspense fallback={<div style={{ padding: 40, color: T.textMuted, fontSize: 12 }}>A carregar módulo...</div>}>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/movimentos" element={<Movimentos />} />
+                <Route path="/tracker" element={<Tracker />} />
+                <Route path="/portfolio" element={<Portfolio />} />
+                <Route path="/plano" element={<Planning />} />
+                <Route path="/pensoes" element={<PensoesPT />} />
+                <Route path="/configuracoes" element={<Configuracoes />} />
+              </Routes>
+            </Suspense>
           </ErrorBoundary>
         </div>
       </div>
