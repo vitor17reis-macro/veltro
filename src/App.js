@@ -10,6 +10,7 @@ const Portfolio = lazy(() => import("./pages/Portfolio"));
 const Planning = lazy(() => import("./pages/Planning"));
 const PensoesPT = lazy(() => import("./pages/PensoesPT"));
 const Configuracoes = lazy(() => import("./pages/Configuracoes"));
+const Relatorio = lazy(() => import("./pages/Relatorio"));
 import CommandPalette from "./layout/CommandPalette";
 import OnboardingTour from "./layout/OnboardingTour";
 import LockScreen from "./layout/LockScreen";
@@ -166,7 +167,7 @@ export default function App() {
         <ToastProvider>
           <Routes>
             {/* Rota isolada, sem sidebar/layout normal — usada só para exportar o PDF */}
-            <Route path="/relatorio" element={<Relatorio />} />
+            <Route path="/relatorio" element={<Suspense fallback={null}><Relatorio /></Suspense>} />
             <Route path="/*" element={<AppLayout />} />
           </Routes>
         </ToastProvider>
