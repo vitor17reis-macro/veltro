@@ -77,6 +77,11 @@ export function runPlan(cfg, realOverrides = null) {
   validExtraGoals.forEach(g => { extraAcc[g.id] = Number(g.init) || 0; extraDone[g.id] = null; });
 
   let fm=0, car=0, cas=0, sp=0, crypto=0, base_sal=sal;
+  let prevFase = 1;
+  const growForFase = (f) => {
+    const v = cfg[`grow_f${f}`];
+    return v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? grow : Number(v);
+  };
   const monthly = [];
 
   for(let i=0; i<MONTHS; i++) {
@@ -89,7 +94,7 @@ export function runPlan(cfg, realOverrides = null) {
     const isSubMes = (mo === Number(sub_mes_1 || 7)) || (mo === Number(sub_mes_2 || 12));
     const isSub   = defaultApr26 ? (!(yr === 2026) && isSubMes) : ((!usarAno2026 || yr !== 2026) && isSubMes);
 
-    if(i>0 && (defaultApr26 ? (mo===4 && !(yr === 2026)) : (mo === planStartMonth))) base_sal *= (1+grow);
+    if(i>0 && (defaultApr26 ? (mo===4 && !(yr === 2026)) : (mo === planStartMonth))) base_sal *= (1+growForFase(prevFase));
     if (Number(sal_novo) > 0 && sal_novo_inicio && ym === sal_novo_inicio) {
       base_sal = Number(sal_novo);
     }

@@ -135,3 +135,14 @@ npm run dist:mac   # macOS (.dmg / .zip)
 npm run dist:win   # Windows (.exe NSIS / portátil)
 npm run dist:all   # macOS + Windows
 ```
+
+---
+
+## Notas de Instalação & Privacidade
+
+* **macOS (Gatekeeper sem assinatura paga):** Se o macOS avisar que a app não pôde ser verificada ao abrir o `.dmg`, executa uma vez no Terminal:
+  ```bash
+  xattr -cr "/Applications/Veltro Pro.app"
+  ```
+* **Backups Locais & Privacidade:** Todos os dados são guardados localmente (sem cloud). Exporta periodicamente um backup encriptado em **Configurações → Exportar Backup Encriptado** e guarda-o num local seguro (USB/Drive pessoal).
+

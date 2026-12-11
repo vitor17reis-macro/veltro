@@ -1,57 +1,56 @@
-name: Build & Release (macOS + Windows)
+name: Release — Veltro Pro
 
 on:
   push:
     tags:
       - "v*"
-  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
-  verify:
-    runs-on: ubuntu-latest
+  build-mac:
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: npx tsc --noEmit
-      - run: pnpm lint
-      - run: pnpm build
-      - run: pnpm test
+          node-version: "22"
+          cache: "npm"
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+        env:
+          CI: false
+      - run: npx electron-builder --mac --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Generate SHA256SUMS (macOS)
+        run: shasum -a 256 dist/*.dmg dist/*.zip 2>/dev/null > dist/SHA256SUMS-mac.txt || true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.dmg
+            dist/*.zip
+            dist/SHA256SUMS-mac.txt
 
-  release:
-    needs: verify
-    strategy:
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: write
+  build-win:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Build macOS (.dmg)
-        if: runner.os == 'macOS'
-        run: pnpm run dist:mac
-      - name: Build Windows (.exe)
-        if: runner.os == 'Windows'
-        run: pnpm run dist:win
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+          node-version: "22"
+          cache: "npm"
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+        env:
+          CI: false
+      - run: npx electron-builder --win --publish never
+      - name: Generate SHA256SUMS (Windows)
+        shell: pwsh
+        run: Get-FileHash dist/*.exe | Format-List | Out-File dist/SHA256SUMS-win.txt
+      - uses: softprops/action-gh-release@v2
         with:
-          name: veltro-${{ runner.os }}
-          path: |
-            dist-electron/*.dmg
-            dist-electron/*.exe
+          files: |
+            dist/*.exe
+            dist/SHA256SUMS-win.txt

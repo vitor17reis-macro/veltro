@@ -355,9 +355,15 @@ export default function Home() {
                   <span style={{ fontSize: 11, color: T.textSub, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.14em" }}>
                     Património Líquido Consolidado ({acc.totalMonths} Meses)
                   </span>
-                  <Badge color={isReconciled ? T.green : T.amber} filled>
-                    {isReconciled ? "✓ RECONCILIADO COM SQLITE" : `Δ ${ff2(acc.diffReconciliacao)} vs SQLite`}
-                  </Badge>
+                  <span
+                    onClick={!isReconciled ? () => nav("/tracker") : undefined}
+                    title={!isReconciled ? "Clica para abrir a Auditoria Mensal e reconciliar" : "Saldos reconciliados com SQLite"}
+                    style={{ cursor: !isReconciled ? "pointer" : "default" }}
+                  >
+                    <Badge color={isReconciled ? T.green : T.amber} filled>
+                      {isReconciled ? "✓ RECONCILIADO COM SQLITE" : `Δ ${ff2(acc.diffReconciliacao)} vs SQLite · Rever →`}
+                    </Badge>
+                  </span>
                 </div>
 
                 <div

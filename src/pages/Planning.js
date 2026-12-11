@@ -107,6 +107,10 @@ export default function Planning() {
   const [sp_pct,     setSpPct]     = useState(ctx.sp_pct     ?? 0.10);
   const [fm_t,       setFmT]       = useState(ctx.fm_t       ?? 15000);
   const [grow,       setGrow]      = useState(ctx.grow       ?? 0.03);
+  const [grow_f1,    setGrowF1]    = useState(ctx.grow_f1    ?? ctx.grow ?? 0.03);
+  const [grow_f2,    setGrowF2]    = useState(ctx.grow_f2    ?? ctx.grow ?? 0.03);
+  const [grow_f3,    setGrowF3]    = useState(ctx.grow_f3    ?? ctx.grow ?? 0.03);
+  const [grow_f4,    setGrowF4]    = useState(ctx.grow_f4    ?? ctx.grow ?? 0.03);
   const [sp_ret,     setSpRet]     = useState(ctx.sp_ret     ?? 0.10);
   const [crypto_m,   setCryptoM]   = useState(ctx.crypto_m   ?? 250);
   const [crypto_until_m, setCryptoUntilM] = useState(ctx.crypto_until_m ?? 9);
@@ -639,7 +643,7 @@ export default function Planning() {
                       numFases, usarAno2026, goalLabels,
                       planStartYear: Number(planStartYear), planStartMonth: Number(planStartMonth),
                       extraGoals, f1_end_m: Number(f1_end_m), f2_end_m: Number(f2_end_m), f3_end_m: Number(f3_end_m),
-                      sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret,
+                      sal, grow, grow_f1, grow_f2, grow_f3, grow_f4, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret,
                       fm_t: effectiveFmT, fm_26, fm_f1, fm_f2, fm_sub,
                       car_t: effectiveCarT, ca_f3,
                       casa_v: effectiveCasaV, cs_f3, cs_f4,
@@ -811,7 +815,13 @@ export default function Planning() {
                 <div style={{ background: "rgba(255,255,255,0.02)", padding: 16, borderRadius: 12, border: "1px solid rgba(255,255,255,0.05)" }}>
                   <div style={{ fontSize: 10, fontWeight: 800, color: cCyan, textTransform: "uppercase", marginBottom: 12 }}>Rendimento & Despesa Base</div>
                   <Slider label="Salário Base Líquido" value={sal} min={600} max={8000} step={25} onChange={setSal} fmtFn={ff} color={cCyan} />
-                  <Slider label="Crescimento Salarial/Ano" value={grow} min={0} max={0.12} step={0.005} onChange={setGrow} fmtFn={pp} color={cCyan} />
+                  <Slider label="Crescimento Salarial/Ano (Global)" value={grow} min={0} max={0.12} step={0.005} onChange={setGrow} fmtFn={pp} color={cCyan} />
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 8, marginTop: 6 }}>
+                    <Slider label="Cresc. F1" value={grow_f1} min={0} max={0.12} step={0.005} onChange={setGrowF1} fmtFn={pp} color={cCyan} />
+                    <Slider label="Cresc. F2" value={grow_f2} min={0} max={0.12} step={0.005} onChange={setGrowF2} fmtFn={pp} color={cViolet} />
+                    <Slider label="Cresc. F3" value={grow_f3} min={0} max={0.12} step={0.005} onChange={setGrowF3} fmtFn={pp} color={cOrange} />
+                    <Slider label="Cresc. F4" value={grow_f4} min={0} max={0.12} step={0.005} onChange={setGrowF4} fmtFn={pp} color={cYellow} />
+                  </div>
                   <Slider label="Despesas Operacionais Alvo" value={desp} min={250} max={4000} step={25} onChange={setDesp} fmtFn={ff} color={cRose} />
                   <Slider label="Despesa Mensal no FIRE (s/ Casa)" value={fire_desp} min={400} max={4000} step={50} onChange={setFireDesp} fmtFn={ff} color={cRose} />
                   <Slider label="Despesa Mensal no FIRE (c/ Casa)" value={fire_desp2} min={300} max={3500} step={50} onChange={setFireDesp2} fmtFn={ff} color={cRose} />
@@ -1044,7 +1054,7 @@ export default function Planning() {
                       numFases, usarAno2026, goalLabels,
                       planStartYear: Number(planStartYear), planStartMonth: Number(planStartMonth),
                       extraGoals, f1_end_m: Number(f1_end_m), f2_end_m: Number(f2_end_m), f3_end_m: Number(f3_end_m),
-                      sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret,
+                      sal, grow, grow_f1, grow_f2, grow_f3, grow_f4, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret,
                       fm_t: effectiveFmT, fm_26, fm_f1, fm_f2, fm_sub,
                       car_t: effectiveCarT, ca_f3,
                       casa_v: effectiveCasaV, cs_f3, cs_f4,

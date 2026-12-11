@@ -110,6 +110,33 @@ async function fetchBinanceHistory(ticker, range = '1y') {
   return [];
 }
 
+/**
+ * Fallback gratuito via Stooq CSV quando o Yahoo Finance falha ou aplica rate-limit.
+ * Suporta tickers de ações/ETFs europeus e US (ex.: SXR8.DE -> sxr8.de, AAPL -> aapl.us).
+ * @param {string} ticker
+ * @returns {Promise<{ price: number, source: string } | null>}
+ */
+async function fetchStooqQuote(ticker) {
+  if (!ticker || /-(EUR|USD)$/i.test(ticker)) return null;
+  const clean = String(ticker).trim().toLowerCase();
+  const candidates = clean.includes('.') ? [clean] : [`${clean}.us`, clean];
+  for (const sym of candidates) {
+    try {
+      const res = await fetch(`https://stooq.com/q/l/?s=${encodeURIComponent(sym)}&f=sd2t2ohlcv&h&e=csv`);
+      if (!res.ok) continue;
+      const text = await res.text();
+      const lines = text.trim().split(/\r?\n/);
+      if (lines.length < 2) continue;
+      const cols = lines[1].split(',');
+      const close = parseFloat(cols[6]);
+      if (Number.isFinite(close) && close > 0) {
+        return { price: close, source: 'stooq' };
+      }
+    } catch {}
+  }
+  return null;
+}
+
 module.exports = {
   COINGECKO_MAP,
   BINANCE_SYMBOL_MAP,
@@ -117,4 +144,5 @@ module.exports = {
   getEurUsdRate,
   getHistoricalEurUsdRate,
   fetchBinanceHistory,
+  fetchStooqQuote,
 };

@@ -23,6 +23,7 @@
   "scripts": {
     "dev": "concurrently \"npm start\" \"wait-on http://localhost:3000 && electron . --dev\"",
     "start": "react-scripts start",
+    "test:e2e": "playwright test tests/e2e",
     "build": "react-scripts build",
     "prod": "npm run build && electron .",
     "dist:mac": "npm run build && electron-builder --mac",
@@ -43,14 +44,21 @@
     "mac": {
       "category": "public.app-category.finance",
       "icon": "build/icon.png",
-      "target": ["dmg", "zip"]
+      "target": [
+        "dmg",
+        "zip"
+      ]
     },
     "win": {
       "icon": "build/icon.png",
-      "target": ["nsis", "portable"]
+      "target": [
+        "nsis",
+        "portable"
+      ]
     }
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "autoprefixer": "^10.4.27",
     "concurrently": "^8.2.0",
     "electron": "^45.3.4",

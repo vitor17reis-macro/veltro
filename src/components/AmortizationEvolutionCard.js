@@ -36,16 +36,30 @@ export default function AmortizationEvolutionCard({
     const ymStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     let aPagar = 0;
     let entradas = 0;
+    const activeItems = [];
+    const entryItems = [];
     amortTxs.forEach(tx => {
       const sl = getAmortizedSliceForYm(tx, ymStr);
-      aPagar += sl;
+      const label = tx.description || tx.category || "Despesa";
+      if (sl > 0) {
+        aPagar += sl;
+        activeItems.push({ label, slice: sl });
+      }
       const txStart = (tx.amortization_start || tx.date || "").slice(0, 7);
-      if (txStart === ymStr) entradas += sl;
+      if (txStart === ymStr) {
+        entradas += sl;
+        const mCount = Math.max(1, Math.round(unitsToMonths(tx.total_units, tx.unit_type)));
+        entryItems.push({ label, slice: sl, total: Number(tx.amount) || 0, months: mCount });
+      }
     });
+    activeItems.sort((a, b) => b.slice - a.slice);
+    entryItems.sort((a, b) => b.slice - a.slice);
     return {
       ym: ymStr,
       aPagar: Math.round(aPagar * 100) / 100,
       entradas: Math.round(entradas * 100) / 100,
+      activeItems,
+      entryItems,
     };
   });
 
@@ -91,10 +105,48 @@ export default function AmortizationEvolutionCard({
                 <XAxis dataKey="ym" stroke={T.textMuted} tick={{ fontSize: 10 }} minTickGap={18} />
                 <YAxis stroke={T.textMuted} tick={{ fontSize: 10 }} tickFormatter={v => `€${v}`} width={54} />
                 <Tooltip
-                  formatter={(v, name) => [ff(v), name]}
-                  contentStyle={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 10, color: T.text }}
-                  itemStyle={{ fontWeight: 700 }}
-                  labelStyle={{ color: T.violet, fontWeight: 800, marginBottom: 2 }}
+                  content={({ active, payload }) => {
+                    if (!active || !payload?.length) return null;
+                    const row = payload[0]?.payload;
+                    if (!row) return null;
+                    const topActive = (row.activeItems || []).slice(0, 5);
+                    const restActive = (row.activeItems || []).slice(5);
+                    const restSum = restActive.reduce((s, x) => s + x.slice, 0);
+                    return (
+                      <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 12, padding: "10px 12px", color: T.text, minWidth: 230, maxWidth: 310, boxShadow: "0 12px 30px rgba(0,0,0,0.5)" }}>
+                        <div style={{ fontSize: 12, fontWeight: 800, color: T.text, marginBottom: 6 }}>{row.ym}</div>
+                        <div style={{ fontSize: 11, fontWeight: 800, color: T.violet, marginBottom: 4 }}>
+                          A Pagar no Mês: {ff(row.aPagar)}
+                        </div>
+                        {topActive.map((it, i) => (
+                          <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 10, color: T.textSub }}>
+                            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>• {it.label}</span>
+                            <span style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{ff(it.slice)}</span>
+                          </div>
+                        ))}
+                        {restActive.length > 0 && (
+                          <div style={{ fontSize: 10, color: T.textMuted, marginTop: 2 }}>
+                            +{restActive.length} outra(s) ({ff(restSum)})
+                          </div>
+                        )}
+                        <div style={{ fontSize: 11, fontWeight: 800, color: T.amber, marginTop: 8, marginBottom: 4 }}>
+                          Entradas no Mês: {ff(row.entradas)}
+                        </div>
+                        {(row.entryItems || []).length === 0 ? (
+                          <div style={{ fontSize: 10, color: T.textMuted }}>Sem novas entradas</div>
+                        ) : (
+                          row.entryItems.map((it, i) => (
+                            <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 10, color: T.textSub }}>
+                              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>+ {it.label}</span>
+                              <span style={{ fontWeight: 700, color: T.amber, whiteSpace: "nowrap" }}>
+                                +{ff(it.slice)}/mês · {ff(it.total)}/{it.months}x
+                              </span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    );
+                  }}
                 />
                 <Area type="monotone" dataKey="aPagar" name="A Pagar no Mês" stroke={T.violet} fill={T.violet} fillOpacity={0.22} strokeWidth={2} />
                 <Area type="monotone" dataKey="entradas" name="Entradas no Mês" stroke={T.amber} fill={T.amber} fillOpacity={0.18} strokeWidth={2} />

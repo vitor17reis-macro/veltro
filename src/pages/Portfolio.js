@@ -457,8 +457,21 @@ export default function Portfolio() {
                               <Badge color={catColor} filled size="sm">{pos.categoria}</Badge>
                             </div>
                           </div>
-                          <div className="font-syne" style={{ fontSize: 12, color: T.textSub, alignSelf: "center" }}>{pos.quantidade}</div>
-                          <div className="font-syne" style={{ fontSize: 12, color: T.textMuted, alignSelf: "center" }}><span className="money-blur">€{pos.precoMedio.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</span></div>
+                          <div className="font-syne" style={{ fontSize: 12, color: T.textSub, alignSelf: "center" }}>
+                            {(() => {
+                              const q = Number(pos.quantidade || 0);
+                              if (q === 0) return "0";
+                              return (Math.abs(q) < 1 ? q.toFixed(6) : q.toFixed(4)).replace(/\.?0+$/, "");
+                            })()}
+                          </div>
+                          <div className="font-syne" style={{ fontSize: 12, color: T.textMuted, alignSelf: "center" }}>
+                            <span className="money-blur">
+                              €{Number(pos.precoMedio || 0).toLocaleString("pt-PT", {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: Number(pos.precoMedio || 0) >= 10 ? 2 : 4,
+                              })}
+                            </span>
+                          </div>
                           <div className="font-syne" style={{ fontSize: 12, color: "#aaa", alignSelf: "center" }}><span className="money-blur">€{pos.precoActual.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</span></div>
                           <div className="font-syne" style={{ fontSize: 13, fontWeight: 800, color: T.text, alignSelf: "center" }}><span className="money-blur">{ff2(pos.current)}</span></div>
                           <div style={{ alignSelf: "center" }}>

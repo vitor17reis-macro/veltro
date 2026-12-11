@@ -5,7 +5,12 @@ export default function DarkDropdown({ value, options = [], onChange, T: TProp, 
   const ctx = useApp();
   const T = TProp || ctx?.T || { bg: "#0d0d12", bgCard: "#14141c", border: "#2a2a38", text: "#f4f4f6", textMuted: "#888", cyan: "#00f0ff" };
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const current = options.find(o => String(o.value) === String(value)) || options[0];
+  const showSearch = options.length > 8;
+  const filteredOptions = showSearch && search.trim()
+    ? options.filter(o => String(o.label || "").toLowerCase().includes(search.trim().toLowerCase()))
+    : options;
 
   return (
     <div style={{ position: "relative", display: "inline-block", ...style }}>
@@ -35,7 +40,7 @@ export default function DarkDropdown({ value, options = [], onChange, T: TProp, 
       </button>
       {open && (
         <>
-          <div onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 40 }} />
+          <div onClick={() => { setOpen(false); setSearch(""); }} style={{ position: "fixed", inset: 0, zIndex: 40 }} />
           <div
             style={{
               position: "absolute",
@@ -44,9 +49,7 @@ export default function DarkDropdown({ value, options = [], onChange, T: TProp, 
               minWidth: "100%",
               width: "max-content",
               maxWidth: 280,
-              maxHeight: 240,
-              overflowY: "auto",
-              background: T.bgCard,
+              background: T.bgCard || "#14141c",
               border: `1px solid ${T.border}`,
               borderRadius: 10,
               padding: 4,
@@ -54,7 +57,30 @@ export default function DarkDropdown({ value, options = [], onChange, T: TProp, 
               boxShadow: "0 12px 32px rgba(0,0,0,0.45)",
             }}
           >
-            {options.map(o => {
+            {showSearch && (
+              <div style={{ padding: "2px 4px 6px" }}>
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Pesquisar..."
+                  autoFocus
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    padding: "6px 8px",
+                    fontSize: 11,
+                    background: T.bg,
+                    color: T.text,
+                    border: `1px solid ${T.border}`,
+                    borderRadius: 6,
+                    outline: "none",
+                  }}
+                />
+              </div>
+            )}
+            <div style={{ maxHeight: 220, overflowY: "auto" }}>
+            {filteredOptions.map(o => {
               const active = String(o.value) === String(value);
               return (
                 <button
@@ -85,6 +111,7 @@ export default function DarkDropdown({ value, options = [], onChange, T: TProp, 
                 </button>
               );
             })}
+            </div>
           </div>
         </>
       )}

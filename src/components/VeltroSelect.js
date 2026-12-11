@@ -4,6 +4,7 @@ import { useApp } from "../context/AppContext";
 export default function VeltroSelect({ value, onChange, options = [], placeholder = "Selecionar...", style = {}, menuWidth }) {
   const { T } = useApp();
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const ref = useRef(null);
 
   useEffect(() => {
@@ -25,6 +26,10 @@ export default function VeltroSelect({ value, onChange, options = [], placeholde
   const normalized = options.map(opt =>
     typeof opt === "object" && opt !== null ? opt : { value: opt, label: String(opt) }
   );
+  const showSearch = normalized.length > 8;
+  const filteredNormalized = showSearch && search.trim()
+    ? normalized.filter(o => String(o.label || "").toLowerCase().includes(search.trim().toLowerCase()))
+    : normalized;
   const selected = normalized.find(o => String(o.value) === String(value));
 
   return (
@@ -66,9 +71,7 @@ export default function VeltroSelect({ value, onChange, options = [], placeholde
             left: 0,
             zIndex: 9999,
             minWidth: menuWidth || "100%",
-            maxHeight: 260,
-            overflowY: "auto",
-            background: T.bgCard,
+            background: T.bgCard || "#14141c",
             border: `1px solid ${T.border}`,
             borderRadius: 12,
             padding: 6,
@@ -76,7 +79,30 @@ export default function VeltroSelect({ value, onChange, options = [], placeholde
             backdropFilter: "blur(12px)",
           }}
         >
-          {normalized.map((opt, idx) => {
+          {showSearch && (
+            <div style={{ padding: "2px 4px 6px" }}>
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Pesquisar..."
+                autoFocus
+                style={{
+                  width: "100%",
+                  boxSizing: "border-box",
+                  padding: "6px 8px",
+                  fontSize: 11,
+                  background: T.bgInput || "#0d0d12",
+                  color: T.text,
+                  border: `1px solid ${T.border}`,
+                  borderRadius: 6,
+                  outline: "none",
+                }}
+              />
+            </div>
+          )}
+          <div style={{ maxHeight: 220, overflowY: "auto" }}>
+          {filteredNormalized.map((opt, idx) => {
             const isSelected = String(opt.value) === String(value);
             return (
               <button
@@ -85,6 +111,7 @@ export default function VeltroSelect({ value, onChange, options = [], placeholde
                 onClick={() => {
                   onChange?.({ target: { value: opt.value } });
                   setOpen(false);
+                  setSearch("");
                 }}
                 style={{
                   width: "100%",
@@ -109,6 +136,7 @@ export default function VeltroSelect({ value, onChange, options = [], placeholde
               </button>
             );
           })}
+          </div>
         </div>
       )}
     </div>
