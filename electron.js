@@ -3,7 +3,11 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 
-const DATA_PATH = path.join(__dirname, 'dados.json');
+const USER_DATA_DIR = app?.isPackaged ? app.getPath('userData') : __dirname;
+if (app?.isPackaged && !fs.existsSync(USER_DATA_DIR)) {
+  fs.mkdirSync(USER_DATA_DIR, { recursive: true });
+}
+const DATA_PATH = path.join(USER_DATA_DIR, 'dados.json');
 
 function writeFileAtomicSync(targetPath, content) {
   const tmpPath = targetPath + ".tmp";
@@ -218,7 +222,7 @@ function guardarDados(dados) {
 // A cada gravação, verifica se já existe um backup de hoje na pasta backups/;
 // se não existir, cria um. Mantém só os últimos 30 dias — backups mais antigos
 // são apagados automaticamente para não acumular ficheiros indefinidamente.
-const BACKUP_DIR = path.join(__dirname, 'backups');
+const BACKUP_DIR = path.join(USER_DATA_DIR, 'backups');
 const BACKUP_RETENTION_DAYS = 30;
 
 function fazerBackupDiario(dados, encriptado) {
