@@ -304,7 +304,7 @@ export default function Configuracoes() {
 <PageHeader eyebrow="Sistema" title="CONFIGURAÇÕES" size={48} />
 
       <VeltroTabs
-        value={aba}
+        active={aba}
         onChange={setAba}
         tabs={[
           { id: "geral", label: "Geral & Perfil" },
@@ -418,14 +418,17 @@ export default function Configuracoes() {
             <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Tipo de Letra</div>
             <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Fonte principal usada nos textos e tabelas da app.</div>
           </div>
-          <ToggleGroup
-            T={T}
+          <DarkDropdown
             value={preferencias.fonte || "inter"}
             onChange={v => handlePref("fonte", v)}
+            menuWidth={240}
             options={[
-              { value: "inter", label: "Inter" },
-              { value: "system", label: "Sistema" },
-              { value: "mono", label: "Mono" },
+              { value: "inter", label: "Inter + Syne (Padrão)" },
+              { value: "system", label: "Sistema (SF Pro / Segoe)" },
+              { value: "mono", label: "Monoespaçada (SF Mono)" },
+              { value: "syne", label: "Syne (Geométrica)" },
+              { value: "serif", label: "Editorial (Georgia)" },
+              { value: "rounded", label: "Arredondada (SF Rounded)" },
             ]}
           />
         </div>

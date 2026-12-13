@@ -1302,15 +1302,15 @@ export default function Planning() {
                 {planAccuracy && (
                   <Card style={{ padding: 22 }}>
                     <div className="sec-title" style={{ marginBottom: 4, fontSize: 11 }}>🎯 Taxa de Rigor face ao Plano</div>
-                    <div style={{ fontSize: 10, color: cSub, marginBottom: 10 }}>Meses dentro de ±5% do previsto</div>
+                    <div style={{ fontSize: 10, color: cSub, marginBottom: 10 }}>Meses com ≥ 95% do previsto</div>
                     <div className="font-syne" style={{ fontSize: 22, fontWeight: 900, color: planAccuracy.overallAccuracy >= 0.6 ? THEME.teal : THEME.amber, marginBottom: 8 }}>
                       {(planAccuracy.overallAccuracy * 100).toFixed(0)}%
                     </div>
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
                       {planAccuracy.rows.map((r, i) => (
-                        <div key={i} title={`${r.within5} de ${r.total} meses dentro de ±5% do valor previsto`} style={{ display: "flex", justifyContent: "space-between", fontSize: 10 }}>
+                        <div key={i} title={`${r.within5} de ${r.total} meses cumpriram ≥ 95% do valor previsto`} style={{ display: "flex", justifyContent: "space-between", fontSize: 10 }}>
                           <span style={{ color: cSub }}>{r.l}</span>
-                          <span className="tabular-nums" style={{ color: cText, fontWeight: 700 }}>{r.within5}/{r.total}m (±5%)</span>
+                          <span className="tabular-nums" style={{ color: cText, fontWeight: 700 }}>{r.within5}/{r.total}m</span>
                         </div>
                       ))}
                     </div>

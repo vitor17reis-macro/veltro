@@ -43,12 +43,17 @@ function AppLayout() {
 
   useEffect(() => {
     const f = preferencias?.fonte || "inter";
-    document.body.style.fontFamily =
-      f === "system"
-        ? "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif"
-        : f === "mono"
-          ? "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
-          : "'Inter', sans-serif";
+    const MAP = {
+      inter: { body: "'Inter', sans-serif", heading: "'Syne', sans-serif" },
+      system: { body: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif", heading: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif" },
+      mono: { body: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace", heading: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" },
+      syne: { body: "'Syne', sans-serif", heading: "'Syne', sans-serif" },
+      serif: { body: "Georgia, 'Times New Roman', serif", heading: "Georgia, 'Times New Roman', serif" },
+      rounded: { body: "ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', sans-serif", heading: "ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', sans-serif" },
+    };
+    const sel = MAP[f] || MAP.inter;
+    document.documentElement.style.setProperty("--app-font", sel.body);
+    document.documentElement.style.setProperty("--app-font-heading", sel.heading);
   }, [preferencias?.fonte]);
 
   useEffect(() => {

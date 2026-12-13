@@ -1954,8 +1954,8 @@ export function calcPlanAccuracy(accumRealData, plan) {
       const planned = plan.monthly[m-1]?.[cat.k];
       if (real == null || planned == null || planned === 0) return;
       total++;
-      const pct = Math.abs((real - planned) / planned);
-      if (pct <= 0.05) within5++;
+      const diffPct = (real - planned) / planned;
+      if (diffPct >= -0.05) within5++;
     });
     return { ...cat, within5, total, accuracyPct: total > 0 ? within5/total : null };
   }).filter(r => r.total > 0);

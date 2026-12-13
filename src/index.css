@@ -11,6 +11,8 @@
   --grad-start: #ffffff;
   --grad-end: #9ca3af;
   --scrollbar-thumb: rgba(255,255,255,0.14);
+  --app-font: 'Inter', sans-serif;
+  --app-font-heading: 'Syne', sans-serif;
 }
 
 body.theme-light {
@@ -21,9 +23,10 @@ body.theme-light {
   --scrollbar-thumb: #cbd5e1;
 }
 
-body, html { width: 100%; height: 100%; background: #000000; color: #ffffff; font-family: 'Inter', sans-serif; overflow: hidden; transition: background 0.15s ease; }
-.font-syne { font-family: 'Syne', sans-serif; }
-.tabular-nums { font-family: 'Inter', sans-serif; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+body, html { width: 100%; height: 100%; background: #000000; color: #ffffff; font-family: var(--app-font); overflow: hidden; transition: background 0.15s ease; }
+button, input, select, textarea { font-family: inherit; }
+.font-syne { font-family: var(--app-font-heading); }
+.tabular-nums { font-family: var(--app-font); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 table, td, th, .money-blur { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 .text-gradient { color: var(--grad-start); background: none; -webkit-text-fill-color: currentColor; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }

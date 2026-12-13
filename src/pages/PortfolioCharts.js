@@ -203,8 +203,13 @@ export function Heatmap({ posicoes }) {
                     </div>
                   </>
                 ) : (
-                  <div className="tabular-nums" style={{ fontSize: 10, fontWeight: 800, color: col.text, whiteSpace: "nowrap" }}>
-                    {r.pct >= 0 ? "+" : ""}{r.pct.toFixed(0)}%
+                  <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", height: "100%", gap: 2 }}>
+                    <div style={{ fontSize: 9, fontWeight: 700, color: T.textSub, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {r.ticker || r.nome}
+                    </div>
+                    <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: col.text, whiteSpace: "nowrap" }}>
+                      {r.pct >= 0 ? "+" : ""}{r.pct.toFixed(0)}%
+                    </div>
                   </div>
                 )}
               </div>
