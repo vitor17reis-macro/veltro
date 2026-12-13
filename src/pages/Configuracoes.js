@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 import { Card, Btn, PageHeader } from "../components/ui";
+import VeltroTabs from "../components/VeltroTabs";
 import { ff, mLabel } from "../engine";
 
 const CAMPOS_OPERACIONAIS = [
@@ -169,6 +170,7 @@ function ModalConfirmarPin({ titulo, aviso, onConfirm, onClose }) {
 
 export default function Configuracoes() {
   const { T, preferencias, savePreferencias } = useApp();
+  const [aba, setAba] = useState("geral");
   const [ptIas, setPtIas] = useState(String(preferencias?.ptPensionOverrides?.IAS_2026 ?? 537.13));
   const [ptFs, setPtFs] = useState(String(preferencias?.ptPensionOverrides?.FS_2026 ?? 0.8237));
   const [ptIdade, setPtIdade] = useState(String(preferencias?.ptPensionOverrides?.IDADE_NORMAL_2027_ANOS ?? 66.92));
@@ -301,6 +303,19 @@ export default function Configuracoes() {
     <div style={{ padding: "36px 44px", maxWidth: 980, margin: "0 auto", display: "flex", flexDirection: "column", gap: 24, minHeight: "100vh" }}>
 <PageHeader eyebrow="Sistema" title="CONFIGURAÇÕES" size={48} />
 
+      <VeltroTabs
+        value={aba}
+        onChange={setAba}
+        tabs={[
+          { id: "geral", label: "Geral & Perfil" },
+          { id: "seguranca", label: "Segurança & Atalhos" },
+          { id: "sistema", label: "Parâmetros PT & Base de Dados" },
+        ]}
+      />
+
+      {aba === "geral" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+
       {(() => {
         const { nomeUtilizador } = preferencias || {};
         const nome = nomeUtilizador || "Utilizador Veltro";
@@ -399,7 +414,12 @@ export default function Configuracoes() {
           />
         </div>
       </Card>
+      </div>
+        </div>
+      )}
 
+      {aba === "seguranca" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
       <Card style={{ padding: 28 }}>
         <div style={{ fontSize: 14, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>Segurança</div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0" }}>
@@ -450,7 +470,6 @@ export default function Configuracoes() {
           </div>
         )}
       </Card>
-      </div>
 
       <Card style={{ padding: 28 }}>
         <div style={{ fontSize: 14, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>Log de Auditoria</div>
@@ -493,7 +512,11 @@ export default function Configuracoes() {
           ))}
         </div>
       </Card>
+        </div>
+      )}
 
+      {aba === "sistema" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
       <Card style={{ padding: 28 }}>
         <div style={{ fontSize: 14, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>Base de Dados</div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderBottom: `1px solid ${T.border}` }}>
@@ -600,6 +623,8 @@ export default function Configuracoes() {
           </button>
         </div>
       </Card>
+        </div>
+      )}
 
       {modalReset && <ModalResetSistema onConfirm={handleResetSistema} onClose={() => setModalReset(false)} />}
       {modalPin && <ModalDefinirPin requireCurrentPin={Boolean(secStatus?.enabled)} onConfirm={handleDefinirPin} onClose={() => setModalPin(false)} />}

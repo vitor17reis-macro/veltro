@@ -55,9 +55,14 @@ function AppLayout() {
         setCopilotOpen(o => !o);
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && (e.key === "h" || e.key === "H")) {
+      if ((e.metaKey || e.ctrlKey) && (e.key === "h" || e.key === "H" || e.key === "p" || e.key === "P")) {
         e.preventDefault();
         toggleValoresEscondidos?.();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && (e.key === "n" || e.key === "N")) {
+        e.preventDefault();
+        navigateRef.current("/movimentos");
         return;
       }
       if (!e.altKey && !e.metaKey && !e.ctrlKey) return;

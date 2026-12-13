@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { ff, ff2, pp, mLabel } from "../engine";
 import makeTheme from "../theme";
@@ -226,6 +227,8 @@ export default function Tracker() {
   const rvAnterior = realData?.[viewM - 1] || null;
   const mesVazio = !rv || Object.keys(rv).length === 0 || Object.values(rv).every(v => v == null || v === false);
   const [pendingSync, setPendingSync] = useState(null);
+  const [showChecklist, setShowChecklist] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     let cancelled = false;
@@ -449,6 +452,16 @@ export default function Tracker() {
                   {pendingSync.txCount} novo(s)
                 </span>
               )}
+            </button>
+
+            <button
+              onClick={() => setShowChecklist(true)}
+              style={{
+                padding: "9px 14px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800,
+                background: "rgba(255,255,255,0.05)", border: `1px solid ${T.border}`, color: T.text,
+              }}
+            >
+              📋 Fecho Guiado
             </button>
 
             <button
@@ -838,6 +851,48 @@ export default function Tracker() {
           />
         )}
       </div>
+      {showChecklist && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.82)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={() => setShowChecklist(false)}>
+          <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 18, padding: 24, width: "min(480px, 92vw)" }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+              <div>
+                <div className="font-syne" style={{ fontSize: 16, fontWeight: 800, color: T.text }}>Checklist de Fim de Mês ({mLabel(viewM)})</div>
+                <div style={{ fontSize: 11, color: T.textMuted }}>Fluxo recomendado em 3 passos</div>
+              </div>
+              <button onClick={() => setShowChecklist(false)} style={{ background: "transparent", border: `1px solid ${T.border}`, color: T.textMuted, borderRadius: 8, width: 30, height: 30, cursor: "pointer" }}>✕</button>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ padding: 12, borderRadius: 10, background: "rgba(255,255,255,0.03)", border: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>1. Sincronizar Movimentos SQLite</div>
+                  <div style={{ fontSize: 11, color: T.textMuted }}>{pendingSync ? `${pendingSync.txCount} movimento(s) por sincronizar` : "Sincronizado ou pronto a puxar"}</div>
+                </div>
+                <button disabled={isConfirmed} onClick={() => handleSyncFromCashboard(false)} style={{ background: T.cyan, color: "#05070a", border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 800, cursor: isConfirmed ? "not-allowed" : "pointer", opacity: isConfirmed ? 0.5 : 1 }}>
+                  ⚡ Sincronizar
+                </button>
+              </div>
+              <div style={{ padding: 12, borderRadius: 10, background: "rgba(255,255,255,0.03)", border: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>2. Confirmar aportes no Portfólio</div>
+                  <div style={{ fontSize: 11, color: T.textMuted }}>ETFs: {ff(rv.sp || 0)} · Cripto: {ff(rv.crypto || 0)}</div>
+                </div>
+                <button onClick={() => { setShowChecklist(false); navigate("/portfolio"); }} style={{ background: "rgba(255,255,255,0.07)", color: T.cyan, border: `1px solid ${T.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
+                  Abrir Portfólio →
+                </button>
+              </div>
+              <div style={{ padding: 12, borderRadius: 10, background: "rgba(255,255,255,0.03)", border: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>3. Bloquear mês (LOCKED)</div>
+                  <div style={{ fontSize: 11, color: T.textMuted }}>{isConfirmed ? "Este mês já está fechado e protegido" : "Protege os valores reais contra alterações"}</div>
+                </div>
+                <button onClick={async () => { await toggleConfirm(); setShowChecklist(false); }} style={{ background: isConfirmed ? `${T.green}22` : T.green, color: isConfirmed ? T.green : "#05070a", border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
+                  {isConfirmed ? "Reabrir" : "🔒 Fechar Mês"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
