@@ -5,6 +5,7 @@ import { ff, ff2, pp, mLabel } from "../engine";
 import makeTheme from "../theme";
 import { PageHeader, Badge } from "../components/ui";
 import { useToast } from "../context/ToastContext";
+import VeltroChartTooltip from "../components/VeltroChartTooltip";
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Cell } from "recharts";
 
 const FALLBACK_T = makeTheme();
@@ -782,16 +783,7 @@ export default function Tracker() {
                 <YAxis tickFormatter={ff} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} width={54} />
                 <Tooltip
                   cursor={{ fill: "rgba(255,255,255,0.04)" }}
-                  content={({ active, payload }) => {
-                    if (!active || !payload?.length) return null;
-                    const entry = payload[0];
-                    return (
-                      <div style={{ background: "#0d0d0f", border: "1px solid #333", borderRadius: 8, padding: "8px 12px" }}>
-                        <div style={{ color: T.textSub, fontSize: 10 }}>{entry.payload.label}</div>
-                        <div className="font-syne" style={{ color: T.text, fontSize: 14, fontWeight: 800 }}>{ff(entry.payload.rawValue)}</div>
-                      </div>
-                    );
-                  }}
+                  content={<VeltroChartTooltip valueFormatter={(v, _name, entry) => ff(entry?.payload?.rawValue ?? v)} />}
                 />
                 <Bar dataKey="value" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                   {waterfallSteps.map((s, i) => <Cell key={i} fill={s.color} opacity={0.9} />)}

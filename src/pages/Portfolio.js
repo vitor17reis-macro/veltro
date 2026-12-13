@@ -9,6 +9,7 @@ import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from 
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useToast } from "../context/ToastContext";
+import VeltroChartTooltip from "../components/VeltroChartTooltip";
 import { getPL, getAlerta, getCatColors, fmtPctSafe } from "./portfolioHelpers";
 import { DetalheAtivo, DCAModal } from "./PortfolioModais";
 import VeltroTabs from "../components/VeltroTabs";
@@ -526,9 +527,7 @@ export default function Portfolio() {
                     <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} dy={8} />
                     <YAxis domain={["auto", "auto"]} tickFormatter={fmt} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} width={48} />
                     <Tooltip
-                      contentStyle={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 10, color: T.text, fontSize: 11 }}
-                      labelStyle={{ color: T.cyan, fontWeight: 700, marginBottom: 4 }}
-                      formatter={(v) => [ff2(v), "Valor da Carteira"]}
+                      content={<VeltroChartTooltip valueFormatter={(v) => ff2(v)} />}
                     />
                     <Area type="monotone" dataKey="Valor" stroke={T.cyan} fill="url(#gradPort)" strokeWidth={2.2} />
                     <Brush dataKey="label" height={20} stroke={T.cyan} fill={T.bgHover} travellerWidth={8} />

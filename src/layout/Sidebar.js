@@ -181,17 +181,23 @@ export default function Sidebar() {
         onClick={() => setExpanded(e => !e)}
         title={expanded ? "Colapsar" : "Expandir"}
         style={{
-          width: 40, height: 40, minWidth: 40, borderRadius: 12, background: T.text, color: T.bg,
-          display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800,
-          fontFamily: "Syne", fontSize: 16, marginBottom: 40, cursor: "pointer",
+          width: 40, height: 40, minWidth: 40, borderRadius: 12,
+          overflow: "hidden", marginBottom: 40, cursor: "pointer",
           marginLeft: expanded ? 20 : 0,
+          border: `1px solid ${T.borderSubtle || T.border}`,
         }}
-      >V</div>
+      >
+        <img
+          src="./icon.png"
+          alt="Veltro Pro"
+          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+        />
+      </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1, padding: expanded ? "0 16px" : 0, alignItems: expanded ? "stretch" : "center" }}>
         {NAV.map(item => {
           const active = loc.pathname === item.path || (item.path === "/" && loc.pathname === "");
-          return <NavBtn key={item.path} T={T} expanded={expanded} onClick={() => nav(item.path)} active={active} icon={item.icon} label={item.label} title={item.label} />;
+          return <NavBtn key={item.path} T={T} expanded={expanded} onClick={() => nav(item.path)} active={active} icon={item.icon} label={item.label} title={item.label} shortcut={item.shortcut} />;
         })}
 
         <div style={{ position: "relative" }}>

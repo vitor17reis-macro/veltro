@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import VeltroDatePicker from "../components/VeltroDatePicker";
 import VeltroTabs from "../components/VeltroTabs";
 import DarkDropdown from "../components/DarkDropdown";
+import VeltroEmptyState from "../components/VeltroEmptyState";
 import AmortizationEvolutionCard from "../components/AmortizationEvolutionCard";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
@@ -869,7 +870,11 @@ export default function Movimentos() {
               {loading ? (
                 <div style={{ padding: 24, textAlign: "center", color: T.textSub, fontSize: 12 }}>A carregar base de dados SQLite...</div>
               ) : filteredTxs.length === 0 ? (
-                <div style={{ padding: 24, textAlign: "center", color: T.textSub, fontSize: 12 }}>Sem movimentos para o filtro selecionado.</div>
+                <VeltroEmptyState
+                  icon="⇄"
+                  title="Sem movimentos neste filtro"
+                  description="Regista um movimento ou ajusta o mês/categoria selecionados para ver o histórico."
+                />
               ) : (
                 <>
                   {filteredTxs.slice(0, txLimit).map((tx, idx) => {
