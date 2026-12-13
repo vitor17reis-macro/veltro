@@ -1950,12 +1950,16 @@ export function calcPlanAccuracy(accumRealData, plan) {
   const rows = CATS.map(cat => {
     let within5 = 0, total = 0;
     keys.forEach(m => {
-      const real = accumRealData[m]?.[cat.k];
-      const planned = plan.monthly[m-1]?.[cat.k];
-      if (real == null || planned == null || planned === 0) return;
+      const realCum = accumRealData[m]?.[cat.k];
+      const planCum = plan.monthly[m - 1]?.[cat.k];
+      if (realCum == null || planCum == null) return;
+      const prevReal = m > 1 ? (accumRealData[m - 1]?.[cat.k] ?? 0) : 0;
+      const prevPlan = m > 1 ? (plan.monthly[m - 2]?.[cat.k] ?? 0) : 0;
+      const realMes = realCum - prevReal;
+      const planMes = planCum - prevPlan;
+      if (planMes <= 0) return;
       total++;
-      const diffPct = (real - planned) / planned;
-      if (diffPct >= -0.05) within5++;
+      if (realMes >= planMes * 0.95) within5++;
     });
     return { ...cat, within5, total, accuracyPct: total > 0 ? within5/total : null };
   }).filter(r => r.total > 0);

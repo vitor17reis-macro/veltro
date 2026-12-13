@@ -160,58 +160,42 @@ export function Heatmap({ posicoes }) {
           ))}
         </div>
       </div>
-      <div style={{ position: "relative", width: "100%", height: 420 }}>
-        {rects.map((r, i) => {
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(175px, 1fr))", gap: 10 }}>
+        {items.map((r, i) => {
           const col = getColor(r.pct);
-          const pad = 4;
-          const showText = r.w > 95 && r.h > 60;
-          const pctFontSize = r.w < 120 ? 12 : 15;
           return (
             <div
               key={r.id || i}
               style={{
-                position: "absolute",
-                left: `${(r.x / LW) * 100}%`, top: `${(r.y / LH) * 100}%`,
-                width: `${(r.w / LW) * 100}%`, height: `${(r.h / LH) * 100}%`,
-                padding: pad,
-                boxSizing: "border-box",
+                background: col.bg,
+                border: `1px solid ${col.border}`,
+                borderRadius: 12,
+                padding: "12px 14px",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "space-between",
+                gap: 10,
+                cursor: "pointer",
+                transition: "filter 0.15s, transform 0.15s",
+                minHeight: 88,
               }}
+              onMouseEnter={e => { e.currentTarget.style.filter = "brightness(1.22)"; }}
+              onMouseLeave={e => { e.currentTarget.style.filter = "brightness(1)"; }}
+              title={`${r.nome} (${r.ticker || "—"}): ${r.pct >= 0 ? "+" : ""}${r.pct.toFixed(1)}%`}
             >
-              <div
-                style={{
-                  width: "100%", height: "100%",
-                  background: col.bg, border: `1px solid ${col.border}`,
-                  borderRadius: 10, padding: `${T.sp(10)}px ${T.sp(12)}px`,
-                  display: "flex", flexDirection: "column", justifyContent: "space-between",
-                  cursor: "pointer", transition: "filter 0.15s", overflow: "hidden",
-                  boxSizing: "border-box",
-                }}
-                onMouseEnter={e => { e.currentTarget.style.filter = "brightness(1.25)"; }}
-                onMouseLeave={e => { e.currentTarget.style.filter = "brightness(1)"; }}
-                title={`${r.nome}: ${r.pct >= 0 ? "+" : ""}${r.pct.toFixed(1)}%`}
-              >
-                {showText ? (
-                  <>
-                    <div>
-                      <div className="font-syne" style={{ fontSize: 12, fontWeight: 800, color: T.text, marginBottom: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.nome}</div>
-                      <div style={{ fontSize: 9, color: T.textMuted }}>{r.ticker}</div>
-                    </div>
-                    <div>
-                      <div className="tabular-nums" style={{ fontSize: pctFontSize, fontWeight: 800, color: col.text, whiteSpace: "nowrap" }}>
-                        {r.pct >= 0 ? "+" : ""}{r.pct.toFixed(1)}%
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", height: "100%", gap: 2 }}>
-                    <div style={{ fontSize: 9, fontWeight: 700, color: T.textSub, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {r.ticker || r.nome}
-                    </div>
-                    <div className="tabular-nums" style={{ fontSize: 11, fontWeight: 800, color: col.text, whiteSpace: "nowrap" }}>
-                      {r.pct >= 0 ? "+" : ""}{r.pct.toFixed(0)}%
-                    </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: T.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {r.nome}
                   </div>
-                )}
+                  <div style={{ fontSize: 10, color: T.textSub, marginTop: 2 }}>{r.ticker || "—"}</div>
+                </div>
+                <span className="tabular-nums" style={{ fontSize: 10, fontWeight: 600, color: T.textMuted, flexShrink: 0 }}>
+                  {r.peso ? `${r.peso.toFixed(1)}%` : ""}
+                </span>
+              </div>
+              <div className="tabular-nums" style={{ fontSize: 16, fontWeight: 800, color: col.text }}>
+                {r.pct >= 0 ? "+" : ""}{r.pct.toFixed(1)}%
               </div>
             </div>
           );
