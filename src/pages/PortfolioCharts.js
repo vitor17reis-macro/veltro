@@ -140,10 +140,11 @@ export function Heatmap({ posicoes }) {
   };
 
   const sorted = [...posicoes].sort((a, b) => b.current - a.current).filter(p => p.current > 0);
-
-  // Espaço lógico fixo (proporções, não pixels reais) — renderizado depois em % para ser responsivo
-  const LW = 1200, LH = 420;
-  const rects = squarify(sorted.map(p => ({ ...p, value: p.current })), 0, 0, LW, LH);
+  const totalCurrent = sorted.reduce((s, p) => s + (p.current || 0), 0);
+  const items = sorted.map(p => ({
+    ...p,
+    peso: totalCurrent > 0 ? (p.current / totalCurrent) * 100 : 0,
+  }));
 
   return (
     <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 24, padding: `${T.sp(32)}px` }}>
