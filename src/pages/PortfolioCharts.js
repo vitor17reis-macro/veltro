@@ -164,7 +164,8 @@ export function Heatmap({ posicoes }) {
         {rects.map((r, i) => {
           const col = getColor(r.pct);
           const pad = 4;
-          const showText = r.w > 70 && r.h > 45;
+          const showText = r.w > 95 && r.h > 60;
+          const pctFontSize = r.w < 120 ? 12 : 15;
           return (
             <div
               key={r.id || i}
@@ -196,13 +197,13 @@ export function Heatmap({ posicoes }) {
                       <div style={{ fontSize: 9, color: T.textMuted }}>{r.ticker}</div>
                     </div>
                     <div>
-                      <div className="font-syne" style={{ fontSize: 15, fontWeight: 800, color: col.text }}>
+                      <div className="tabular-nums" style={{ fontSize: pctFontSize, fontWeight: 800, color: col.text, whiteSpace: "nowrap" }}>
                         {r.pct >= 0 ? "+" : ""}{r.pct.toFixed(1)}%
                       </div>
                     </div>
                   </>
                 ) : (
-                  <div className="font-syne" style={{ fontSize: 11, fontWeight: 800, color: col.text }}>
+                  <div className="tabular-nums" style={{ fontSize: 10, fontWeight: 800, color: col.text, whiteSpace: "nowrap" }}>
                     {r.pct >= 0 ? "+" : ""}{r.pct.toFixed(0)}%
                   </div>
                 )}

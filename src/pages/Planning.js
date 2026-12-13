@@ -1308,9 +1308,9 @@ export default function Planning() {
                     </div>
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
                       {planAccuracy.rows.map((r, i) => (
-                        <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 10 }}>
+                        <div key={i} title={`${r.within5} de ${r.total} meses dentro de ±5% do valor previsto`} style={{ display: "flex", justifyContent: "space-between", fontSize: 10 }}>
                           <span style={{ color: cSub }}>{r.l}</span>
-                          <span style={{ color: cText, fontWeight: 700 }}>{r.within5}/{r.total}m</span>
+                          <span className="tabular-nums" style={{ color: cText, fontWeight: 700 }}>{r.within5}/{r.total}m (±5%)</span>
                         </div>
                       ))}
                     </div>

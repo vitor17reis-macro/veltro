@@ -42,6 +42,16 @@ function AppLayout() {
   }, [preferencias?.tema]);
 
   useEffect(() => {
+    const f = preferencias?.fonte || "inter";
+    document.body.style.fontFamily =
+      f === "system"
+        ? "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif"
+        : f === "mono"
+          ? "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+          : "'Inter', sans-serif";
+  }, [preferencias?.fonte]);
+
+  useEffect(() => {
     document.body.classList.toggle("hide-values", !!valoresEscondidos);
   }, [valoresEscondidos]);
 

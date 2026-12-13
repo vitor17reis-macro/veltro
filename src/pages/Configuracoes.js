@@ -413,6 +413,22 @@ export default function Configuracoes() {
             options={[{ value: "DD/MM/AAAA", label: "DD/MM/AAAA" }, { value: "MM/DD/AAAA", label: "MM/DD/AAAA" }]}
           />
         </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderTop: `1px solid ${T.border}` }}>
+          <div>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Tipo de Letra</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Fonte principal usada nos textos e tabelas da app.</div>
+          </div>
+          <ToggleGroup
+            T={T}
+            value={preferencias.fonte || "inter"}
+            onChange={v => handlePref("fonte", v)}
+            options={[
+              { value: "inter", label: "Inter" },
+              { value: "system", label: "Sistema" },
+              { value: "mono", label: "Mono" },
+            ]}
+          />
+        </div>
       </Card>
       </div>
         </div>
@@ -496,6 +512,10 @@ export default function Configuracoes() {
         <div style={{ fontSize: 14, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 16 }}>⌨️ Atalhos de Teclado &amp; Produtividade</div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
           {[
+            { k: "⌘ + K", d: "Abrir Command Palette" },
+            { k: "⌘ + J", d: "Abrir / Fechar Copiloto Local" },
+            { k: "⌘ + P / H", d: "Esconder / Mostrar Valores" },
+            { k: "⌘ + N", d: "Registar Novo Movimento" },
             { k: "Esc", d: "Fechar Assistente / Modais" },
             { k: "⌘ + 1", d: "Ir para Início (Dashboard)" },
             { k: "⌘ + 2", d: "Ir para Movimentos" },

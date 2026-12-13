@@ -267,8 +267,8 @@ export default function Sidebar() {
       </div>
 
       <div style={{ padding: expanded ? "0 16px" : 0, display: "flex", flexDirection: "column", gap: 8, alignItems: expanded ? "stretch" : "center" }}>
-        <NavBtn T={T} expanded={expanded} onClick={toggleValoresEscondidos} active={valoresEscondidos} icon={valoresEscondidos ? "◉" : "◎"} label={valoresEscondidos ? "Mostrar valores" : "Esconder valores"} title={valoresEscondidos ? "Mostrar valores" : "Esconder valores"} />
-        <NavBtn T={T} expanded={expanded} onClick={() => nav("/configuracoes")} active={loc.pathname === "/configuracoes"} icon="⚙" label="Configurações" title="Configurações" />
+        <NavBtn T={T} expanded={expanded} onClick={toggleValoresEscondidos} active={valoresEscondidos} icon={valoresEscondidos ? "◉" : "◎"} label={valoresEscondidos ? "Mostrar valores" : "Esconder valores"} title={valoresEscondidos ? "Mostrar valores" : "Esconder valores"} shortcut="⌘P" />
+        <NavBtn T={T} expanded={expanded} onClick={() => nav("/configuracoes")} active={loc.pathname === "/configuracoes"} icon="⚙" label="Configurações" title="Configurações" shortcut="⌘7" />
       </div>
     </div>
   );
