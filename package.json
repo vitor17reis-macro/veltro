@@ -36,6 +36,7 @@
     "productName": "Veltro Pro",
     "files": [
       "build/**/*",
+      "electron/**/*",
       "electron.js",
       "preload.js",
       "package.json"
