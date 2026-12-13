@@ -14,7 +14,6 @@ import {
   detectETFOverlap,
   calcPortfolioAllocationImpact,
 } from "../engine/marketAnalytics";
-import VeltroSelect from "../components/VeltroSelect";
 import VeltroTabs from "../components/VeltroTabs";
 
 export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransacoes, T }) {
@@ -188,9 +187,9 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
               )}
             </div>
             <div style={{ display: "flex", gap: 6, alignItems: "center", justifyContent: "flex-end" }}>
-              <VeltroSelect
+              <DarkDropdown
                 value={historyRange}
-                onChange={e => setHistoryRange(e.target.value)}
+                onChange={val => setHistoryRange(val)}
                 menuWidth={110}
                 options={[
                   { value: "4h", label: "4 Horas" },
@@ -539,9 +538,9 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
             {change != null && <div style={{ fontSize: 12, color: changeColor, marginTop: 4 }}>{change >= 0 ? "▲" : "▼"} {Math.abs(change).toFixed(2)}% (24h)</div>}
           </div>
           <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-            <VeltroSelect
+            <DarkDropdown
               value={range}
-              onChange={e => onRangeChange(e.target.value)}
+              onChange={val => onRangeChange(val)}
               menuWidth={110}
               options={[
                 { value: "1mo", label: "1 Mês" },

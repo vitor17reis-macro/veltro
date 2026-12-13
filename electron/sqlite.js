@@ -97,9 +97,75 @@ function computeCashboardAggregates(accounts, categories, transactions) {
   return { byPlanM, byYearMonth };
 }
 
+const KV_STORE_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS kv_store (
+    key TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+`;
+
+function ensureKvStore(db) {
+  db.exec(KV_STORE_SCHEMA);
+}
+
+function readKvStateFromDb(db, key = 'app_state') {
+  ensureKvStore(db);
+  const row = db.prepare('SELECT value_json FROM kv_store WHERE key = ?').get(key);
+  if (!row || !row.value_json) return null;
+  try {
+    return JSON.parse(row.value_json);
+  } catch {
+    return null;
+  }
+}
+
+function writeKvStateToDb(db, data, key = 'app_state') {
+  ensureKvStore(db);
+  const now = new Date().toISOString();
+  db.prepare(
+    'INSERT OR REPLACE INTO kv_store (key, value_json, updated_at) VALUES (?, ?, ?)'
+  ).run(key, JSON.stringify(data), now);
+  db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+}
+
+function migrateJsonFileToKvStore(db, jsonPath, fsModule = require('fs')) {
+  ensureKvStore(db);
+  const existing = readKvStateFromDb(db, 'app_state');
+  if (existing) {
+    return { migrated: false, data: existing };
+  }
+  if (!jsonPath || !fsModule.existsSync(jsonPath)) {
+    return { migrated: false, data: null };
+  }
+  const raw = fsModule.readFileSync(jsonPath, 'utf8');
+  const parsed = JSON.parse(raw);
+  if (parsed && parsed.__encrypted) {
+    return { migrated: false, encrypted: true, data: null };
+  }
+  writeKvStateToDb(db, parsed, 'app_state');
+  const backupPath = `${jsonPath}.pre-sqlite.bak`;
+  try {
+    if (!fsModule.existsSync(backupPath)) {
+      fsModule.renameSync(jsonPath, backupPath);
+    } else {
+      fsModule.copyFileSync(jsonPath, `${backupPath}.${Date.now()}`);
+      fsModule.unlinkSync(jsonPath);
+    }
+  } catch (e) {
+    console.error('Aviso ao criar backup pré-SQLite:', e.message);
+  }
+  return { migrated: true, data: parsed, backupPath };
+}
+
 module.exports = {
   sqlStr,
   mapCategoryToTrackerBucket,
   mapInvestmentToTrackerBucket,
   computeCashboardAggregates,
+  KV_STORE_SCHEMA,
+  ensureKvStore,
+  readKvStateFromDb,
+  writeKvStateToDb,
+  migrateJsonFileToKvStore,
 };

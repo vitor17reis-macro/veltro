@@ -30,15 +30,51 @@ let cachedKey = null;
 let cachedSalt = null; // salt usado para derivar cachedKey — tem de viajar com o ficheiro encriptado
 
 const { deriveKey, encryptJSON, decryptJSON } = require('./electron/crypto');
+const {
+  sqlStr,
+  mapCategoryToTrackerBucket,
+  mapInvestmentToTrackerBucket,
+  computeCashboardAggregates,
+  readKvStateFromDb,
+  writeKvStateToDb,
+  migrateJsonFileToKvStore,
+} = require('./electron/sqlite');
 
 function lerDados() {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
-    if (parsed.__encrypted) {
+  const encriptado = ficheiroPrincipalEstaEncriptado();
+  if (encriptado) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
       if (!cachedKey) return { portfolio_posicoes: [] }; // ainda bloqueado nesta sessão
       return decryptJSON(parsed, cachedKey);
+    } catch { return { portfolio_posicoes: [] }; }
+  }
+
+  // Fonte única de verdade em SQLite (kv_store) quando disponível
+  if (DatabaseSync) {
+    const dbFile = getActiveSqlitePath();
+    if (dbFile) {
+      let db;
+      try {
+        db = openSqliteDb(dbFile);
+        const mig = migrateJsonFileToKvStore(db, DATA_PATH, fs);
+        if (mig.migrated) {
+          db.close();
+          db = null;
+          syncEncryptedSqlite();
+          return mig.data;
+        }
+        if (mig.data) return mig.data;
+      } catch (e) {
+        console.error('Erro ao ler kv_store SQLite:', e.message);
+      } finally {
+        try { db?.close(); } catch {}
+      }
     }
-    return parsed;
+  }
+
+  try {
+    return JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
   } catch { return { portfolio_posicoes: [] }; }
 }
 
@@ -148,6 +184,26 @@ function guardarDados(dados) {
     }
   } catch (e) {
     console.error('Erro ao gerar log de auditoria:', e.message);
+  }
+
+  if (!encriptado && DatabaseSync) {
+    const dbFile = getActiveSqlitePath();
+    if (dbFile) {
+      let db;
+      try {
+        db = openSqliteDb(dbFile);
+        writeKvStateToDb(db, dados, 'app_state');
+        db.close();
+        db = null;
+        syncEncryptedSqlite();
+        fazerBackupDiario(dados, false);
+        return;
+      } catch (e) {
+        console.error('Erro ao gravar kv_store SQLite (fallback para dados.json):', e.message);
+      } finally {
+        try { db?.close(); } catch {}
+      }
+    }
   }
 
   const conteudo = encriptado
@@ -1178,8 +1234,11 @@ function syncEncryptedSqlite() {
 function cleanupTempSqlite() {
   try { syncEncryptedSqlite(); } catch {}
   try {
-    if (unlockedSqliteTmpPath && fs.existsSync(unlockedSqliteTmpPath)) {
-      fs.unlinkSync(unlockedSqliteTmpPath);
+    if (unlockedSqliteTmpPath) {
+      for (const suffix of ['', '-wal', '-shm']) {
+        const p = `${unlockedSqliteTmpPath}${suffix}`;
+        if (fs.existsSync(p)) fs.unlinkSync(p);
+      }
       unlockedSqliteTmpPath = null;
     }
   } catch {}
@@ -1188,7 +1247,7 @@ function cleanupTempSqlite() {
 // Limpa ficheiros temporários órfãos de sessões anteriores (ex: crash ou kill -9)
 try {
   for (const f of fs.readdirSync(os.tmpdir())) {
-    if (f.startsWith('veltro_cashboard_') && f.endsWith('.db')) {
+    if (f.startsWith('veltro_cashboard_') && (f.endsWith('.db') || f.endsWith('.db-wal') || f.endsWith('.db-shm'))) {
       try { fs.unlinkSync(path.join(os.tmpdir(), f)); } catch {}
     }
   }
@@ -1202,11 +1261,35 @@ if (typeof process?.on === 'function') {
   }
 }
 
+let DatabaseSync = null;
+try {
+  ({ DatabaseSync } = require('node:sqlite'));
+} catch {}
+
 const SQLITE_BIN = process.platform === 'win32' ? 'sqlite3.exe' : (fs.existsSync('/usr/bin/sqlite3') ? '/usr/bin/sqlite3' : 'sqlite3');
+
+function openSqliteDb(dbFile) {
+  const db = new DatabaseSync(dbFile);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
+  return db;
+}
 
 function sqliteQueryJson(sql) {
   const dbFile = getActiveSqlitePath();
   if (!dbFile) return [];
+  if (DatabaseSync) {
+    let db;
+    try {
+      db = openSqliteDb(dbFile);
+      const rows = db.prepare(sql).all();
+      return rows.map((r) => ({ ...r }));
+    } catch (e) {
+      console.error('Erro sqliteQueryJson (node:sqlite):', e.message);
+      return [];
+    } finally {
+      try { db?.close(); } catch {}
+    }
+  }
   try {
     const out = execFileSync(SQLITE_BIN, ['-json', dbFile, sql], {
       encoding: 'utf8',
@@ -1223,16 +1306,21 @@ function sqliteQueryJson(sql) {
 function sqliteExec(sql) {
   const dbFile = getActiveSqlitePath();
   if (!dbFile) throw new Error('Base de dados bloqueada ou inexistente');
-  execFileSync(SQLITE_BIN, [dbFile, `PRAGMA busy_timeout=5000;\n${sql}`], { encoding: 'utf8' });
+  if (DatabaseSync) {
+    let db;
+    try {
+      db = openSqliteDb(dbFile);
+      db.exec(sql);
+      // Consolida o WAL no ficheiro .db antes de encriptar em AES-256-GCM
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+    } finally {
+      try { db?.close(); } catch {}
+    }
+  } else {
+    execFileSync(SQLITE_BIN, [dbFile, `PRAGMA busy_timeout=5000;\n${sql}`], { encoding: 'utf8' });
+  }
   syncEncryptedSqlite();
 }
-
-const {
-  sqlStr,
-  mapCategoryToTrackerBucket,
-  mapInvestmentToTrackerBucket,
-  computeCashboardAggregates,
-} = require('./electron/sqlite');
 
 ipcMain.handle('cashboard-load', async () => {
   const accounts = sqliteQueryJson('SELECT * FROM accounts ORDER BY name ASC');

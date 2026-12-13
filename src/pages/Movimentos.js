@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import VeltroDatePicker from "../components/VeltroDatePicker";
-import VeltroSelect from "../components/VeltroSelect";
 import VeltroTabs from "../components/VeltroTabs";
 import DarkDropdown from "../components/DarkDropdown";
 import AmortizationEvolutionCard from "../components/AmortizationEvolutionCard";
@@ -468,9 +467,9 @@ export default function Movimentos() {
             {isAmortizedMode ? "● Lente Amortizada (Custo Real)" : "○ Modo Amortizado (Realidade Crua)"}
           </button>
 
-          <VeltroSelect
+          <DarkDropdown
             value={selectedYm}
-            onChange={e => setSelectedYm(e.target.value)}
+            onChange={val => setSelectedYm(val)}
             menuWidth={220}
             options={[
               { value: "all", label: `Todos os Meses (${dbState.transactions?.length || 0} mov.)` },

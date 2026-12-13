@@ -8,6 +8,9 @@ const {
   mapCategoryToTrackerBucket,
   mapInvestmentToTrackerBucket,
   computeCashboardAggregates,
+  readKvStateFromDb,
+  writeKvStateToDb,
+  migrateJsonFileToKvStore,
 } = require("../electron/sqlite.js");
 
 test("computeCashboardAggregates agrega movimentos em byPlanM e byYearMonth", () => {
@@ -74,4 +77,78 @@ test("computeCashboardAggregates ignora byPlanM fora de [1, 1200] e calcula livr
   assert.equal(Object.keys(byPlanM).length, 0);
   assert.equal(byYearMonth["2026-01"].livre, -200);
   assert.equal(byYearMonth["2150-01"].sal_real, 100);
+});
+
+test("node:sqlite DatabaseSync escreve, consolida WAL com TRUNCATE e lê sem subprocesso CLI", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const { DatabaseSync } = require("node:sqlite");
+
+  const tmpDb = path.join(os.tmpdir(), `veltro_test_wal_${Date.now()}.db`);
+  try {
+    const db = new DatabaseSync(tmpDb);
+    db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
+    db.exec("CREATE TABLE IF NOT EXISTS kv_test (k TEXT PRIMARY KEY, v TEXT NOT NULL);");
+    db.exec("INSERT INTO kv_test (k, v) VALUES ('alpha', '123');");
+    db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
+    db.close();
+
+    // Reabre apenas o ficheiro .db principal e confirma que os dados estão consolidados
+    const db2 = new DatabaseSync(tmpDb);
+    const rows = db2.prepare("SELECT k, v FROM kv_test").all().map((r) => ({ ...r }));
+    db2.close();
+
+    assert.deepEqual(rows, [{ k: "alpha", v: "123" }]);
+  } finally {
+    for (const suffix of ["", "-wal", "-shm"]) {
+      const p = `${tmpDb}${suffix}`;
+      if (fs.existsSync(p)) fs.unlinkSync(p);
+    }
+  }
+});
+
+test("migrateJsonFileToKvStore migra dados.json para kv_store e cria backup .pre-sqlite.bak", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const { DatabaseSync } = require("node:sqlite");
+
+  const stamp = Date.now();
+  const tmpDb = path.join(os.tmpdir(), `veltro_test_kv_${stamp}.db`);
+  const tmpJson = path.join(os.tmpdir(), `veltro_test_dados_${stamp}.json`);
+  const tmpBak = `${tmpJson}.pre-sqlite.bak`;
+
+  const sample = {
+    portfolio_posicoes: [{ id: "p1", ticker: "VWCE.DE", qtd: 10 }],
+    realData: { "1": { sal_real: 1850 } },
+  };
+  fs.writeFileSync(tmpJson, JSON.stringify(sample, null, 2), "utf8");
+
+  try {
+    const db = new DatabaseSync(tmpDb);
+    db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
+
+    const res1 = migrateJsonFileToKvStore(db, tmpJson, fs);
+    assert.equal(res1.migrated, true);
+    assert.deepEqual(res1.data, sample);
+    assert.equal(fs.existsSync(tmpJson), false, "dados.json original deve ser movido para backup");
+    assert.equal(fs.existsSync(tmpBak), true, "dados.json.pre-sqlite.bak deve existir");
+
+    // Segunda leitura vem diretamente de kv_store sem precisar de dados.json
+    const res2 = migrateJsonFileToKvStore(db, tmpJson, fs);
+    assert.equal(res2.migrated, false);
+    assert.deepEqual(res2.data, sample);
+
+    // Atualização direta no kv_store
+    const updated = { ...sample, realData: { "1": { sal_real: 2000 } } };
+    writeKvStateToDb(db, updated, "app_state");
+    assert.deepEqual(readKvStateFromDb(db, "app_state"), updated);
+
+    db.close();
+  } finally {
+    for (const p of [tmpDb, `${tmpDb}-wal`, `${tmpDb}-shm`, tmpJson, tmpBak]) {
+      if (fs.existsSync(p)) fs.unlinkSync(p);
+    }
+  }
 });

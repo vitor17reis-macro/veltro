@@ -5,7 +5,7 @@ import { useToast } from "../context/ToastContext";
 import { trainCopilot, getCopilotStatus } from "../copilot/wasmBridge";
 import { evaluateCopilotInput } from "../copilot/copilotExecutor";
 import VeltroDatePicker from "./VeltroDatePicker";
-import VeltroSelect from "./VeltroSelect";
+import DarkDropdown from "./DarkDropdown";
 
 const DEFAULT_SUGGESTIONS = [
   "Estou a gastar muito?",
@@ -405,9 +405,9 @@ export default function CopilotDrawer({ open, onClose }) {
                 <div key={f.key} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                   <label style={{ fontSize: 10, color: T.textSub, fontWeight: 700 }}>{f.label}</label>
                   {f.type === "select" ? (
-                    <VeltroSelect
+                    <DarkDropdown
                       value={actionValues[f.key] ?? ""}
-                      onChange={e => setActionValues(v => ({ ...v, [f.key]: e.target.value }))}
+                      onChange={val => setActionValues(v => ({ ...v, [f.key]: val }))}
                       options={f.options || []}
                     />
                   ) : f.type === "date" ? (
