@@ -11,34 +11,98 @@ const SvgIcon = ({ d, d2 }) => (
 );
 
 const NAV = [
-  { path: "/", icon: <SvgIcon d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />, label: "Visão Geral" },
-  { path: "/movimentos", icon: <SvgIcon d="M7 16V4m0 0L3 8m4-4l4 4" d2="M17 8v12m0 0l4-4m-4 4l-4-4" />, label: "Operações" },
-  { path: "/tracker", icon: <SvgIcon d="M9 11l3 3L22 4" d2="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />, label: "Auditoria Mensal" },
-  { path: "/portfolio", icon: <SvgIcon d="M3 3v18h18" d2="M7 15l4-4 4 3 5-6" />, label: "Portfólio" },
-  { path: "/plano", icon: <SvgIcon d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z" d2="M12 8v4l3 3" />, label: "O Meu Plano" },
-  { path: "/pensoes", icon: <SvgIcon d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />, label: "Reforma & FIRE" },
+  { path: "/", icon: <SvgIcon d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />, label: "Visão Geral", shortcut: "⌘1" },
+  { path: "/movimentos", icon: <SvgIcon d="M7 16V4m0 0L3 8m4-4l4 4" d2="M17 8v12m0 0l4-4m-4 4l-4-4" />, label: "Operações", shortcut: "⌘2" },
+  { path: "/tracker", icon: <SvgIcon d="M9 11l3 3L22 4" d2="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />, label: "Auditoria Mensal", shortcut: "⌘3" },
+  { path: "/portfolio", icon: <SvgIcon d="M3 3v18h18" d2="M7 15l4-4 4 3 5-6" />, label: "Portfólio", shortcut: "⌘4" },
+  { path: "/plano", icon: <SvgIcon d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z" d2="M12 8v4l3 3" />, label: "O Meu Plano", shortcut: "⌘5" },
+  { path: "/pensoes", icon: <SvgIcon d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />, label: "Reforma & FIRE", shortcut: "⌘6" },
 ];
 
 // Fora do componente Sidebar: se fosse definido lá dentro, o React criaria um tipo novo
 // a cada render e voltava a montar todos os botões (perde hover, estado e foco).
-function NavBtn({ T, expanded, onClick, active, icon, label, title }) {
+function NavBtn({ T, expanded, onClick, active, icon, label, title, shortcut }) {
+  const [hovered, setHovered] = useState(false);
+  const [tipPos, setTipPos] = useState(null);
+  const btnRef = useRef(null);
+
+  const showTip = () => {
+    if (expanded || !btnRef.current) return;
+    const r = btnRef.current.getBoundingClientRect();
+    setTipPos({ left: r.right + 12, top: r.top + r.height / 2 });
+    setHovered(true);
+  };
+
   return (
-    <button
-      onClick={onClick}
-      title={expanded ? undefined : title}
-      style={{
-        width: expanded ? "100%" : 44, height: 44, borderRadius: 12, border: "none", cursor: "pointer",
-        transition: "background 0.2s, color 0.2s", background: active ? T.text : "transparent",
-        color: active ? T.bg : T.textSub, display: "flex", alignItems: "center",
-        justifyContent: expanded ? "flex-start" : "center", gap: 14,
-        padding: expanded ? "0 15px" : 0, flexShrink: 0,
-      }}
-      onMouseEnter={e => { if (!active) { e.currentTarget.style.color = T.text; e.currentTarget.style.background = T.bgHover; } }}
-      onMouseLeave={e => { if (!active) { e.currentTarget.style.color = T.textSub; e.currentTarget.style.background = "transparent"; } }}
-    >
-      <span style={{ fontSize: 20, width: 20, textAlign: "center", flexShrink: 0 }}>{icon}</span>
-      {expanded && <span style={{ fontSize: 13, fontWeight: active ? 700 : 500, whiteSpace: "nowrap" }}>{label}</span>}
-    </button>
+    <div style={{ position: "relative", width: expanded ? "100%" : "auto", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      {active && (
+        <span
+          style={{
+            position: "absolute",
+            left: expanded ? -8 : -18,
+            width: 3,
+            height: 20,
+            borderRadius: 999,
+            background: T.cyan,
+            pointerEvents: "none",
+          }}
+        />
+      )}
+      <button
+        ref={btnRef}
+        onClick={onClick}
+        style={{
+          width: expanded ? "100%" : 44, height: 44, borderRadius: 12, border: "none", cursor: "pointer",
+          transition: "background 0.2s, color 0.2s", background: active ? T.text : "transparent",
+          color: active ? T.bg : T.textSub, display: "flex", alignItems: "center",
+          justifyContent: expanded ? "flex-start" : "center", gap: 14,
+          padding: expanded ? "0 15px" : 0, flexShrink: 0,
+        }}
+        onMouseEnter={e => {
+          showTip();
+          if (!active) { e.currentTarget.style.color = T.text; e.currentTarget.style.background = T.bgHover; }
+        }}
+        onMouseLeave={e => {
+          setHovered(false);
+          if (!active) { e.currentTarget.style.color = T.textSub; e.currentTarget.style.background = "transparent"; }
+        }}
+      >
+        <span style={{ fontSize: 20, width: 20, textAlign: "center", flexShrink: 0 }}>{icon}</span>
+        {expanded && <span style={{ fontSize: 13, fontWeight: active ? 700 : 500, whiteSpace: "nowrap" }}>{label}</span>}
+      </button>
+      {hovered && !expanded && tipPos && createPortal(
+        <div
+          style={{
+            position: "fixed",
+            left: tipPos.left,
+            top: tipPos.top,
+            transform: "translateY(-50%)",
+            zIndex: 9999,
+            pointerEvents: "none",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "6px 10px",
+            borderRadius: 8,
+            background: T.isDark ? "rgba(24,25,29,0.96)" : "#ffffff",
+            border: `1px solid ${T.border}`,
+            boxShadow: "0 8px 20px rgba(0,0,0,0.35)",
+            fontSize: 12,
+            fontWeight: 600,
+            color: T.text,
+            whiteSpace: "nowrap",
+          }}
+        >
+          <span>{label || title}</span>
+          {shortcut && (
+            <span style={{ fontSize: 10, color: T.textSub, background: T.semantic?.neutralBadgeBg || "rgba(255,255,255,0.08)", padding: "2px 5px", borderRadius: 4 }}>
+              {shortcut}
+            </span>
+          )}
+        </div>,
+        document.body
+      )}
+    </div>
   );
 }
 
@@ -108,7 +172,7 @@ export default function Sidebar() {
     <div
       ref={sidebarRef}
       style={{
-        width, height: "100vh", padding: "24px 0", display: "flex", flexDirection: "column",
+        width, height: "100vh", padding: "36px 0 24px", display: "flex", flexDirection: "column",
         alignItems: expanded ? "stretch" : "center", borderRight: `1px solid ${T.border}`,
         background: T.bg, zIndex: 50, transition: "width 0.2s ease", flexShrink: 0, overflow: "hidden",
       }}

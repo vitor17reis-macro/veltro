@@ -17,9 +17,9 @@ export const ToastProvider = ({ children }) => {
     }
   }, []);
 
-  const showToast = useCallback((message, type = "success", duration = 3500) => {
+  const showToast = useCallback((message, type = "success", duration = 3500, action = null) => {
     const id = ++idCounter;
-    setToasts(t => [...t, { id, message, type }]);
+    setToasts(t => [...t, { id, message, type, action }]);
     timers.current[id] = setTimeout(() => dismiss(id), duration);
     return id;
   }, [dismiss]);
@@ -45,7 +45,7 @@ function ToastContainer({ toasts, onDismiss }) {
 
   return (
     <div style={{
-      position: "fixed", bottom: 24, right: 24, zIndex: 9999,
+      position: "fixed", bottom: 76, right: 24, zIndex: 9999,
       display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-end",
       pointerEvents: "none",
     }}>
@@ -69,7 +69,30 @@ function ToastContainer({ toasts, onDismiss }) {
               background: `${c}20`, color: c, fontSize: 10, fontWeight: 800,
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>{ICONS[t.type] || ICONS.success}</span>
-            <span style={{ fontSize: 12, color: T.text || "#fff", lineHeight: 1.4 }}>{t.message}</span>
+            <span style={{ fontSize: 12, color: T.text || "#fff", lineHeight: 1.4, flex: 1 }}>{t.message}</span>
+            {t.action?.label && typeof t.action?.onClick === "function" && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  t.action.onClick();
+                  onDismiss(t.id);
+                }}
+                style={{
+                  background: "transparent",
+                  border: `1px solid ${c}55`,
+                  color: c,
+                  borderRadius: 6,
+                  padding: "3px 8px",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
           </div>
         );
       })}

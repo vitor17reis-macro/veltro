@@ -9,8 +9,8 @@
 
 :root {
   --grad-start: #ffffff;
-  --grad-end: #888888;
-  --scrollbar-thumb: #333;
+  --grad-end: #9ca3af;
+  --scrollbar-thumb: rgba(255,255,255,0.14);
 }
 
 body.theme-light {
@@ -23,9 +23,12 @@ body.theme-light {
 
 body, html { width: 100%; height: 100%; background: #000000; color: #ffffff; font-family: 'Inter', sans-serif; overflow: hidden; transition: background 0.15s ease; }
 .font-syne { font-family: 'Syne', sans-serif; }
+.tabular-nums { font-family: 'Inter', sans-serif; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+table, td, th, .money-blur { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 .text-gradient { color: var(--grad-start); background: none; -webkit-text-fill-color: currentColor; }
-::-webkit-scrollbar { width: 2px; height: 2px; }
-::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 2px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.28); }
 ::-webkit-scrollbar-track { background: transparent; }
 .bento-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; width: 100%; }
 
@@ -41,3 +44,38 @@ body, html { width: 100%; height: 100%; background: #000000; color: #ffffff; fon
 
 .money-blur { transition: filter 0.1s ease; }
 body.hide-values .money-blur { filter: blur(6px); user-select: none; }
+body.hide-values .recharts-yAxis .recharts-cartesian-axis-tick-value { filter: blur(5px); }
+
+.veltro-skeleton {
+  background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0.04) 75%);
+  background-size: 200% 100%;
+  animation: veltro-shimmer 1.4s ease-in-out infinite;
+}
+body.theme-light .veltro-skeleton {
+  background: linear-gradient(90deg, rgba(15,23,42,0.05) 25%, rgba(15,23,42,0.10) 50%, rgba(15,23,42,0.05) 75%);
+  background-size: 200% 100%;
+}
+@keyframes veltro-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.veltro-modal-backdrop {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: veltro-fade-in 0.15s ease-out;
+}
+.veltro-modal-panel {
+  animation: veltro-modal-in 0.15s ease-out;
+}
+@keyframes veltro-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes veltro-modal-in {
+  from { opacity: 0; transform: scale(0.98) translateY(4px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .veltro-skeleton, .veltro-modal-backdrop, .veltro-modal-panel { animation: none; }
+}

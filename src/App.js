@@ -16,6 +16,7 @@ import OnboardingTour from "./layout/OnboardingTour";
 import LockScreen from "./layout/LockScreen";
 import CopilotDrawer from "./components/CopilotDrawer";
 import ErrorBoundary from "./components/ErrorBoundary";
+import VeltroSkeleton from "./components/VeltroSkeleton";
 
 function AppLayout() {
   const { T, valoresEscondidos, toggleValoresEscondidos, preferencias } = useApp();
@@ -80,6 +81,7 @@ function AppLayout() {
 
   return (
     <div style={{ display: "flex", height: "100vh", width: "100vw", overflow: "hidden", background: T.bg }}>
+      <div style={{ position: "fixed", top: 0, left: 0, right: 0, height: 24, WebkitAppRegion: "drag", zIndex: 40, pointerEvents: "none" }} />
       <Sidebar />
       <div
         style={{
@@ -88,7 +90,17 @@ function AppLayout() {
       >
         <div key={location.pathname} className="page-transition">
           <ErrorBoundary key={location.pathname} onReset={() => navigate("/")}>
-            <Suspense fallback={<div style={{ padding: 40, color: T.textMuted, fontSize: 12 }}>A carregar módulo...</div>}>
+            <Suspense fallback={
+              <div style={{ padding: 36, display: "flex", flexDirection: "column", gap: 16 }}>
+                <VeltroSkeleton height={28} width={220} radius={10} />
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
+                  <VeltroSkeleton height={96} radius={16} />
+                  <VeltroSkeleton height={96} radius={16} />
+                  <VeltroSkeleton height={96} radius={16} />
+                </div>
+                <VeltroSkeleton height={240} radius={16} />
+              </div>
+            }>
               <Routes>
                 <Route path="/" element={<Home />} />
                 <Route path="/movimentos" element={<Movimentos />} />

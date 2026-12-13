@@ -716,6 +716,7 @@ function assertTrustedSender(event) {
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440, height: 900,
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 14 } } : {}),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
