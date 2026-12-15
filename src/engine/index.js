@@ -57,13 +57,16 @@ export function runPlan(cfg, realOverrides = null) {
     car_sub_hi = 0.60, car_sub_lo = 0.20, casa_sub_f4 = 1.00, casa_sub_f3 = 0.40,
     extraGoals = [], planStartYear = PLAN_START_YEAR, planStartMonth = PLAN_START_MONTH,
     f1_end_m = 0, f2_end_m = 0, f3_end_m = 0,
-    sal_novo = 0, sal_novo_inicio = "", sub_val = 0, sub_mes_1 = 7, sub_mes_2 = 12,
+    sal_novo = 0, sal_novo_inicio = "", salGrowthAnchorYm = "", sub_val = 0, sub_mes_1 = 7, sub_mes_2 = 12,
     birthYear = 0, horizonAge = 67,
   } = cfg;
 
   const MONTHS = birthYear > 0
     ? Math.max(120, Math.min(720, (birthYear + horizonAge - planStartYear) * 12 + (12 - planStartMonth + 1)))
     : 417;
+  const anchorMatch = /^(\d{4})-(\d{2})$/.exec(String(salGrowthAnchorYm || "").trim());
+  const anchorYr = anchorMatch ? Number(anchorMatch[1]) : null;
+  const anchorMo = anchorMatch ? Number(anchorMatch[2]) : null;
   const startOffset = planStartYear * 12 + (planStartMonth - 1);
   const defaultApr26 = planStartYear === 2026 && planStartMonth === 4;
   const cs_obj  = casa_v * casa_obj_pct;
@@ -94,12 +97,15 @@ export function runPlan(cfg, realOverrides = null) {
     const isSubMes = (mo === Number(sub_mes_1 || 7)) || (mo === Number(sub_mes_2 || 12));
     const isSub   = defaultApr26 ? (!(yr === 2026) && isSubMes) : ((!usarAno2026 || yr !== 2026) && isSubMes);
 
-    if(i>0 && (defaultApr26 ? (mo===4 && !(yr === 2026)) : (mo === planStartMonth))) base_sal *= (1+growForFase(prevFase));
+    const shouldGrow = anchorYr && anchorMo
+      ? (yr > anchorYr && mo === anchorMo)
+      : (defaultApr26 ? (mo === 4 && !(yr === 2026)) : (mo === planStartMonth));
+    if (i > 0 && shouldGrow) base_sal *= (1 + growForFase(prevFase));
     if (Number(sal_novo) > 0 && sal_novo_inicio && ym === sal_novo_inicio) {
       base_sal = Number(sal_novo);
     }
 
-    const svSub = Number(sub_val) > 0 ? Number(sub_val) : sal;
+    const svSub = Number(sub_val) > 0 ? Number(sub_val) : base_sal;
     const cur_sal = isSub ? base_sal + svSub : base_sal;
     const base    = base_sal;
 
@@ -289,6 +295,7 @@ export function runPlanWithRegimes(regimes, realOverrides = null) {
       car_f1 = 0.05, car_f2 = 0.10, casa_f1 = 0.05, casa_f2 = 0.10,
       car_sub_hi = 0.60, car_sub_lo = 0.20, casa_sub_f4 = 1.00, casa_sub_f3 = 0.40,
       extraGoals = [], f1_end_m = 0, f2_end_m = 0, f3_end_m = 0,
+      sal_novo = 0, sal_novo_inicio = "", sub_val = 0, sub_mes_1 = 7, sub_mes_2 = 12,
     } = cfg;
 
     const cs_obj = casa_v * casa_obj_pct;
@@ -299,13 +306,17 @@ export function runPlanWithRegimes(regimes, realOverrides = null) {
     const absMonth = startOffset + i;
     const yr = Math.floor(absMonth/12);
     const mo = ((absMonth % 12) + 12) % 12 + 1;
+    const ym = `${yr}-${String(mo).padStart(2, "0")}`;
     const is26  = yr === 2026 && usarAno2026 && numFases === 4;
-    const isJul = mo === 7;
-    const isDec = mo === 12;
-    const isSub = defaultApr26 ? (!(yr === 2026) && (isJul || isDec)) : ((!usarAno2026 || yr !== 2026) && (isJul || isDec));
+    const isSubMes = (mo === Number(sub_mes_1 || 7)) || (mo === Number(sub_mes_2 || 12));
+    const isSub = defaultApr26 ? (!(yr === 2026) && isSubMes) : ((!usarAno2026 || yr !== 2026) && isSubMes);
 
-    // Sem crescimento automático — o salário só muda quando entra um novo regime
-    const cur_sal = isSub ? base_sal + sal : base_sal;
+    if (Number(sal_novo) > 0 && sal_novo_inicio && ym === sal_novo_inicio) {
+      base_sal = Number(sal_novo);
+    }
+
+    const svSub = Number(sub_val) > 0 ? Number(sub_val) : base_sal;
+    const cur_sal = isSub ? base_sal + svSub : base_sal;
     const base = base_sal;
 
     let fmp = 0, carp = 0, casp = 0, fase = 1;
@@ -356,7 +367,7 @@ export function runPlanWithRegimes(regimes, realOverrides = null) {
     let acrp = m <= crypto_until_m ? crypto_m : 0;
 
     if (isSub) {
-      const sv = sal;
+      const sv = svSub;
       if (fm<fm_t)    afm  += sv*fm_sub;
       if (car<car_t)  acar += sv*((f3v||f4)?car_sub_hi:car_sub_lo);
       if (cas<cs_obj) { if(f4) acas+=sv*casa_sub_f4; else if(f3v) acas+=sv*casa_sub_f3; }

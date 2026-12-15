@@ -49,6 +49,21 @@ export function RegimeHistoryPanel({ paramHistory, currentParams, saveNewRegime,
                 </div>
               </div>
             ))}
+            {Number(currentParams?.sal_novo || 0) > 0 && currentParams?.sal_novo_inicio && (
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: `${cCyan}08`, border: `1px solid ${cCyan}35`, borderRadius: 10, padding: "10px 14px" }}>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: cCyan, textTransform: "uppercase" }}>📈 Alteração Salarial Agendada</div>
+                  <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>
+                    Desde {currentParams.sal_novo_inicio}
+                    {Number(currentParams?.sub_val || 0) > 0 ? ` · Subsídios ${ff(currentParams.sub_val)}` : ""} · Crescimento anual ancorado
+                  </div>
+                </div>
+                <div style={{ textAlign: "right" }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: cCyan, fontFamily: "'Syne',sans-serif" }}><span className="money-blur">{ff(currentParams.sal_novo)}</span>/mês</div>
+                  <div style={{ fontSize: 9, color: cSub }}>Ativo automaticamente no plano</div>
+                </div>
+              </div>
+            )}
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 14, alignItems: "end", paddingTop: 16, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
@@ -153,6 +168,8 @@ export function DecisionJournalCard({ decisionLog, savePlanConfig, T }) {
             const currSnap = item.snapshot;
             const fields = [
               { k: "sal", label: "Salário" },
+              { k: "sal_novo", label: "Novo Salário" },
+              { k: "sub_val", label: "Subsídios" },
               { k: "desp", label: "Despesas" },
               { k: "fm_t", label: "Meta FM" },
               { k: "car_t", label: "Meta Carro" },

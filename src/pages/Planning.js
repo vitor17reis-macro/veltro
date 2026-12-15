@@ -71,18 +71,30 @@ export default function Planning() {
   const savePlanWithLog = (payload) => {
     if (!savePlanConfig) return;
     const prevSnap = {
-      sal: Number(ctx.sal || 0),
+      sal: Number(planConfig?.sal ?? ctx.sal ?? 0),
+      sal_novo: Number(planConfig?.sal_novo || 0),
+      sal_novo_inicio: planConfig?.sal_novo_inicio ?? "",
+      salGrowthAnchorYm: planConfig?.salGrowthAnchorYm ?? "",
+      sub_val: Number(planConfig?.sub_val || 0),
+      sub_mes_1: Number(planConfig?.sub_mes_1 ?? 7),
+      sub_mes_2: Number(planConfig?.sub_mes_2 ?? 12),
       desp: Number(ctx.desp || 0),
       fm_t: Number(ctx.fm_t || 0),
       car_t: Number(ctx.car_t || 0),
-      cas_t: Number(ctx.cas_t || 0),
+      cas_t: Number(ctx.casa_v || 0),
     };
     const nextSnap = {
-      sal: Number(payload.sal ?? ctx.sal ?? 0),
+      sal: Number(payload.sal ?? planConfig?.sal ?? ctx.sal ?? 0),
+      sal_novo: Number(payload.sal_novo ?? planConfig?.sal_novo ?? 0),
+      sal_novo_inicio: payload.sal_novo_inicio ?? planConfig?.sal_novo_inicio ?? "",
+      salGrowthAnchorYm: payload.salGrowthAnchorYm ?? planConfig?.salGrowthAnchorYm ?? "",
+      sub_val: Number(payload.sub_val ?? planConfig?.sub_val ?? 0),
+      sub_mes_1: Number(payload.sub_mes_1 ?? planConfig?.sub_mes_1 ?? 7),
+      sub_mes_2: Number(payload.sub_mes_2 ?? planConfig?.sub_mes_2 ?? 12),
       desp: Number(payload.desp ?? ctx.desp ?? 0),
       fm_t: Number(payload.fm_t ?? ctx.fm_t ?? 0),
       car_t: Number(payload.car_t ?? ctx.car_t ?? 0),
-      cas_t: Number(payload.casa_v ?? ctx.cas_t ?? 0),
+      cas_t: Number(payload.casa_v ?? ctx.casa_v ?? 0),
     };
     const entry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -102,7 +114,7 @@ export default function Planning() {
   }));
   const [extraGoals, setExtraGoals] = useState(() => Array.isArray(ctx.extraGoals) ? ctx.extraGoals : []);
 
-  const [sal,        setSal]       = useState(ctx.sal        ?? 1250);
+  const [sal,        setSal]       = useState(planConfig?.sal ?? ctx.sal ?? 1250);
   const [desp,       setDesp]      = useState(ctx.desp       ?? 500);
   const [sp_pct,     setSpPct]     = useState(ctx.sp_pct     ?? 0.10);
   const [fm_t,       setFmT]       = useState(ctx.fm_t       ?? 15000);
@@ -146,7 +158,7 @@ export default function Planning() {
     setF2EndM(ctx.f2_end_m ?? 0);
     setF3EndM(ctx.f3_end_m ?? 0);
     setExtraGoals(Array.isArray(ctx.extraGoals) ? ctx.extraGoals : []);
-    setSal(ctx.sal ?? 1250);
+    setSal(planConfig?.sal ?? ctx.sal ?? 1250);
     setDesp(ctx.desp ?? 500);
     setSpPct(ctx.sp_pct ?? 0.10);
     setFmT(ctx.fm_t ?? 15000);
@@ -154,12 +166,18 @@ export default function Planning() {
     setCasaV(ctx.casa_v ?? 300000);
     setCryptoM(ctx.crypto_m ?? 250);
     setCryptoUntilM(ctx.crypto_until_m ?? 9);
+    setSalNovo(planConfig?.sal_novo ?? 0);
+    setSalNovoInicio(planConfig?.sal_novo_inicio ?? "");
+    setSalGrowthAnchorYm(planConfig?.salGrowthAnchorYm ?? "");
+    setSubVal(planConfig?.sub_val ?? 0);
+    setSubMes1(planConfig?.sub_mes_1 ?? 7);
+    setSubMes2(planConfig?.sub_mes_2 ?? 12);
     setGoalLabels({
       fm:  { nome: ctx.goalLabels?.fm?.nome  || "Fundo de Maneio",  icon: ctx.goalLabels?.fm?.icon  || "🛡️", ativo: (ctx.fm_t ?? 15000) > 0 },
       car: { nome: ctx.goalLabels?.car?.nome || "Poupança Veículo", icon: ctx.goalLabels?.car?.icon || "🚗", ativo: (ctx.car_t ?? 10000) > 0 },
       cas: { nome: ctx.goalLabels?.cas?.nome || "Entrada Imóvel",   icon: ctx.goalLabels?.cas?.icon || "🏡", ativo: (ctx.casa_v ?? 300000) > 0, modoDireto: !!ctx.goalLabels?.cas?.modoDireto },
     });
-  }, [ctx.planStartYear, ctx.planStartMonth, ctx.numFases, ctx.usarAno2026, ctx.f1_end_m, ctx.f2_end_m, ctx.f3_end_m, ctx.extraGoals, ctx.sal, ctx.desp, ctx.sp_pct, ctx.fm_t, ctx.car_t, ctx.casa_v, ctx.crypto_m, ctx.crypto_until_m, ctx.goalLabels]);
+  }, [ctx.planStartYear, ctx.planStartMonth, ctx.numFases, ctx.usarAno2026, ctx.f1_end_m, ctx.f2_end_m, ctx.f3_end_m, ctx.extraGoals, ctx.sal, ctx.desp, ctx.sp_pct, ctx.fm_t, ctx.car_t, ctx.casa_v, ctx.crypto_m, ctx.crypto_until_m, ctx.goalLabels, planConfig?.sal_novo, planConfig?.sal_novo_inicio, planConfig?.salGrowthAnchorYm, planConfig?.sub_val, planConfig?.sub_mes_1, planConfig?.sub_mes_2]);
 
   const location = useLocation();
   const [mainTab, setMainTab] = useState(location.state?.tab === "compare" ? "compare" : "plan");
@@ -169,6 +187,8 @@ export default function Planning() {
   const [activePhaseEdit, setActivePhaseEdit] = useState(1);
   const [sal_novo, setSalNovo] = useState(planConfig?.sal_novo ?? 0);
   const [sal_novo_inicio, setSalNovoInicio] = useState(planConfig?.sal_novo_inicio ?? "");
+  const [salGrowthAnchorYm, setSalGrowthAnchorYm] = useState(planConfig?.salGrowthAnchorYm ?? "");
+  const effectiveSalGrowthAnchorYm = salGrowthAnchorYm || (Number(sal_novo) > 0 && sal_novo_inicio ? sal_novo_inicio : "");
   const [sub_val, setSubVal] = useState(planConfig?.sub_val ?? 0);
   const [sub_mes_1, setSubMes1] = useState(planConfig?.sub_mes_1 ?? 7);
   const [sub_mes_2, setSubMes2] = useState(planConfig?.sub_mes_2 ?? 12);
@@ -201,8 +221,8 @@ export default function Planning() {
     fire_desp, fire_desp2, fm_f2_thresh, casa_obj_pct: effectiveCasaPct,
     car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3,
     ppr_m: 0, ppr_ret: 0.02,
-    sal_novo, sal_novo_inicio, sub_val, sub_mes_1, sub_mes_2,
-  }), [sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret, numFases, usarAno2026, planStartYear, planStartMonth, extraGoals, f1_end_m, f2_end_m, f3_end_m, effectiveFmT, effectiveCarT, effectiveCasaV, fm_26, fm_f1, fm_f2, fm_sub, ca_f3, cs_f3, cs_f4, fire_desp, fire_desp2, fm_f2_thresh, effectiveCasaPct, car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3, sal_novo, sal_novo_inicio, sub_val, sub_mes_1, sub_mes_2]);
+    sal_novo, sal_novo_inicio, salGrowthAnchorYm: effectiveSalGrowthAnchorYm, sub_val, sub_mes_1, sub_mes_2,
+  }), [sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret, numFases, usarAno2026, planStartYear, planStartMonth, extraGoals, f1_end_m, f2_end_m, f3_end_m, effectiveFmT, effectiveCarT, effectiveCasaV, fm_26, fm_f1, fm_f2, fm_sub, ca_f3, cs_f3, cs_f4, fire_desp, fire_desp2, fm_f2_thresh, effectiveCasaPct, car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3, sal_novo, sal_novo_inicio, effectiveSalGrowthAnchorYm, sub_val, sub_mes_1, sub_mes_2]);
 
   const planRealista = useMemo(() => runPlan({
     sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret,
@@ -211,8 +231,8 @@ export default function Planning() {
     fire_desp, fire_desp2, fm_f2_thresh, casa_obj_pct: effectiveCasaPct,
     car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3,
     ppr_m: 0, ppr_ret: 0.02,
-    sal_novo, sal_novo_inicio, sub_val, sub_mes_1, sub_mes_2,
-  }, accumRealData), [sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret, numFases, usarAno2026, planStartYear, planStartMonth, extraGoals, f1_end_m, f2_end_m, f3_end_m, effectiveFmT, effectiveCarT, effectiveCasaV, fm_26, fm_f1, fm_f2, fm_sub, ca_f3, cs_f3, cs_f4, fire_desp, fire_desp2, fm_f2_thresh, effectiveCasaPct, car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3, sal_novo, sal_novo_inicio, sub_val, sub_mes_1, sub_mes_2, accumRealData]);
+    sal_novo, sal_novo_inicio, salGrowthAnchorYm: effectiveSalGrowthAnchorYm, sub_val, sub_mes_1, sub_mes_2,
+  }, accumRealData), [sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret, numFases, usarAno2026, planStartYear, planStartMonth, extraGoals, f1_end_m, f2_end_m, f3_end_m, effectiveFmT, effectiveCarT, effectiveCasaV, fm_26, fm_f1, fm_f2, fm_sub, ca_f3, cs_f3, cs_f4, fire_desp, fire_desp2, fm_f2_thresh, effectiveCasaPct, car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3, sal_novo, sal_novo_inicio, effectiveSalGrowthAnchorYm, sub_val, sub_mes_1, sub_mes_2, accumRealData]);
 
   const yearlyData = useMemo(() => {
     const out = [];
@@ -649,6 +669,7 @@ export default function Planning() {
                       casa_v: effectiveCasaV, cs_f3, cs_f4,
                       fire_desp, fire_desp2, fm_f2_thresh, casa_obj_pct: effectiveCasaPct,
                       car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3,
+                      sal_novo, sal_novo_inicio, salGrowthAnchorYm: effectiveSalGrowthAnchorYm, sub_val, sub_mes_1, sub_mes_2,
                     })}
                   >
                     {saveStatus === "saving" ? "A guardar…" : saveStatus === "saved" ? "✓ Plano Oficial Guardado!" : "💾 Guardar como Meu Plano Oficial"}
@@ -1060,7 +1081,7 @@ export default function Planning() {
                       casa_v: effectiveCasaV, cs_f3, cs_f4,
                       fire_desp, fire_desp2, fm_f2_thresh, casa_obj_pct: effectiveCasaPct,
                       car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3,
-                      sal_novo, sal_novo_inicio, sub_val, sub_mes_1, sub_mes_2,
+                      sal_novo, sal_novo_inicio, salGrowthAnchorYm: effectiveSalGrowthAnchorYm, sub_val, sub_mes_1, sub_mes_2,
                     })}
                   >
                     {saveStatus === "saving" ? "A guardar…" : saveStatus === "saved" ? "✓ Guardado!" : "💾 Guardar Plano Oficial"}
@@ -1153,7 +1174,7 @@ export default function Planning() {
 
           <RegimeHistoryPanel
             paramHistory={paramHistory}
-            currentParams={{ planStartYear, planStartMonth, numFases, usarAno2026, f1_end_m, f2_end_m, f3_end_m, extraGoals, sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret, fm_t: effectiveFmT, fm_26, fm_f1, fm_f2, fm_sub, car_t: effectiveCarT, ca_f3, casa_v: effectiveCasaV, cs_f3, cs_f4, fire_desp, fire_desp2, fm_f2_thresh, casa_obj_pct: effectiveCasaPct, car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3, ppr_m: 0, ppr_ret: 0.02 }}
+            currentParams={{ planStartYear, planStartMonth, numFases, usarAno2026, f1_end_m, f2_end_m, f3_end_m, extraGoals, sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret, fm_t: effectiveFmT, fm_26, fm_f1, fm_f2, fm_sub, car_t: effectiveCarT, ca_f3, casa_v: effectiveCasaV, cs_f3, cs_f4, fire_desp, fire_desp2, fm_f2_thresh, casa_obj_pct: effectiveCasaPct, car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3, sal_novo, sal_novo_inicio, salGrowthAnchorYm: effectiveSalGrowthAnchorYm, sub_val, sub_mes_1, sub_mes_2, ppr_m: 0, ppr_ret: 0.02 }}
             saveNewRegime={saveNewRegime}
             saveStatus={saveStatus}
             T={T}

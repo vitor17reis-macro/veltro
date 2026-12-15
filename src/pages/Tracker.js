@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { resolveTrackerBucket } from "../utils/trackerSync";
 import { useApp } from "../context/AppContext";
 import { ff, ff2, pp, mLabel } from "../engine";
 import makeTheme from "../theme";
@@ -239,11 +240,12 @@ export default function Tracker() {
     }
     window.electronAPI.cashboardLoad().then((res) => {
       if (cancelled) return;
-      const bucket = res?.byPlanM?.[viewM];
-      if (!bucket || !bucket.txCount) {
+      const resolved = resolveTrackerBucket(res, viewM, p?.planStartYear, p?.planStartMonth);
+      if (!resolved) {
         setPendingSync(null);
         return;
       }
+      const { bucket } = resolved;
       const differs = mesVazio ||
         Number(rv.sal_real || 0) !== Number(bucket.sal_real || 0) ||
         Number(rv.d_renda || 0) !== Number(bucket.d_renda || 0) ||
@@ -307,20 +309,13 @@ export default function Tracker() {
         showToast(`🔒 ${mLabel(viewM)} já está fechado (LOCKED). Clica primeiro em "Auditado (Reabrir)" se quiseres resincronizar este mês.`, "info");
         return;
       }
-      let bucket = res?.byPlanM?.[viewM];
-      let originLabel = mLabel(viewM);
-      if (!bucket) {
-        const ymKeys = Object.keys(res?.byYearMonth || {}).sort();
-        if (ymKeys.length > 0) {
-          const latestYm = ymKeys[ymKeys.length - 1];
-          bucket = res.byYearMonth[latestYm];
-          originLabel = latestYm;
-        }
-      }
-      if (!bucket || !bucket.txCount) {
+      const resolved = resolveTrackerBucket(res, viewM, p?.planStartYear, p?.planStartMonth);
+      if (!resolved) {
         showToast("Sem movimentos encontrados no CashBoard para este mês", "info");
         return;
       }
+      const bucket = resolved.bucket;
+      const originLabel = resolved.originLabel || mLabel(viewM);
       keysToSync.forEach(k => {
         if (bucket[k] !== undefined) updateReal(viewM, k, bucket[k]);
       });

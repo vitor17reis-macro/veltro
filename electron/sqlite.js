@@ -22,7 +22,9 @@ function mapInvestmentToTrackerBucket(catName = '', accName = '', toAccName = ''
   return 'sp';
 }
 
-function computeCashboardAggregates(accounts, categories, transactions) {
+function computeCashboardAggregates(accounts, categories, transactions, options = {}) {
+  const planStartYear = Number(options.planStartYear) || 2026;
+  const planStartMonth = Number(options.planStartMonth) || 4;
   const catMap = new Map(categories.map((c) => [c.id, c]));
   const accMap = new Map(accounts.map((a) => [a.id, a]));
   const byPlanM = {};
@@ -30,15 +32,14 @@ function computeCashboardAggregates(accounts, categories, transactions) {
   const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
 
   for (const tx of transactions) {
-    if (!tx.date || tx.date.length < 7) continue;
-    const ym = tx.date.slice(0, 7);
-    const [yrStr, moStr] = ym.split('-');
-    const yr = Number(yrStr);
-    const mo = Number(moStr);
-    if (!yr || !mo) continue;
+    const match = /^(\d{4})-(\d{1,2})/.exec(String(tx.date || ''));
+    if (!match) continue;
+    const yr = Number(match[1]);
+    const mo = Number(match[2]);
+    if (!yr || mo < 1 || mo > 12) continue;
+    const ym = `${yr}-${String(mo).padStart(2, '0')}`;
 
-    // Mês 1 do plano = Abril 2026
-    const planM = (yr - 2026) * 12 + (mo - 4) + 1;
+    const planM = (yr - planStartYear) * 12 + (mo - planStartMonth) + 1;
     const catObj = catMap.get(tx.category);
     const catName = catObj ? catObj.name : (tx.category || '');
     const accName = accMap.get(tx.account_id)?.name || '';

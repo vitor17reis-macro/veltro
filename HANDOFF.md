@@ -1,3 +1,61 @@
+Última atualização: 2026-12-15 - Correção sincronização Tracker/SQLite, âncora de crescimento salarial (`salGrowthAnchorYm`), `sal` dinâmico em `AppContext`, histórico de versões em Configurações e rebuild `.dmg` (87/87 testes).
+
+# HANDOFF — Veltro Pro (Sessão Atual)
+
+## 1. OBJETIVO
+Manter e evoluir o **Veltro Pro** (`/Users/vitorreis/Documents/VeltroPRO`), app desktop macOS/Windows de finanças pessoais (Electron + React + Vite 8 + SQLite encriptado AES-256-GCM), garantindo zero regressões, UI consistente e instalador `.dmg` funcional ligado ao `userData` do utilizador.
+
+## 2. ESTADO ATUAL
+- **Feito e a funcionar (publicado em `origin/main` até commit `bda0f58`):**
+  - Dropdowns unificados em `DarkDropdown` (`src/components/DarkDropdown.js`); `VeltroSelect.js` removido.
+  - SQLite migrado de `/usr/bin/sqlite3` CLI para `node:sqlite` nativo (`DatabaseSync`) com `PRAGMA journal_mode = WAL`, `busy_timeout = 5000` e `wal_checkpoint(TRUNCATE)` antes da encriptação.
+  - Estado de `dados.json` unificado na tabela `kv_store` em SQLite com migração automática e backup `dados.json.pre-sqlite.bak`.
+  - Polimento UI/UX: contraste WCAG AA, `tabular-nums`, `<VeltroChartTooltip />`, `<VeltroEmptyState />`, `<VeltroSkeleton />`, `Sidebar.js` com indicador ativo + tooltips + atalhos (`⌘1`–`⌘7`, `⌘P`), `titleBarStyle: 'hiddenInset'` no macOS, 6 opções de tipo de letra em Configurações (`--app-font` / `--app-font-heading`).
+  - `Heatmap` em `PortfolioCharts.js` refeito em grelha responsiva; `calcPlanAccuracy` em `src/engine/index.js` corrigido para comparar aporte mensal real (`>= 95%`).
+  - `package.json` inclui `electron/**/*` no `app.asar`; `electron.js` usa `app.getPath('userData')` (`~/Library/Application Support/veltro-pro/`) quando empacotado.
+  - Novo `.dmg` gerado em `dist/Veltro Pro-1.0.0.dmg` e `dados.json` copiado para `~/Library/Application Support/veltro-pro/dados.json`.
+  - Suíte `npm test` (**87/87**), `npm run build` e `npm run test:e2e` (**1/1**, 7 rotas + `pageerror` + `Control+H`/`K`) a passar.
+  - Sincronização Tracker/SQLite (`src/utils/trackerSync.js`, `electron/sqlite.js`), âncora de crescimento salarial (`salGrowthAnchorYm` em `src/engine/index.js` + `Planning.js`), `sal` dinâmico em `AppContext.js`, histórico de versões de parâmetros em `Configuracoes.js` e exibição de alteração salarial agendada em `PlanningPanels.js`.
+- **A meio / Em falta:** Nenhuma tarefa técnica pendente; apenas acompanhamento futuro se o utilizador quiser publicar Release no GitHub ou ajustar parâmetros salariais em Janeiro 2027.
+
+## 3. DECISÕES TOMADAS
+- **Reajustes cirúrgicos em vez de redesign total:** Preserva o fluxo `2.º Movimentos → 3.º Auditoria → 4.º Portfólio` e zero regressões em `Home.js`.
+- **`userData` quando empacotado (`app.isPackaged`):** `dados.json` e `backups/` ficam em `~/Library/Application Support/veltro-pro/`; em modo dev/local mantêm-se na raiz do projeto.
+- **Crescimento salarial anual:** O motor aplica `+2%` no mês de aniversário (`mo === 4` / `planStartMonth`) sobre `base_sal`; para não aplicar `+2%` em 2027 após atualização salarial em Janeiro, o utilizador deve pôr `0%` nessa fase durante 2027.
+
+## 4. TENTADO E FALHOU
+- `Meta+h` no Playwright macOS é intercetado pelo sistema operativo (Hide App) — usar `Control+h` nos testes E2E.
+- `app.getPath('userData')` resolve para `veltro-pro` (campo `name` de `package.json`), não `Veltro Pro`.
+- Sem `"electron/**/*"` em `build.files` do `package.json`, o `.dmg` falha no arranque com `Cannot find module './electron/market'`.
+
+## 5. CONTEXTO TÉCNICO
+- **Stack:** Electron 45.3.4, React 18.3.1, Vite 8.4.2, Node `v22.18.0` (`node:sqlite`), Playwright 1.66.0.
+- **Comandos:** `npm test` (81 testes), `npx tsc --noEmit`, `npm run build`, `npm run test:e2e`, `npm run dist:mac`.
+- **Ficheiros principais:** `electron.js`, `electron/sqlite.js`, `package.json`, `src/App.js`, `src/index.css`, `src/theme/index.js`, `src/layout/Sidebar.js`, `src/pages/Configuracoes.js`, `src/pages/PortfolioCharts.js`, `src/engine/index.js`, `tests/e2e/electron-smoke.spec.js`.
+
+## 6. TRECHOS CRÍTICOS
+- `electron.js`: `USER_DATA_DIR` (`app.isPackaged ? app.getPath('userData') : __dirname`), `openSqliteDb`, `sqliteQueryJson`, `sqliteExec`.
+- `src/engine/index.js`: linhas 97-100 (crescimento salarial) e 1950-1967 (`calcPlanAccuracy`).
+
+## 7. PREFERÊNCIAS E REGRAS
+- Idioma: **Português Europeu (pt-PT)**.
+- Zero dados pessoais no repositório (`dados.json`, `*.db`, `*.enc`, `backups/` no `.gitignore`).
+- Custo zero (sem certificados pagos Apple/Windows).
+
+## 8. PROBLEMAS EM ABERTO
+- Usar apenas a app instalada (`/Applications/Veltro Pro.app`) no dia-a-dia para não divergir `~/Library/Application Support/veltro-pro/dados.json` do `dados.json` da pasta do projeto (o SQLite `~/.cashboard/cashboard.db.enc` é partilhado).
+
+## 9. PRÓXIMOS PASSOS
+1. Confirmar `git status` limpo em `/Users/vitorreis/Documents/VeltroPRO`.
+2. Aguardar próximo pedido do utilizador (ex.: ajuste de parâmetros em Janeiro 2027, novas funcionalidades ou GitHub Release).
+
+## 10. ACESSOS E PERMISSÕES
+- `npm run build`, `npm run test:e2e`, `npm run dist:mac`, `git commit`/`push` e cópias para `~/Library/Application Support/` requerem `BypassSandbox: true`.
+
+---
+
+# Histórico Anterior
+
 # HANDOFF — Veltro Pro
 
 ## 1. Objetivo Atual

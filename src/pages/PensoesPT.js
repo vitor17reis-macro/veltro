@@ -542,7 +542,20 @@ export default function PensoesPT() {
     numFases: cfg?.numFases ?? ctx.numFases ?? 4,
     usarAno2026: cfg?.usarAno2026 ?? ctx.usarAno2026 ?? true,
     extraGoals: cfg?.extraGoals ?? ctx.extraGoals ?? [],
-  }), [cfg, ctx.numFases, ctx.usarAno2026, ctx.extraGoals]);
+    planStartYear: cfg?.planStartYear ?? ctx.planStartYear ?? 2026,
+    planStartMonth: cfg?.planStartMonth ?? ctx.planStartMonth ?? 4,
+    f1_end_m: cfg?.f1_end_m ?? ctx.f1_end_m ?? 0,
+    f2_end_m: cfg?.f2_end_m ?? ctx.f2_end_m ?? 0,
+    f3_end_m: cfg?.f3_end_m ?? ctx.f3_end_m ?? 0,
+    crypto_until_m: cfg?.crypto_until_m ?? 9,
+    crypto_ret: cfg?.crypto_ret ?? 0,
+    sal_novo: cfg?.sal_novo ?? 0,
+    sal_novo_inicio: cfg?.sal_novo_inicio ?? "",
+    salGrowthAnchorYm: cfg?.salGrowthAnchorYm ?? "",
+    sub_val: cfg?.sub_val ?? 0,
+    sub_mes_1: cfg?.sub_mes_1 ?? 7,
+    sub_mes_2: cfg?.sub_mes_2 ?? 12,
+  }), [cfg, ctx.numFases, ctx.usarAno2026, ctx.extraGoals, ctx.planStartYear, ctx.planStartMonth, ctx.f1_end_m, ctx.f2_end_m, ctx.f3_end_m]);
 
   return (
     <div style={{ padding: `${T.sp(28)}px ${T.sp(36)}px`, maxWidth: 1480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 22 }}>

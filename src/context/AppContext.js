@@ -183,6 +183,12 @@ export const AppProvider = ({ children }) => {
             f1_end_m: cfg.f1_end_m ?? 0,
             f2_end_m: cfg.f2_end_m ?? 0,
             f3_end_m: cfg.f3_end_m ?? 0,
+            sal_novo: cfg.sal_novo ?? 0,
+            sal_novo_inicio: cfg.sal_novo_inicio ?? "",
+            salGrowthAnchorYm: cfg.salGrowthAnchorYm ?? "",
+            sub_val: cfg.sub_val ?? 0,
+            sub_mes_1: cfg.sub_mes_1 ?? 7,
+            sub_mes_2: cfg.sub_mes_2 ?? 12,
             ...r.params,
             fromMonth: r.planMonthFrom || 1,
           }))
@@ -196,7 +202,11 @@ export const AppProvider = ({ children }) => {
     const realData = realDataOverride || raw.realData || {};
     const realKeys  = Object.keys(realData).map(Number).sort((a, b) => a - b);
 
-    const sal   = cfg.sal;
+    const nowDate = new Date();
+    const curPlanMonth = plan?.monthly?.find(
+      (m) => m.yr === nowDate.getFullYear() && m.mo === nowDate.getMonth() + 1
+    );
+    const sal   = curPlanMonth?.base ?? cfg.sal;
     const desp  = cfg.desp;
     const fm_t  = cfg.fm_t;
     const car_t = cfg.car_t;
@@ -513,6 +523,8 @@ export const AppProvider = ({ children }) => {
       paramHistory,
       regimes,
       currentRegimeCfg: cfg,
+      cfg,
+      planConfig: cfg,
       realKeys,
       sal, desp, fm_t, car_t, casa_v,
       healthScore,
