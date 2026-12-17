@@ -1038,20 +1038,19 @@ export default function Movimentos() {
                       showToast("Conta não encontrada", "error");
                       return;
                     }
-                    const r1 = await window.electronAPI?.cashboardSaveAccount({ ...fromAcc, balance: Number(fromAcc.balance || 0) - amt });
-                    const r2 = await window.electronAPI?.cashboardSaveAccount({ ...toAcc, balance: Number(toAcc.balance || 0) + amt });
-                    if (r1?.ok === false || r2?.ok === false) {
-                      showToast("Erro ao transferir entre contas", "error");
-                      return;
-                    }
-                    await window.electronAPI?.cashboardAddTx({
+                    const txRes = await window.electronAPI?.cashboardAddTx({
                       type: "transfer",
                       amount: amt,
                       description: `Transferência: ${fromAcc.name} → ${toAcc.name}`,
                       category: "Transfer",
                       account_id: fromAcc.id,
+                      to_account_id: toAcc.id,
                       date: new Date().toISOString().slice(0, 10),
                     });
+                    if (txRes?.ok === false) {
+                      showToast("Erro ao transferir entre contas", "error");
+                      return;
+                    }
                     formEl?.reset();
                     showToast(`✓ Transferido ${ff(amt)} de ${fromAcc.name} para ${toAcc.name}`, "success");
                     loadCashboard();
