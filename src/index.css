@@ -8,34 +8,100 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
+  --v-bg: #0a0b0d;
+  --v-bg-card: #131417;
+  --v-bg-card-alt: #0f1012;
+  --v-bg-elevated: #181a1f;
+  --v-bg-hover: #1c1e24;
+  --v-bg-input: #15161b;
+  --v-border: #26282e;
+  --v-border-subtle: rgba(255,255,255,0.06);
+  --v-border-hover: #3e424c;
+  --v-text: #ffffff;
+  --v-text-sub: #9ca3af;
+  --v-text-muted: #71717a;
+  --v-accent: #22d3ee;
+  --v-accent-soft: rgba(34,211,238,0.1);
+  --v-accent-border: rgba(34,211,238,0.28);
+  --v-radius: 20px;
+  --v-radius-tile: 12px;
+  --v-radius-sm: 10px;
+  --v-shadow: inset 0 1px 0 rgba(255,255,255,0.045), 0 4px 18px rgba(0,0,0,0.22);
+  --v-shadow-hover: inset 0 1px 0 rgba(255,255,255,0.08), 0 12px 28px rgba(0,0,0,0.38);
+  --v-glass-bg: rgba(14,16,22,0.88);
+  --v-card-bg: #131417;
+  --v-card-border: #26282e;
+  --v-card-shadow: inset 0 1px 0 rgba(255,255,255,0.045), 0 4px 18px rgba(0,0,0,0.22);
+  --v-card-blur: none;
+  --v-font-display: 'Syne', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --v-font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --v-font-num: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --v-num-tracking: -0.025em;
   --grad-start: #ffffff;
   --grad-end: #9ca3af;
   --scrollbar-thumb: rgba(255,255,255,0.14);
-  --app-font: 'Inter', sans-serif;
-  --app-font-heading: 'Syne', sans-serif;
+  --app-font: var(--v-font-ui);
+  --app-font-heading: var(--v-font-display);
 }
 
 body.theme-light {
-  background: #f4f6f9;
-  color: #0f172a;
-  --grad-start: #0f172a;
-  --grad-end: #475569;
-  --scrollbar-thumb: #cbd5e1;
+  background: var(--v-bg, #f4f6f9);
+  color: var(--v-text, #0f172a);
 }
 
-body, html { width: 100%; height: 100%; background: #000000; color: #ffffff; font-family: var(--app-font); overflow: hidden; transition: background 0.15s ease; }
+body, html {
+  width: 100%;
+  height: 100%;
+  background: var(--v-bg, #0a0b0d);
+  color: var(--v-text, #ffffff);
+  font-family: var(--v-font-ui);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
 button, input, select, textarea { font-family: inherit; }
-.font-syne { font-family: var(--app-font-heading); }
-.tabular-nums { font-family: var(--app-font); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
-table, td, th, .money-blur { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--v-accent);
+  outline-offset: 2px;
+}
+
+/* Tipografia global unificada — obedece ao preset escolhido em Configurações */
+.font-syne, .v-display {
+  font-family: var(--v-font-display);
+}
+.v-num, .num-tabular, .tabular-nums {
+  font-family: var(--v-font-num);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  letter-spacing: var(--v-num-tracking, -0.025em);
+}
+table, td, th, .money-blur {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
 .text-gradient { color: var(--grad-start); background: none; -webkit-text-fill-color: currentColor; }
+
+/* Card global — obedece a cardStyle (Elevado | Plano | Vidro) */
+.veltro-card {
+  background: var(--v-card-bg);
+  border: 1px solid var(--v-card-border);
+  border-radius: var(--v-radius);
+  box-shadow: var(--v-card-shadow);
+  backdrop-filter: var(--v-card-blur);
+  -webkit-backdrop-filter: var(--v-card-blur);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.28); }
+::-webkit-scrollbar-thumb:hover { background: var(--v-border-hover); }
 ::-webkit-scrollbar-track { background: transparent; }
+
 .bento-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; width: 100%; }
 
-.page-transition { animation: page-fade-in 0.2s ease-out; padding-bottom: 72px; }
+.page-transition { animation: page-fade-in 0.2s cubic-bezier(0.22, 1, 0.36, 1); padding-bottom: 72px; }
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 @keyframes page-fade-in {
   from { opacity: 0; transform: translateY(6px); }
@@ -64,12 +130,12 @@ body.theme-light .veltro-skeleton {
 }
 
 .veltro-modal-backdrop {
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   animation: veltro-fade-in 0.15s ease-out;
 }
 .veltro-modal-panel {
-  animation: veltro-modal-in 0.15s ease-out;
+  animation: veltro-modal-in 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @keyframes veltro-fade-in {
   from { opacity: 0; }

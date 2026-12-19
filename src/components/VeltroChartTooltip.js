@@ -2,8 +2,8 @@ import React from "react";
 import { useApp } from "../context/AppContext";
 
 /**
- * Tooltip unificado para gráficos Recharts com vidro fosco,
- * alinhamento tabular e suporte automático ao modo privacidade.
+ * Tooltip institucional unificado para gráficos Recharts:
+ * vidro fosco, cantos concêntricos, tipografia tabular (.v-num) e modo privacidade.
  */
 export default function VeltroChartTooltip({
   active,
@@ -20,36 +20,42 @@ export default function VeltroChartTooltip({
   return (
     <div
       style={{
-        background: T.isDark ? "rgba(15, 16, 19, 0.92)" : "rgba(255, 255, 255, 0.95)",
-        backdropFilter: "blur(8px)",
-        WebkitBackdropFilter: "blur(8px)",
-        border: `1px solid ${T.isDark ? "rgba(255,255,255,0.1)" : T.border}`,
-        borderRadius: 12,
+        background: T.isDark ? "rgba(15, 17, 22, 0.92)" : "rgba(255, 255, 255, 0.96)",
+        backdropFilter: "blur(12px)",
+        WebkitBackdropFilter: "blur(12px)",
+        border: `1px solid ${T.isDark ? "rgba(255,255,255,0.12)" : T.border}`,
+        borderRadius: T.radiusTile || 12,
         padding: "10px 14px",
-        boxShadow: "0 12px 28px rgba(0,0,0,0.35)",
-        minWidth: 160,
+        boxShadow: T.isDark
+          ? "inset 0 1px 0 rgba(255,255,255,0.06), 0 14px 32px rgba(0,0,0,0.45)"
+          : "0 10px 26px rgba(15,23,42,0.12)",
+        minWidth: 168,
       }}
     >
-      {formattedLabel !== undefined && formattedLabel !== null && (
+      {formattedLabel !== undefined && formattedLabel !== null && formattedLabel !== "" && (
         <div
           style={{
-            fontSize: 11,
+            fontSize: 10,
             fontWeight: 700,
             color: T.textSub,
-            marginBottom: 6,
-            letterSpacing: "0.02em",
+            textTransform: "uppercase",
+            letterSpacing: "0.08em",
+            marginBottom: 8,
+            paddingBottom: 6,
+            borderBottom: `1px solid ${T.borderSubtle || T.border}`,
           }}
         >
           {formattedLabel}
         </div>
       )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
         {payload.map((entry, idx) => {
           const val = valueFormatter
             ? valueFormatter(entry.value, entry.name, entry)
             : typeof entry.value === "number"
               ? `€${entry.value.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
               : entry.value;
+          const dotColor = entry.color || entry.stroke || T.accent || T.cyan;
           return (
             <div
               key={`${entry.dataKey || entry.name || idx}`}
@@ -57,25 +63,26 @@ export default function VeltroChartTooltip({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                gap: 14,
+                gap: 16,
                 fontSize: 12,
               }}
             >
-              <span style={{ display: "flex", alignItems: "center", gap: 6, color: T.textSub }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 7, color: T.textSub, fontWeight: 500 }}>
                 <span
                   style={{
-                    width: 8,
-                    height: 8,
+                    width: 7,
+                    height: 7,
                     borderRadius: "50%",
-                    background: entry.color || T.cyan,
+                    background: dotColor,
+                    boxShadow: `0 0 8px ${dotColor}80`,
                     flexShrink: 0,
                   }}
                 />
                 {entry.name}
               </span>
               <span
-                className="tabular-nums money-blur"
-                style={{ fontWeight: 700, color: T.text }}
+                className="v-num money-blur"
+                style={{ fontWeight: 700, color: T.text, fontSize: 12 }}
               >
                 {val}
               </span>

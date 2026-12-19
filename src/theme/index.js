@@ -1,47 +1,107 @@
-// ─── CashBoard Design System ───────────────────────────────────────────────
-// Fonte única de verdade para cor, espaçamento e raio em toda a app.
-// Import: import { T } from "../theme"  (ou via useApp() -> T, já exposto no contexto)
-// makeTheme(dark) aceita um boolean; default true (escuro, tema original).
+// ─── Veltro Pro Design System v3 ────────────────────────────────────────────
+// Fonte única de verdade para cor, tipografia, geometria concêntrica, cards e presets.
+// Import: import { T, makeTheme, THEME_PRESETS, ACCENT_PRESETS, RADIUS_PRESETS, FONT_PRESETS, CARD_STYLE_PRESETS, applyThemeCssVars } from "../theme"
 
-const SURFACE_DARK = {
-  bg: "#0a0b0d",
-  bgCard: "#131417",
-  bgCardAlt: "#0f1012",
-  bgElevated: "#18191d",
-  bgHover: "#1c1d21",
-  bgInput: "#15161a",
-  border: "#2a2c30",
-  borderSubtle: "rgba(255,255,255,0.06)",
-  borderHover: "#454850",
+export const THEME_PRESETS = {
+  obsidian: {
+    id: "obsidian",
+    label: "Obsidian",
+    desc: "Escuro puro original, contraste nítido",
+    dark: true,
+    defaultAccent: "cyan",
+    surface: {
+      bg: "#0a0b0d",
+      bgCard: "#131417",
+      bgCardAlt: "#0f1012",
+      bgElevated: "#181a1f",
+      bgHover: "#1c1e24",
+      bgInput: "#15161b",
+      border: "#26282e",
+      borderSubtle: "rgba(255,255,255,0.06)",
+      borderHover: "#3e424c",
+    },
+    text: {
+      text: "#ffffff",
+      textSub: "#9ca3af",
+      textMuted: "#71717a",
+      textFaint: "#4b5563",
+    },
+  },
+  midnight: {
+    id: "midnight",
+    label: "Midnight Slate",
+    desc: "Azul-ardósia profundo estilo fintech",
+    dark: true,
+    defaultAccent: "cyan",
+    surface: {
+      bg: "#080c14",
+      bgCard: "#101726",
+      bgCardAlt: "#0c121e",
+      bgElevated: "#162033",
+      bgHover: "#1b273e",
+      bgInput: "#121a2b",
+      border: "#23304a",
+      borderSubtle: "rgba(148,163,184,0.09)",
+      borderHover: "#384b6e",
+    },
+    text: {
+      text: "#f8fafc",
+      textSub: "#94a3b8",
+      textMuted: "#64748b",
+      textFaint: "#475569",
+    },
+  },
+  emerald: {
+    id: "emerald",
+    label: "Emerald Private",
+    desc: "Grafite neutro com toque private banking",
+    dark: true,
+    defaultAccent: "green",
+    surface: {
+      bg: "#090c0b",
+      bgCard: "#111614",
+      bgCardAlt: "#0d1110",
+      bgElevated: "#171f1c",
+      bgHover: "#1c2622",
+      bgInput: "#131917",
+      border: "#22302b",
+      borderSubtle: "rgba(167,243,208,0.07)",
+      borderHover: "#344941",
+    },
+    text: {
+      text: "#f4faf7",
+      textSub: "#9cb0a7",
+      textMuted: "#6b7f76",
+      textFaint: "#465850",
+    },
+  },
+  nordic: {
+    id: "nordic",
+    label: "Nordic Light",
+    desc: "Claro limpo com elevação suave",
+    dark: false,
+    defaultAccent: "cyan",
+    surface: {
+      bg: "#f4f6f9",
+      bgCard: "#ffffff",
+      bgCardAlt: "#f8fafc",
+      bgElevated: "#ffffff",
+      bgHover: "#eef2f6",
+      bgInput: "#f1f5f9",
+      border: "#e2e8f0",
+      borderSubtle: "rgba(15,23,42,0.06)",
+      borderHover: "#cbd5e1",
+    },
+    text: {
+      text: "#0f172a",
+      textSub: "#475569",
+      textMuted: "#64748b",
+      textFaint: "#94a3b8",
+    },
+  },
 };
 
-const TEXT_DARK = {
-  text: "#ffffff",
-  textSub: "#9ca3af",
-  textMuted: "#71717a",
-  textFaint: "#4b5563",
-};
-
-const SURFACE_LIGHT = {
-  bg: "#f4f6f9",
-  bgCard: "#ffffff",
-  bgCardAlt: "#f8fafc",
-  bgElevated: "#ffffff",
-  bgHover: "#eef2f6",
-  bgInput: "#f1f5f9",
-  border: "#e2e8f0",
-  borderSubtle: "rgba(15,23,42,0.06)",
-  borderHover: "#cbd5e1",
-};
-
-const TEXT_LIGHT = {
-  text: "#0f172a",
-  textSub: "#475569",
-  textMuted: "#64748b",
-  textFaint: "#94a3b8",
-};
-
-const ACCENT = {
+const ACCENT_LIGHT = {
   cyan: "#0e7d92",
   violet: "#6d28d9",
   green: "#0a8f68",
@@ -61,29 +121,137 @@ const ACCENT_DARK = {
   teal: "#2dd4bf",
 };
 
-const RADIUS = {
-  radius: 20,
-  radiusSm: 12,
-  radiusLg: 28,
-  radiusXl: 32,
+export const ACCENT_PRESETS = [
+  { id: "cyan",   label: "Ciano",     dark: ACCENT_DARK.cyan,   light: ACCENT_LIGHT.cyan },
+  { id: "violet", label: "Violeta",   dark: ACCENT_DARK.violet, light: ACCENT_LIGHT.violet },
+  { id: "green",  label: "Esmeralda", dark: ACCENT_DARK.green,  light: ACCENT_LIGHT.green },
+  { id: "amber",  label: "Âmbar",     dark: ACCENT_DARK.amber,  light: ACCENT_LIGHT.amber },
+  { id: "rose",   label: "Carmim",    dark: ACCENT_DARK.rose,   light: ACCENT_LIGHT.rose },
+];
+
+export const RADIUS_PRESETS = {
+  soft: {
+    id: "soft",
+    label: "Suave",
+    radius: 20,
+    radiusTile: 12,
+    radiusSm: 10,
+    radiusLg: 26,
+    radiusXl: 32,
+  },
+  sharp: {
+    id: "sharp",
+    label: "Preciso",
+    radius: 12,
+    radiusTile: 8,
+    radiusSm: 6,
+    radiusLg: 16,
+    radiusXl: 20,
+  },
 };
 
-// ── Tokens de espaçamento ────────────────────────────────────────────────────
-// Escala "normal" (default) vs "compacta" (~60% dos valores), usada pelo modo
-// de densidade ajustável (#34). Todos os componentes que quiserem suportar o
-// modo compacto devem ler destes tokens em vez de usar px hardcoded.
+export const FONT_FAMILIES = {
+  inter:   { id: "inter",   ui: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif", display: "'Syne', 'Inter', sans-serif" },
+  system:  { id: "system",  ui: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif", display: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif" },
+  mono:    { id: "mono",    ui: "ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace", display: "ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace" },
+  syne:    { id: "syne",    ui: "'Syne', 'Inter', sans-serif", display: "'Syne', 'Inter', sans-serif" },
+  serif:   { id: "serif",   ui: "Georgia, 'Times New Roman', serif", display: "Georgia, 'Times New Roman', serif" },
+  rounded: { id: "rounded", ui: "ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', sans-serif", display: "ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', sans-serif" },
+};
+
+export const FONT_PRESETS = {
+  editorial: {
+    id: "editorial",
+    label: "Editorial Pro",
+    desc: "Inter nos números e UI · Syne nos títulos",
+    display: "'Syne', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    ui: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    num: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    numTracking: "-0.025em",
+  },
+  clean: {
+    id: "clean",
+    label: "Institucional Clean",
+    desc: "Inter geométrica uniforme em toda a app",
+    display: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    ui: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    num: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    numTracking: "-0.025em",
+  },
+  mono: {
+    id: "mono",
+    label: "Técnico Mono",
+    desc: "Inter na UI · valores financeiros monoespaçados",
+    display: "'Syne', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    ui: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    num: "ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Monaco, Consolas, monospace",
+    numTracking: "-0.03em",
+  },
+};
+
+export const CARD_STYLE_PRESETS = {
+  elevated: {
+    id: "elevated",
+    label: "Elevado",
+    desc: "Profundidade subtil com brilho superior",
+  },
+  flat: {
+    id: "flat",
+    label: "Plano",
+    desc: "Superfície limpa sem sombra, borda nítida",
+  },
+  glass: {
+    id: "glass",
+    label: "Vidro",
+    desc: "Translucidez subtil com desfoque de fundo",
+  },
+};
+
 const SPACE_NORMAL = {
   xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 40,
 };
 const SPACE_COMPACT = {
-  xs: 2, sm: 5, md: 10, lg: 14, xl: 18, xxl: 24,
+  xs: 4, sm: 6, md: 12, lg: 16, xl: 22, xxl: 28,
 };
 
-export function makeTheme(dark = true, compact = false) {
-  const SURFACE = dark ? SURFACE_DARK : SURFACE_LIGHT;
-  const TEXT = dark ? TEXT_DARK : TEXT_LIGHT;
-  const ACC = dark ? ACCENT_DARK : ACCENT;
+export function makeTheme(dark = true, compact = false, options = {}) {
+  const requestedPreset = options?.preset && THEME_PRESETS[options.preset] ? options.preset : null;
+  let presetObj;
+  if (requestedPreset) {
+    presetObj = THEME_PRESETS[requestedPreset];
+    if (!dark && presetObj.dark) presetObj = THEME_PRESETS.nordic;
+    if (dark && !presetObj.dark) presetObj = THEME_PRESETS.obsidian;
+  } else {
+    presetObj = dark ? THEME_PRESETS.obsidian : THEME_PRESETS.nordic;
+  }
+
+  const isDark = presetObj.dark;
+  const SURFACE = presetObj.surface;
+  const TEXT = presetObj.text;
+  const ACC = isDark ? ACCENT_DARK : ACCENT_LIGHT;
   const SPACE = compact ? SPACE_COMPACT : SPACE_NORMAL;
+
+  const accentKey = options?.accent && ACC[options.accent] ? options.accent : presetObj.defaultAccent;
+  const accent = ACC[accentKey] || ACC.cyan;
+
+  const radiusStyle = options?.radiusStyle === "sharp" ? "sharp" : "soft";
+  const slicerStyle = ["pill", "underline", "glass"].includes(options?.slicerStyle) ? options.slicerStyle : "pill";
+  const fontPreset = FONT_PRESETS[options?.fontPreset] ? options.fontPreset : "editorial";
+  const fonteKey = FONT_FAMILIES[options?.fonte] ? options.fonte : "inter";
+  const cardStyle = CARD_STYLE_PRESETS[options?.cardStyle] ? options.cardStyle : "elevated";
+
+  const RAD = RADIUS_PRESETS[radiusStyle];
+  const fam = FONT_FAMILIES[fonteKey];
+  const basePreset = FONT_PRESETS[fontPreset];
+  const FONTS = {
+    ui: fam.ui,
+    display: fontPreset === "clean" ? fam.ui : (fonteKey === "inter" ? basePreset.display : fam.display),
+    num: fontPreset === "mono"
+      ? "ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Monaco, Consolas, monospace"
+      : (fonteKey === "syne" ? "'Inter', -apple-system, BlinkMacSystemFont, sans-serif" : fam.ui),
+    numTracking: fontPreset === "mono" ? "-0.03em" : "-0.025em",
+  };
+
   const STATUS = {
     success: ACC.green,
     danger: ACC.rose,
@@ -94,26 +262,127 @@ export function makeTheme(dark = true, compact = false) {
   const SEMANTIC = {
     positive: ACC.green,
     negative: ACC.rose,
-    primary: ACC.cyan,
-    neutralBadgeBg: dark ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.05)",
+    primary: accent,
+    neutralBadgeBg: isDark ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.05)",
   };
+
+  const baseShadow = isDark
+    ? "inset 0 1px 0 rgba(255,255,255,0.045), 0 4px 18px rgba(0,0,0,0.22)"
+    : "0 1px 3px rgba(15,23,42,0.05), 0 4px 12px rgba(15,23,42,0.03)";
+  const hoverShadow = isDark
+    ? "inset 0 1px 0 rgba(255,255,255,0.08), 0 12px 28px rgba(0,0,0,0.38)"
+    : "0 8px 24px rgba(15,23,42,0.09)";
+
+  // Superfície centralizada para todos os Cards da app
+  const cardSurface = cardStyle === "flat"
+    ? {
+        background: SURFACE.bgCard,
+        borderColor: SURFACE.border,
+        boxShadow: "none",
+        hoverBoxShadow: isDark ? "0 4px 14px rgba(0,0,0,0.22)" : "0 4px 12px rgba(15,23,42,0.06)",
+        backdropFilter: "none",
+      }
+    : cardStyle === "glass"
+      ? {
+          background: isDark ? "rgba(18, 20, 26, 0.72)" : "rgba(255, 255, 255, 0.78)",
+          borderColor: isDark ? "rgba(255, 255, 255, 0.10)" : "rgba(15, 23, 42, 0.10)",
+          boxShadow: isDark
+            ? "inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 28px rgba(0,0,0,0.28)"
+            : "inset 0 1px 0 rgba(255,255,255,0.9), 0 4px 18px rgba(15,23,42,0.06)",
+          hoverBoxShadow: hoverShadow,
+          backdropFilter: "blur(14px)",
+        }
+      : {
+          background: SURFACE.bgCard,
+          borderColor: SURFACE.border,
+          boxShadow: baseShadow,
+          hoverBoxShadow: hoverShadow,
+          backdropFilter: "none",
+        };
+
   return {
     ...SURFACE,
     ...TEXT,
     ...ACC,
-    ...RADIUS,
+    radius: RAD.radius,
+    radiusCard: RAD.radius,
+    radiusTile: RAD.radiusTile,
+    radiusSm: RAD.radiusSm,
+    radiusLg: RAD.radiusLg,
+    radiusXl: RAD.radiusXl,
+    accent,
+    accentKey,
+    accentSoft: `${accent}18`,
+    accentBorder: `${accent}44`,
+    preset: presetObj.id,
+    radiusStyle,
+    slicerStyle,
+    fontPreset,
+    fonts: FONTS,
+    cardStyle,
+    cardSurface,
     space: SPACE,
-    sp: (n) => compact ? Math.round(n * 0.5) : n,
+    sp: (n) => (compact ? Math.round(n * 0.65) : n),
     status: STATUS,
     semantic: SEMANTIC,
-    gridStroke: dark ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.04)",
-    shadow: "none",
-    shadowSm: "none",
-    isDark: dark,
+    gridStroke: isDark ? "rgba(255,255,255,0.05)" : "rgba(15,23,42,0.06)",
+    trackBg: isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.08)",
+    glassBg: isDark ? "rgba(14,16,22,0.88)" : "rgba(255,255,255,0.92)",
+    shadow: cardSurface.boxShadow,
+    shadowSm: isDark
+      ? "inset 0 1px 0 rgba(255,255,255,0.04), 0 2px 8px rgba(0,0,0,0.18)"
+      : "0 1px 2px rgba(15,23,42,0.05)",
+    shadowHover: cardSurface.hoverBoxShadow,
+    isDark,
     isCompact: compact,
     sidebar: { ...SURFACE, ...TEXT, bgSidebar: "transparent", border: "transparent" },
   };
 }
 
-export const T = makeTheme();
+/**
+ * Sincroniza todos os tokens do tema ativo como variáveis CSS em :root,
+ * permitindo que tipografia, geometria, cards, scrollbars e micro-interações
+ * mudem instantaneamente em toda a app a partir de uma única fonte.
+ */
+export function applyThemeCssVars(theme) {
+  if (typeof document === "undefined" || !theme) return;
+  const root = document.documentElement.style;
+  root.setProperty("--v-bg", theme.bg);
+  root.setProperty("--v-bg-card", theme.bgCard);
+  root.setProperty("--v-bg-card-alt", theme.bgCardAlt);
+  root.setProperty("--v-bg-elevated", theme.bgElevated);
+  root.setProperty("--v-bg-hover", theme.bgHover);
+  root.setProperty("--v-bg-input", theme.bgInput);
+  root.setProperty("--v-border", theme.border);
+  root.setProperty("--v-border-subtle", theme.borderSubtle);
+  root.setProperty("--v-border-hover", theme.borderHover);
+  root.setProperty("--v-text", theme.text);
+  root.setProperty("--v-text-sub", theme.textSub);
+  root.setProperty("--v-text-muted", theme.textMuted);
+  root.setProperty("--v-accent", theme.accent);
+  root.setProperty("--v-accent-soft", theme.accentSoft);
+  root.setProperty("--v-accent-border", theme.accentBorder);
+  root.setProperty("--v-radius", `${theme.radius}px`);
+  root.setProperty("--v-radius-tile", `${theme.radiusTile || 12}px`);
+  root.setProperty("--v-radius-sm", `${theme.radiusSm}px`);
+  root.setProperty("--v-shadow", theme.shadow);
+  root.setProperty("--v-shadow-hover", theme.shadowHover);
+  root.setProperty("--v-glass-bg", theme.glassBg);
+  root.setProperty("--v-card-bg", theme.cardSurface?.background || theme.bgCard);
+  root.setProperty("--v-card-border", theme.cardSurface?.borderColor || theme.border);
+  root.setProperty("--v-card-shadow", theme.cardSurface?.boxShadow || "none");
+  root.setProperty("--v-card-blur", theme.cardSurface?.backdropFilter || "none");
+  root.setProperty("--v-font-display", theme.fonts?.display || "'Syne', sans-serif");
+  root.setProperty("--v-font-ui", theme.fonts?.ui || "'Inter', sans-serif");
+  root.setProperty("--v-font-num", theme.fonts?.num || "'Inter', sans-serif");
+  root.setProperty("--v-num-tracking", theme.fonts?.numTracking || "-0.025em");
+  root.setProperty("--app-font", theme.fonts?.ui || "'Inter', sans-serif");
+  root.setProperty("--app-font-heading", theme.fonts?.display || "'Syne', sans-serif");
+  root.setProperty("--grad-start", theme.text);
+  root.setProperty("--grad-end", theme.textSub);
+  root.setProperty("--scrollbar-thumb", theme.isDark ? "rgba(255,255,255,0.14)" : "rgba(15,23,42,0.16)");
+}
+
+export const T = makeTheme(true);
+
 export default makeTheme;
