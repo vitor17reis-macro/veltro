@@ -1,16 +1,10 @@
 import React, { useMemo, useState, useCallback, useEffect } from "react";
-
-const PRESETS_ALOCACAO = {
-  "Core ETF (80/15/5)": { ETF: 80, Crypto: 15, Outro: 5 },
-  "Equilibrado (60/30/10)": { ETF: 60, Crypto: 30, Outro: 10 },
-  "Cripto Agressivo (20/70/10)": { ETF: 20, Crypto: 70, Outro: 10 },
-};
 import { PieChart, Pie, Cell } from "recharts";
 import { WATCHLIST, CATEGORIAS_MERCADO } from "../data/watchlist";
 import { ff, fmt, calcRebalanceamento, calcCoreVsSatellite, calcFIREContribution } from "../engine";
 import { InfoTip, Badge, TableHeader, TableRow } from "../components/ui";
 import { useApp } from "../context/AppContext";
-import { getCatColors, TIPO_PARA_CATEGORIA, formatarPreco } from "./portfolioHelpers";
+import { getCatColors, TIPO_PARA_CATEGORIA, formatarPreco, PRESETS_ALOCACAO } from "./portfolioHelpers";
 import { Sparkline, CardSkeleton } from "./PortfolioCharts";
 import { MercadoDetalheModal, TrocaDiretaModal, CompareModal } from "./PortfolioModais";
 import DarkDropdown from "../components/DarkDropdown";

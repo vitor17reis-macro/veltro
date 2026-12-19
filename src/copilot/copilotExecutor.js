@@ -1,4 +1,5 @@
-import { parseCopilotCommand, normalizePT } from "./semanticEngine.js";
+import { parseCopilotCommand, normalizePT, levenshtein } from "./semanticEngine.js";
+import { getPL } from "../pages/portfolioHelpers.js";
 import { ff, ff2, calcRebalanceamento, mLabel } from "../engine/index.js";
 import { simularPensaoPortugal } from "../engine/pensoesPT.js";
 
@@ -13,30 +14,8 @@ function getDefaultCheckingAccount(accounts = []) {
   return accounts.find(a => a.type === "checking") || accounts[0] || null;
 }
 
-function getPL(pos) {
-  const invested = (Number(pos.precoMedio) || 0) * (Number(pos.quantidade) || 0);
-  const current = (Number(pos.precoActual) || 0) * (Number(pos.quantidade) || 0);
-  return { invested, current, pl: current - invested, pct: invested > 0 ? ((current - invested) / invested) * 100 : 0 };
-}
-
 function toISODate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function levenshtein(a, b) {
-  const m = a.length, n = b.length;
-  if (!m) return n;
-  if (!n) return m;
-  const dp = Array.from({ length: m + 1 }, (_, i) => [i]);
-  for (let j = 1; j <= n; j++) dp[0][j] = j;
-  for (let i = 1; i <= m; i++) {
-    for (let j = 1; j <= n; j++) {
-      dp[i][j] = a[i - 1] === b[j - 1]
-        ? dp[i - 1][j - 1]
-        : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
-    }
-  }
-  return dp[m][n];
 }
 
 function fuzzyMatchText(haystackNorm, needleNorm) {

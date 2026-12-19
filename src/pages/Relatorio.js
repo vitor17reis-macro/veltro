@@ -2,10 +2,11 @@ import { useApp } from "../context/AppContext";
 import { ff, mLabel, simularPensaoPortugal } from "../engine";
 
 const K_META = {
-  fm:  { l: "Fundo Maneio", c: "#0ea5b5" },
-  sp:  { l: "S&P 500", c: "#7c3aed" },
-  car: { l: "Veículo", c: "#c2740a" },
-  cas: { l: "Imóvel", c: "#0a8f5a" },
+  fm:     { l: "Fundo Maneio", c: "#0ea5b5" },
+  sp:     { l: "S&P 500", c: "#7c3aed" },
+  crypto: { l: "Cripto", c: "#ea580c" },
+  car:    { l: "Veículo", c: "#c2740a" },
+  cas:    { l: "Imóvel", c: "#0a8f5a" },
 };
 
 export default function Relatorio() {
@@ -17,14 +18,14 @@ export default function Relatorio() {
   const prev = prevKey != null ? accumRealData[prevKey] : null;
 
   const acc = last
-    ? { fm: last.fm ?? 0, sp: last.sp ?? 0, car: last.car ?? 0, cas: last.cas ?? 0 }
-    : { fm: 0, sp: 0, car: 0, cas: 0 };
-  const nw = acc.fm + acc.sp + acc.car + acc.cas;
+    ? { fm: last.fm ?? 0, sp: last.sp ?? 0, crypto: last.crypto ?? 0, car: last.car ?? 0, cas: last.cas ?? 0 }
+    : { fm: 0, sp: 0, crypto: 0, car: 0, cas: 0 };
+  const nw = acc.fm + acc.sp + acc.crypto + acc.car + acc.cas;
 
-  const prevNw = prev ? (prev.fm ?? 0) + (prev.sp ?? 0) + (prev.car ?? 0) + (prev.cas ?? 0) : null;
+  const prevNw = prev ? (prev.fm ?? 0) + (prev.sp ?? 0) + (prev.crypto ?? 0) + (prev.car ?? 0) + (prev.cas ?? 0) : null;
   const mom = (prevNw != null && prevNw > 0) ? ((nw - prevNw) / prevNw) * 100 : null;
 
-  const alocacao = ["fm", "sp", "car", "cas"]
+  const alocacao = ["fm", "sp", "crypto", "car", "cas"]
     .map(k => ({ key: k, ...K_META[k], v: acc[k] }))
     .filter(d => d.v > 0)
     .sort((a, b) => b.v - a.v);
@@ -41,7 +42,7 @@ export default function Relatorio() {
 
   return (
     <div style={page}>
-      <div style={h1}>CashBoard — Relatório Mensal</div>
+      <div style={h1}>Veltro Pro — Relatório Mensal</div>
       <div style={sub}>Gerado em {hoje}</div>
 
       {/* Património */}
@@ -76,18 +77,19 @@ export default function Relatorio() {
         <thead>
           <tr>
             <th style={th}>Mês</th><th style={th}>Fundo Maneio</th><th style={th}>S&P 500</th>
-            <th style={th}>Veículo</th><th style={th}>Imóvel</th><th style={th}>Total</th>
+            <th style={th}>Cripto</th><th style={th}>Veículo</th><th style={th}>Imóvel</th><th style={th}>Total</th>
           </tr>
         </thead>
         <tbody>
           {realKeys.map(k => {
             const r = accumRealData[k] || {};
-            const total = (r.fm ?? 0) + (r.sp ?? 0) + (r.car ?? 0) + (r.cas ?? 0);
+            const total = (r.fm ?? 0) + (r.sp ?? 0) + (r.crypto ?? 0) + (r.car ?? 0) + (r.cas ?? 0);
             return (
               <tr key={k}>
                 <td style={td}>{mLabel ? mLabel(k) : `Mês ${k}`}</td>
                 <td style={td}>{ff(r.fm ?? 0)}</td>
                 <td style={td}>{ff(r.sp ?? 0)}</td>
+                <td style={td}>{ff(r.crypto ?? 0)}</td>
                 <td style={td}>{ff(r.car ?? 0)}</td>
                 <td style={td}>{ff(r.cas ?? 0)}</td>
                 <td style={{ ...td, fontWeight: 700 }}>{ff(total)}</td>
@@ -155,7 +157,7 @@ export default function Relatorio() {
         );
       })()}
 
-      <div style={{ marginTop: 48, fontSize: 9, color: "#999", textAlign: "center" }}>Relatório gerado automaticamente pelo CashBoard.</div>
+      <div style={{ marginTop: 48, fontSize: 9, color: "#999", textAlign: "center" }}>Relatório gerado automaticamente pelo Veltro Pro.</div>
     </div>
   );
 }

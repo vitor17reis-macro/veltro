@@ -61,12 +61,14 @@ export interface CashboardTransaction {
   account_id?: string;
   to_account_id?: string;
   description?: string;
+  notes?: string;
+  tags?: string[] | string;
 }
 
 export interface CashboardSummary {
   dbPath?: string;
   accounts: CashboardAccount[];
-  categories: Array<{ id: string; name: string; monthly_budget?: number }>;
+  categories: Array<{ id: string; name: string; monthly_budget?: number; budget?: number }>;
   goals: Array<Record<string, unknown>>;
   transactions: CashboardTransaction[];
   rules: Array<Record<string, unknown>>;
@@ -96,7 +98,7 @@ export interface ElectronAPI {
   cashboardAddTx?: (tx: CashboardTransaction) => Promise<{ ok: boolean; id?: string; error?: string }>;
   cashboardUpdateTx?: (tx: CashboardTransaction) => Promise<{ ok: boolean; error?: string }>;
   cashboardDeleteTx?: (id: string) => Promise<{ ok: boolean; error?: string }>;
-  cashboardUpdateBudget?: (categoryId: string, budget: number) => Promise<{ ok: boolean; error?: string }>;
+  cashboardUpdateBudget?: (payload: { id?: string; categoryId?: string; budget: number } | string, budget?: number) => Promise<{ ok: boolean; error?: string }>;
   cashboardSaveAccount?: (account: Partial<CashboardAccount>) => Promise<{ ok: boolean; error?: string }>;
   cashboardSaveGoal?: (goal: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
   cashboardSaveRule?: (rule: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
@@ -105,10 +107,12 @@ export interface ElectronAPI {
   cashboardSavePortfolioHistory?: (rows: Array<{ date: string; valor: number; investido: number }>) => Promise<{ ok: boolean; count?: number; error?: string }>;
   onCashboardUpdated?: (cb: () => void) => () => void;
   fetchPrice?: (ticker: string, nome?: string) => Promise<unknown>;
-  fetchPriceHistory?: (ticker: string, range?: string, nome?: string) => Promise<Array<{ date: string; close: number }>>;
+  fetchPriceHistory?: (ticker: string, range?: string, nome?: string) => Promise<Array<{ date: string; close: number }> | { ok?: boolean; history?: Array<{ date: string; close: number }>; error?: string }>;
   refreshPrices?: () => Promise<{ updated: number; total: number }>;
   getInflationData?: () => Promise<unknown>;
-  securityStatus?: () => Promise<{ hasPin?: boolean; touchId?: boolean; encrypted?: boolean }>;
+  securityStatus?: () => Promise<{ enabled?: boolean; canTouchID?: boolean; encryptionEnabled?: boolean; hasPin?: boolean; touchId?: boolean; encrypted?: boolean }>;
+  securityLock?: () => Promise<{ ok: boolean; error?: string }>;
+  onAuthLocked?: (cb: () => void) => () => void;
   securitySetPin?: (pin: string) => Promise<{ ok: boolean; error?: string }>;
   securityDisable?: (pin?: string) => Promise<{ ok: boolean; error?: string }>;
   securityVerifyPin?: (pin: string) => Promise<{ ok: boolean; error?: string }>;
@@ -119,7 +123,7 @@ export interface ElectronAPI {
   exportEncryptedBackup?: (options?: Record<string, unknown>) => Promise<{ ok: boolean; path?: string; error?: string }>;
   updateTray?: (payload: Record<string, unknown>) => void;
   onAppClosing?: (cb: () => void) => () => void;
-  onNavigateTo?: (cb: (route: string) => void) => () => void;
+  onNavigateTo?: (cb: (event: unknown, route: string) => void) => () => void;
   onDataUpdated?: (cb: () => void) => () => void;
 }
 

@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from "react";
-import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, PieChart, Pie, Cell, ReferenceLine } from "recharts";
+import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, PieChart, Pie, Cell, ReferenceLine, CartesianGrid } from "recharts";
 import { ff, fmt, calcVaR, calcRecoveryTime, calcCorrelationMatrix, calcFIREContribution, calcCoreVsSatellite, calcBreakevenTimeline, calcPLDistribution, calcEfficientFrontier } from "../engine";
 import { InfoTip, Badge, ChartSkeleton } from "../components/ui";
 import { useApp } from "../context/AppContext";
@@ -60,7 +60,6 @@ export function BenchmarkChart({ portfolio_historico }) {
     </div>
   );
 
-  const { AreaChart, Area, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContainer, CartesianGrid } = require("recharts");
   const portColor  = T.cyan;
   const benchColor = bench === "BTC" ? T.orange : T.violet;
 

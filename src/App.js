@@ -171,19 +171,38 @@ export default function App() {
       .catch(() => { setSecStatus({ enabled: false }); setUnlocked(true); });
   }, []);
 
+  // Bloqueio imediato quando o processo principal bloqueia a sessão (suspend / lock-screen)
+  useEffect(() => {
+    if (!window.electronAPI?.onAuthLocked) return undefined;
+    const off = window.electronAPI.onAuthLocked(() => {
+      setUnlocked(false);
+    });
+    return () => { if (typeof off === "function") off(); };
+  }, []);
+
   // Auto-Lock por inatividade (minutos guardados em localStorage; 0 = desativado)
   useEffect(() => {
     if (!unlocked || !secStatus?.enabled) return undefined;
     const min = Number(localStorage.getItem("veltro_autolock_min") ?? 15);
     if (!min || min <= 0) return undefined;
     let timer;
-    const reset = () => {
+    let lastReset = 0;
+    const schedule = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => setUnlocked(false), min * 60 * 1000);
+      timer = setTimeout(() => {
+        window.electronAPI?.securityLock?.().catch(() => {});
+        setUnlocked(false);
+      }, min * 60 * 1000);
+    };
+    const reset = () => {
+      const now = Date.now();
+      if (now - lastReset < 1000) return;
+      lastReset = now;
+      schedule();
     };
     const evs = ["mousemove", "keydown", "click", "scroll", "wheel"];
     evs.forEach(ev => window.addEventListener(ev, reset, { passive: true }));
-    reset();
+    schedule();
     return () => {
       clearTimeout(timer);
       evs.forEach(ev => window.removeEventListener(ev, reset));

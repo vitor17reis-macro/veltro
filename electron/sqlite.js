@@ -4,7 +4,7 @@ function sqlStr(val) {
 }
 
 function mapCategoryToTrackerBucket(catName = '') {
-  const n = catName.trim().toLowerCase();
+  const n = String(catName || '').trim().toLowerCase();
   if (n === 'habitação' || n === 'habitacao' || n === 'renda') return 'd_renda';
   if (n === 'alimentação' || n === 'alimentacao') return 'd_alimentacao';
   if (n === 'transportes' || n === 'transporte' || n === 'carro') return 'd_transporte';
@@ -22,16 +22,20 @@ function mapInvestmentToTrackerBucket(catName = '', accName = '', toAccName = ''
   return 'sp';
 }
 
-function computeCashboardAggregates(accounts, categories, transactions, options = {}) {
+function computeCashboardAggregates(accounts = [], categories = [], transactions = [], options = {}) {
   const planStartYear = Number(options.planStartYear) || 2026;
   const planStartMonth = Number(options.planStartMonth) || 4;
-  const catMap = new Map(categories.map((c) => [c.id, c]));
-  const accMap = new Map(accounts.map((a) => [a.id, a]));
+  const safeAccounts = Array.isArray(accounts) ? accounts : [];
+  const safeCategories = Array.isArray(categories) ? categories : [];
+  const safeTransactions = Array.isArray(transactions) ? transactions : [];
+
+  const catMap = new Map(safeCategories.map((c) => [c.id, c]));
+  const accMap = new Map(safeAccounts.map((a) => [a.id, a]));
   const byPlanM = {};
   const byYearMonth = {};
   const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
 
-  for (const tx of transactions) {
+  for (const tx of safeTransactions) {
     const match = /^(\d{4})-(\d{1,2})/.exec(String(tx.date || ''));
     if (!match) continue;
     const yr = Number(match[1]);
@@ -106,8 +110,12 @@ const KV_STORE_SCHEMA = `
   );
 `;
 
+const kvStoreInitialized = new WeakSet();
+
 function ensureKvStore(db) {
+  if (!db || kvStoreInitialized.has(db)) return;
   db.exec(KV_STORE_SCHEMA);
+  kvStoreInitialized.add(db);
 }
 
 function readKvStateFromDb(db, key = 'app_state') {
@@ -139,8 +147,14 @@ function migrateJsonFileToKvStore(db, jsonPath, fsModule = require('fs')) {
   if (!jsonPath || !fsModule.existsSync(jsonPath)) {
     return { migrated: false, data: null };
   }
-  const raw = fsModule.readFileSync(jsonPath, 'utf8');
-  const parsed = JSON.parse(raw);
+  let parsed;
+  try {
+    const raw = fsModule.readFileSync(jsonPath, 'utf8');
+    parsed = JSON.parse(raw);
+  } catch (e) {
+    console.error('Erro ao ler/interpretar JSON na migração para SQLite:', e.message);
+    return { migrated: false, error: e.message, data: null };
+  }
   if (parsed && parsed.__encrypted) {
     return { migrated: false, encrypted: true, data: null };
   }

@@ -89,13 +89,29 @@ function lerDados() {
 // de fora para o log não ficar poluído com alterações automáticas.
 const AUDIT_LOG_MAX = 300;
 
+function deepEqualShallow(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const k = keysA[i];
+    if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+    if (!deepEqualShallow(a[k], b[k])) return false;
+  }
+  return true;
+}
+
 function gerarEntradasAuditoria(anterior, novo) {
   const entradas = [];
   const agora = new Date().toISOString();
 
-  const nMesesAntes = Object.keys(anterior.realData || {}).length;
-  const nMesesDepois = Object.keys(novo.realData || {}).length;
-  if (JSON.stringify(anterior.realData || {}) !== JSON.stringify(novo.realData || {})) {
+  const realAntes = anterior.realData || {};
+  const realDepois = novo.realData || {};
+  const nMesesAntes = Object.keys(realAntes).length;
+  const nMesesDepois = Object.keys(realDepois).length;
+  if (nMesesAntes !== nMesesDepois || !deepEqualShallow(realAntes, realDepois)) {
     entradas.push({ ts: agora, campo: 'Histórico Mensal', resumo: `${nMesesAntes} → ${nMesesDepois} meses registados` });
   }
 
@@ -160,31 +176,31 @@ function guardarDados(dados) {
     return;
   }
 
-  if (!dados._allowEmptyPortfolio) {
-    try {
-      const atual = lerDados();
-      if (atual && typeof atual === 'object') {
-        if ((!Array.isArray(dados.portfolio_posicoes) || dados.portfolio_posicoes.length === 0) && Array.isArray(atual.portfolio_posicoes) && atual.portfolio_posicoes.length > 0) {
-          dados = { ...dados, portfolio_posicoes: atual.portfolio_posicoes };
-        }
-        if ((!dados.realData || Object.keys(dados.realData).length === 0) && atual.realData && Object.keys(atual.realData).length > 0) {
-          dados = { ...atual, ...dados, realData: atual.realData, portfolio_posicoes: dados.portfolio_posicoes || atual.portfolio_posicoes };
-        }
-        if (!dados.seguranca && atual.seguranca) {
-          dados = { ...dados, seguranca: atual.seguranca };
-        }
-      }
-    } catch {}
+  let anterior = null;
+  try {
+    anterior = lerDados();
+  } catch {}
+
+  if (!dados._allowEmptyPortfolio && anterior && typeof anterior === 'object') {
+    if ((!Array.isArray(dados.portfolio_posicoes) || dados.portfolio_posicoes.length === 0) && Array.isArray(anterior.portfolio_posicoes) && anterior.portfolio_posicoes.length > 0) {
+      dados = { ...dados, portfolio_posicoes: anterior.portfolio_posicoes };
+    }
+    if ((!dados.realData || Object.keys(dados.realData).length === 0) && anterior.realData && Object.keys(anterior.realData).length > 0) {
+      dados = { ...anterior, ...dados, realData: anterior.realData, portfolio_posicoes: dados.portfolio_posicoes || anterior.portfolio_posicoes };
+    }
+    if (!dados.seguranca && anterior.seguranca) {
+      dados = { ...dados, seguranca: anterior.seguranca };
+    }
   }
 
   try {
-    const anterior = lerDados();
-    const novasEntradas = gerarEntradasAuditoria(anterior, dados);
+    const baseAnterior = anterior || {};
+    const novasEntradas = gerarEntradasAuditoria(baseAnterior, dados);
     if (novasEntradas.length > 0) {
-      const logExistente = anterior.auditLog || [];
+      const logExistente = baseAnterior.auditLog || [];
       dados.auditLog = [...logExistente, ...novasEntradas].slice(-AUDIT_LOG_MAX);
-    } else if (anterior.auditLog && !dados.auditLog) {
-      dados.auditLog = anterior.auditLog;
+    } else if (baseAnterior.auditLog && !dados.auditLog) {
+      dados.auditLog = baseAnterior.auditLog;
     }
   } catch (e) {
     console.error('Erro ao gerar log de auditoria:', e.message);
@@ -303,7 +319,7 @@ async function fetchBinancePrice(symbol, eurUsdRate) {
     const priceUsd = parseFloat(json.lastPrice);
     const changePct = parseFloat(json.priceChangePercent);
     if (!priceUsd || Number.isNaN(priceUsd)) return null;
-    const rate = eurUsdRate || 0.92;
+    const rate = eurUsdRate || 1.08;
     const price = priceUsd / rate;
     const prevClose = price / (1 + changePct / 100);
     return { price, prevClose, change24: changePct, time: Math.floor(Date.now() / 1000), source: 'binance' };
@@ -796,18 +812,19 @@ function createTray() {
   tray.setContextMenu(buildTrayMenu(null));
 }
 
+function lockSession(notifyRenderer = true) {
+  try { cleanupTempSqlite(); } catch {}
+  cachedKey = null;
+  cachedSalt = null;
+  if (notifyRenderer && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('auth-locked');
+  }
+}
+
 app.whenReady().then(() => {
-  const lockSession = () => {
-    try { cleanupTempSqlite(); } catch {}
-    cachedKey = null;
-    cachedSalt = null;
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('auth-locked');
-    }
-  };
   if (powerMonitor && typeof powerMonitor.on === 'function') {
-    powerMonitor.on('suspend', lockSession);
-    powerMonitor.on('lock-screen', lockSession);
+    powerMonitor.on('suspend', () => lockSession(true));
+    powerMonitor.on('lock-screen', () => lockSession(true));
   }
   createWindow();
   createTray();
@@ -819,41 +836,27 @@ ipcMain.on('update-tray', (_, info) => {
   if (tray) tray.setContextMenu(buildTrayMenu(info));
 });
 
-ipcMain.handle('load-data', async () => lerDados());
+ipcMain.handle('load-data', async (event) => { assertTrustedSender(event); return lerDados(); });
 
-ipcMain.handle('get-inflation-data', async () => getInflationDataCached());
+ipcMain.handle('get-inflation-data', async (event) => { assertTrustedSender(event); return getInflationDataCached(); });
 
-ipcMain.handle('save-data', async (_, dados) => {
+ipcMain.handle('save-data', async (event, dados) => {
+  assertTrustedSender(event);
   if (!dados || typeof dados !== 'object' || Array.isArray(dados)) {
     console.error('Gravação recusada: payload inválido.');
-    return;
-  }
-
-  if (!dados._allowEmptyPortfolio) {
-    try {
-      const atual = lerDados();
-      if (atual && typeof atual === 'object') {
-        if ((!Array.isArray(dados.portfolio_posicoes) || dados.portfolio_posicoes.length === 0) && Array.isArray(atual.portfolio_posicoes) && atual.portfolio_posicoes.length > 0) {
-          dados = { ...dados, portfolio_posicoes: atual.portfolio_posicoes };
-        }
-        if ((!dados.realData || Object.keys(dados.realData).length === 0) && atual.realData && Object.keys(atual.realData).length > 0) {
-          dados = { ...atual, ...dados, realData: atual.realData, portfolio_posicoes: dados.portfolio_posicoes || atual.portfolio_posicoes };
-        }
-        if (!dados.seguranca && atual.seguranca) {
-          dados = { ...dados, seguranca: atual.seguranca };
-        }
-      }
-    } catch {}
+    return { ok: false, error: 'Payload inválido' };
   }
   guardarDados(dados);
   return { ok: true };
 });
 
-ipcMain.handle('fetch-price', async (_, ticker, nome) => {
+ipcMain.handle('fetch-price', async (event, ticker, nome) => {
+  assertTrustedSender(event);
   return fetchPrice(ticker, nome);
 });
 
-ipcMain.handle('fetch-price-history', async (_, ticker, range, nome) => {
+ipcMain.handle('fetch-price-history', async (event, ticker, range, nome) => {
+  assertTrustedSender(event);
   const hist = await fetchPriceHistory(ticker, range || '3mo', nome);
   if (Array.isArray(hist) && hist.length > 0) return hist;
   if (hist && Array.isArray(hist.points) && hist.points.length > 0) return hist;
@@ -906,7 +909,7 @@ async function refreshPricesLogic() {
   return { ok: true, updated, total: posicoes.length };
 }
 
-ipcMain.handle('refresh-prices', async () => refreshPricesLogic());
+ipcMain.handle('refresh-prices', async (event) => { assertTrustedSender(event); return refreshPricesLogic(); });
 
 // ── Bloqueio da app: PIN + Touch ID (#54) ───────────────────────────────────
 // O PIN nunca é guardado em texto simples — só um hash (scrypt) + salt
@@ -918,7 +921,8 @@ function hashPin(pin, salt) {
   return crypto.scryptSync(pin, salt, 64).toString('hex');
 }
 
-ipcMain.handle('security-status', async () => {
+ipcMain.handle('security-status', async (event) => {
+  assertTrustedSender(event);
   // Peek directo ao ficheiro, sem depender de lerDados() (que devolve vazio
   // se ainda estiver bloqueado) — senão o ecrã de bloqueio seria saltado
   // indevidamente logo a seguir a activar a encriptação.
@@ -940,7 +944,14 @@ ipcMain.handle('security-status', async () => {
   return { enabled, canTouchID: false, encryptionEnabled };
 });
 
-ipcMain.handle('security-set-pin', async (_, pin) => {
+ipcMain.handle('security-lock', async (event) => {
+  assertTrustedSender(event);
+  lockSession(false);
+  return { ok: true };
+});
+
+ipcMain.handle('security-set-pin', async (event, pin) => {
+  assertTrustedSender(event);
   if (!pin || String(pin).length < 4) return { ok: false, error: 'PIN deve ter pelo menos 4 dígitos' };
   const jaEncriptado = ficheiroPrincipalEstaEncriptado();
   if (jaEncriptado && !cachedKey) {
@@ -952,25 +963,34 @@ ipcMain.handle('security-set-pin', async (_, pin) => {
   dados.seguranca = { enabled: true, pinHash, salt };
   if (jaEncriptado) {
     // Mudar o PIN implica uma chave de encriptação nova — nunca reutilizar a
-    // chave antiga derivada do PIN anterior.
-    let sqlitePlainBuf = null;
-    if (fs.existsSync(CASHBOARD_ENC_PATH)) {
-      try {
-        const activeTmp = getActiveSqlitePath();
-        if (activeTmp && fs.existsSync(activeTmp)) sqlitePlainBuf = fs.readFileSync(activeTmp);
-      } catch {}
-    }
+    // chave antiga derivada do PIN anterior. Só confirma após re-encriptação bem-sucedida.
+    const prevKey = cachedKey;
+    const prevSalt = cachedSalt;
     const novoEncKeySalt = crypto.randomBytes(16).toString('hex');
-    cachedKey = deriveKey(pin, novoEncKeySalt);
-    cachedSalt = novoEncKeySalt;
-    if (sqlitePlainBuf) {
+    const novaKey = deriveKey(pin, novoEncKeySalt);
+    if (fs.existsSync(CASHBOARD_ENC_PATH)) {
+      const activeTmp = getActiveSqlitePath();
+      if (!activeTmp || !fs.existsSync(activeTmp)) {
+        return { ok: false, error: 'Base de dados SQLite encriptada inacessível para re-encriptação' };
+      }
       try {
+        if (DatabaseSync) {
+          let db;
+          try {
+            db = openSqliteDb(activeTmp);
+            db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+          } finally {
+            try { db?.close(); } catch {}
+          }
+        }
+        const sqlitePlainBuf = fs.readFileSync(activeTmp);
         const iv = crypto.randomBytes(12);
-        const cipher = crypto.createCipheriv('aes-256-gcm', cachedKey, iv);
+        const cipher = crypto.createCipheriv('aes-256-gcm', novaKey, iv);
         const encData = Buffer.concat([cipher.update(sqlitePlainBuf), cipher.final()]);
         const authTag = cipher.getAuthTag();
         writeFileAtomicSync(CASHBOARD_ENC_PATH, JSON.stringify({
           __encrypted: true,
+          format: 'sqlite-aes-256-gcm',
           salt: novoEncKeySalt,
           iv: iv.toString('hex'),
           authTag: authTag.toString('hex'),
@@ -978,14 +998,29 @@ ipcMain.handle('security-set-pin', async (_, pin) => {
           authPinHash: pinHash,
           authPinSalt: salt,
         }));
-      } catch {}
+      } catch (e) {
+        console.error('Erro ao re-encriptar SQLite ao alterar PIN:', e.message);
+        return { ok: false, error: 'Falha ao re-encriptar a base de dados SQLite; PIN não alterado' };
+      }
     }
+    try {
+      cachedKey = novaKey;
+      cachedSalt = novoEncKeySalt;
+      guardarDados(dados);
+    } catch (e) {
+      cachedKey = prevKey;
+      cachedSalt = prevSalt;
+      console.error('Erro ao gravar dados com o novo PIN:', e.message);
+      return { ok: false, error: 'Falha ao gravar dados com o novo PIN' };
+    }
+    return { ok: true };
   }
   guardarDados(dados);
   return { ok: true };
 });
 
-ipcMain.handle('security-disable', async () => {
+ipcMain.handle('security-disable', async (event) => {
+  assertTrustedSender(event);
   if (ficheiroPrincipalEstaEncriptado()) {
     return { ok: false, error: 'Desativa primeiro a encriptação, depois o PIN' };
   }
@@ -1104,7 +1139,8 @@ ipcMain.handle('security-verify-pin', async (event, pin) => {
   return { ok };
 });
 
-ipcMain.handle('security-touch-id', async (_, reason) => {
+ipcMain.handle('security-touch-id', async (event, reason) => {
+  assertTrustedSender(event);
   try {
     await systemPreferences.promptTouchID(reason || 'Desbloquear o Veltro Pro');
     return { ok: true };
@@ -1117,7 +1153,8 @@ ipcMain.handle('security-touch-id', async (_, reason) => {
 // Abre uma janela invisível a carregar a página "/relatorio" (estilizada
 // especificamente para impressão), espera que renderize, e usa a API nativa
 // do Electron para converter em PDF — sem dependências externas.
-ipcMain.handle('export-pdf', async () => {
+ipcMain.handle('export-pdf', async (event) => {
+  assertTrustedSender(event);
   const isDev = process.env.NODE_ENV === 'development';
   const printWin = new BrowserWindow({
     show: false,
@@ -1162,7 +1199,8 @@ ipcMain.handle('export-pdf', async () => {
   }
 });
 
-ipcMain.handle('export-encrypted-backup', async () => {
+ipcMain.handle('export-encrypted-backup', async (event) => {
+  assertTrustedSender(event);
   try {
     const encPath = path.join(os.homedir(), '.cashboard', 'cashboard.db.enc');
     if (!fs.existsSync(encPath)) {
@@ -1197,7 +1235,7 @@ ipcMain.handle('export-encrypted-backup', async () => {
 const { execFileSync } = require('child_process');
 const os = require('os');
 const CASHBOARD_DB_PATH = process.env.CASHBOARD_DB_PATH || path.join(os.homedir(), '.cashboard', 'cashboard.db');
-const CASHBOARD_ENC_PATH = path.join(os.homedir(), '.cashboard', 'cashboard.db.enc');
+const CASHBOARD_ENC_PATH = process.env.CASHBOARD_ENC_PATH || `${CASHBOARD_DB_PATH}.enc`;
 let unlockedSqliteTmpPath = null;
 
 function getActiveSqlitePath() {
@@ -1236,7 +1274,22 @@ function syncEncryptedSqlite() {
   }));
 }
 
+let sharedSqliteDb = null;
+let sharedSqliteDbPath = null;
+const initializedPortfolioHistoryPaths = new Set();
+
+function closeSharedSqliteDb() {
+  if (sharedSqliteDb) {
+    try { sharedSqliteDb.exec('PRAGMA wal_checkpoint(TRUNCATE);'); } catch {}
+    try { sharedSqliteDb.close(); } catch {}
+    sharedSqliteDb = null;
+    sharedSqliteDbPath = null;
+  }
+}
+
 function cleanupTempSqlite() {
+  closeSharedSqliteDb();
+  initializedPortfolioHistoryPaths.clear();
   try { syncEncryptedSqlite(); } catch {}
   try {
     if (unlockedSqliteTmpPath) {
@@ -1279,20 +1332,28 @@ function openSqliteDb(dbFile) {
   return db;
 }
 
+function getSharedSqliteDb(dbFile) {
+  if (sharedSqliteDb && sharedSqliteDbPath === dbFile) {
+    return sharedSqliteDb;
+  }
+  closeSharedSqliteDb();
+  sharedSqliteDb = openSqliteDb(dbFile);
+  sharedSqliteDbPath = dbFile;
+  return sharedSqliteDb;
+}
+
 function sqliteQueryJson(sql) {
   const dbFile = getActiveSqlitePath();
   if (!dbFile) return [];
   if (DatabaseSync) {
-    let db;
     try {
-      db = openSqliteDb(dbFile);
+      const db = getSharedSqliteDb(dbFile);
       const rows = db.prepare(sql).all();
       return rows.map((r) => ({ ...r }));
     } catch (e) {
       console.error('Erro sqliteQueryJson (node:sqlite):', e.message);
+      closeSharedSqliteDb();
       return [];
-    } finally {
-      try { db?.close(); } catch {}
     }
   }
   try {
@@ -1312,14 +1373,14 @@ function sqliteExec(sql) {
   const dbFile = getActiveSqlitePath();
   if (!dbFile) throw new Error('Base de dados bloqueada ou inexistente');
   if (DatabaseSync) {
-    let db;
     try {
-      db = openSqliteDb(dbFile);
+      const db = getSharedSqliteDb(dbFile);
       db.exec(sql);
       // Consolida o WAL no ficheiro .db antes de encriptar em AES-256-GCM
       db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
-    } finally {
-      try { db?.close(); } catch {}
+    } catch (e) {
+      closeSharedSqliteDb();
+      throw e;
     }
   } else {
     execFileSync(SQLITE_BIN, [dbFile, `PRAGMA busy_timeout=5000;\n${sql}`], { encoding: 'utf8' });
@@ -1327,7 +1388,80 @@ function sqliteExec(sql) {
   syncEncryptedSqlite();
 }
 
-ipcMain.handle('cashboard-load', async () => {
+function formatSqlParam(val) {
+  if (val === null || val === undefined) return 'NULL';
+  if (typeof val === 'number') return Number.isFinite(val) ? String(val) : 'NULL';
+  return sqlStr(val);
+}
+
+function interpolateSqlParams(sql, params = []) {
+  let i = 0;
+  return sql.replace(/\?/g, () => {
+    if (i >= params.length) throw new Error('Parâmetro SQL em falta');
+    return formatSqlParam(params[i++]);
+  });
+}
+
+function sqliteQueryParams(sql, params = []) {
+  const dbFile = getActiveSqlitePath();
+  if (!dbFile) return [];
+  if (DatabaseSync) {
+    try {
+      const db = getSharedSqliteDb(dbFile);
+      const rows = db.prepare(sql).all(...params);
+      return rows.map((r) => ({ ...r }));
+    } catch (e) {
+      console.error('Erro sqliteQueryParams (node:sqlite):', e.message);
+      closeSharedSqliteDb();
+      return [];
+    }
+  }
+  return sqliteQueryJson(interpolateSqlParams(sql, params));
+}
+
+function sqliteRunTx(statements) {
+  const dbFile = getActiveSqlitePath();
+  if (!dbFile) throw new Error('Base de dados bloqueada ou inexistente');
+  if (DatabaseSync) {
+    const db = getSharedSqliteDb(dbFile);
+    db.exec('BEGIN TRANSACTION;');
+    try {
+      for (const stmt of statements) {
+        if (stmt.params && stmt.params.length > 0) {
+          db.prepare(stmt.sql).run(...stmt.params);
+        } else {
+          db.exec(stmt.sql);
+        }
+      }
+      db.exec('COMMIT;');
+      // Consolida o WAL no ficheiro .db antes de encriptar em AES-256-GCM
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+    } catch (e) {
+      try { db.exec('ROLLBACK;'); } catch {}
+      closeSharedSqliteDb();
+      throw e;
+    }
+  } else {
+    const body = statements.map((s) => `${interpolateSqlParams(s.sql, s.params || [])};`).join('\n');
+    execFileSync(SQLITE_BIN, [dbFile, `PRAGMA busy_timeout=5000;\nBEGIN TRANSACTION;\n${body}\nCOMMIT;`], { encoding: 'utf8' });
+  }
+  syncEncryptedSqlite();
+}
+
+const CASHBOARD_DEBIT_TYPES = new Set(['expense', 'savings', 'investment', 'transfer']);
+
+function ensurePortfolioHistoryTableOnce() {
+  const dbFile = getActiveSqlitePath();
+  if (!dbFile || initializedPortfolioHistoryPaths.has(dbFile)) return;
+  const existing = sqliteQueryParams("SELECT name FROM sqlite_master WHERE type='table' AND name=?", ['portfolio_history']);
+  if (!existing.length) {
+    sqliteExec('CREATE TABLE IF NOT EXISTS portfolio_history (date TEXT PRIMARY KEY, valor REAL NOT NULL, investido REAL NOT NULL, updated_at TEXT NOT NULL);');
+  }
+  initializedPortfolioHistoryPaths.add(dbFile);
+}
+
+ipcMain.handle('cashboard-load', async (event) => {
+  assertTrustedSender(event);
   const accounts = sqliteQueryJson('SELECT * FROM accounts ORDER BY name ASC');
   const categories = sqliteQueryJson('SELECT * FROM categories ORDER BY name ASC');
   const goals = sqliteQueryJson('SELECT * FROM goals ORDER BY created_at DESC');
@@ -1339,7 +1473,7 @@ ipcMain.handle('cashboard-load', async () => {
   } catch {}
   let portfolioHistory = [];
   try {
-    sqliteExec('CREATE TABLE IF NOT EXISTS portfolio_history (date TEXT PRIMARY KEY, valor REAL NOT NULL, investido REAL NOT NULL, updated_at TEXT NOT NULL);');
+    ensurePortfolioHistoryTableOnce();
     portfolioHistory = sqliteQueryJson('SELECT * FROM portfolio_history ORDER BY date ASC');
   } catch {}
   const { byPlanM, byYearMonth } = computeCashboardAggregates(accounts, categories, transactions);
@@ -1357,37 +1491,43 @@ ipcMain.handle('cashboard-load', async () => {
   };
 });
 
-ipcMain.handle('cashboard-save-networth-snapshot', async (_, row) => {
+ipcMain.handle('cashboard-save-networth-snapshot', async (event, row) => {
+  assertTrustedSender(event);
   try {
     if (!row || !row.ym) return { ok: false, error: 'ym obrigatório' };
     const now = new Date().toISOString();
-    sqliteExec(`
-      CREATE TABLE IF NOT EXISTS net_worth_history (
-        ym TEXT PRIMARY KEY,
-        label TEXT NOT NULL,
-        ordem REAL NOT NULL,
-        fm REAL NOT NULL,
-        carro REAL NOT NULL,
-        casa REAL NOT NULL,
-        tradicional REAL NOT NULL,
-        crypto REAL NOT NULL,
-        total REAL NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-      INSERT OR REPLACE INTO net_worth_history (ym, label, ordem, fm, carro, casa, tradicional, crypto, total, updated_at)
-      VALUES (
-        ${sqlStr(row.ym)},
-        ${sqlStr(row.label || row.ym)},
-        ${Number(row.ordem) || 0},
-        ${Number(row.fm) || 0},
-        ${Number(row.carro) || 0},
-        ${Number(row.casa) || 0},
-        ${Number(row.tradicional) || 0},
-        ${Number(row.crypto) || 0},
-        ${Number(row.total) || 0},
-        ${sqlStr(row.updated_at || now)}
-      );
-    `);
+    sqliteRunTx([
+      {
+        sql: `CREATE TABLE IF NOT EXISTS net_worth_history (
+          ym TEXT PRIMARY KEY,
+          label TEXT NOT NULL,
+          ordem REAL NOT NULL,
+          fm REAL NOT NULL,
+          carro REAL NOT NULL,
+          casa REAL NOT NULL,
+          tradicional REAL NOT NULL,
+          crypto REAL NOT NULL,
+          total REAL NOT NULL,
+          updated_at TEXT NOT NULL
+        )`,
+      },
+      {
+        sql: `INSERT OR REPLACE INTO net_worth_history (ym, label, ordem, fm, carro, casa, tradicional, crypto, total, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        params: [
+          String(row.ym),
+          String(row.label || row.ym),
+          Number(row.ordem) || 0,
+          Number(row.fm) || 0,
+          Number(row.carro) || 0,
+          Number(row.casa) || 0,
+          Number(row.tradicional) || 0,
+          Number(row.crypto) || 0,
+          Number(row.total) || 0,
+          String(row.updated_at || now),
+        ],
+      },
+    ]);
     notifyCashboardChange();
     return { ok: true };
   } catch (e) {
@@ -1395,23 +1535,34 @@ ipcMain.handle('cashboard-save-networth-snapshot', async (_, row) => {
   }
 });
 
-ipcMain.handle('cashboard-save-portfolio-history', async (_, rows) => {
+ipcMain.handle('cashboard-save-portfolio-history', async (event, rows) => {
+  assertTrustedSender(event);
   try {
     const list = Array.isArray(rows) ? rows : (rows ? [rows] : []);
     const now = new Date().toISOString();
-    const inserts = list
-      .filter((r) => r && (r.date || r.data))
-      .map((r) => `INSERT OR REPLACE INTO portfolio_history (date, valor, investido, updated_at) VALUES (${sqlStr(String(r.date || r.data).slice(0, 10))}, ${Number(r.valor ?? r.total) || 0}, ${Number(r.investido ?? r.invested ?? r.custo) || 0}, ${sqlStr(r.updated_at || now)});`)
-      .join('\n');
-    sqliteExec(`
-      CREATE TABLE IF NOT EXISTS portfolio_history (
-        date TEXT PRIMARY KEY,
-        valor REAL NOT NULL,
-        investido REAL NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-      ${inserts}
-    `);
+    const stmts = [
+      {
+        sql: `CREATE TABLE IF NOT EXISTS portfolio_history (
+          date TEXT PRIMARY KEY,
+          valor REAL NOT NULL,
+          investido REAL NOT NULL,
+          updated_at TEXT NOT NULL
+        )`,
+      },
+    ];
+    for (const r of list) {
+      if (!r || !(r.date || r.data)) continue;
+      stmts.push({
+        sql: `INSERT OR REPLACE INTO portfolio_history (date, valor, investido, updated_at) VALUES (?, ?, ?, ?)`,
+        params: [
+          String(r.date || r.data).slice(0, 10),
+          Number(r.valor ?? r.total) || 0,
+          Number(r.investido ?? r.invested ?? r.custo) || 0,
+          String(r.updated_at || now),
+        ],
+      });
+    }
+    sqliteRunTx(stmts);
     return { ok: true, count: list.length };
   } catch (e) {
     return { ok: false, error: e.message };
@@ -1424,7 +1575,8 @@ function notifyCashboardChange() {
   }
 }
 
-ipcMain.handle('cashboard-add-tx', async (_, tx) => {
+ipcMain.handle('cashboard-add-tx', async (event, tx) => {
+  assertTrustedSender(event);
   try {
     const id = tx.id || crypto.randomUUID();
     const userId = '00000000-0000-0000-0000-000000000000';
@@ -1433,21 +1585,43 @@ ipcMain.handle('cashboard-add-tx', async (_, tx) => {
     const accId = tx.account_id || null;
     const toAccId = tx.to_account_id || null;
 
-    let sql = 'BEGIN TRANSACTION;\n';
-    sql += `INSERT INTO transactions (id, user_id, account_id, amount, type, category, description, date, is_recurring, recurring_interval, to_account_id, is_amortized, total_units, unit_type, amortization_start) VALUES (${sqlStr(id)}, ${sqlStr(userId)}, ${sqlStr(accId)}, ${amt}, ${sqlStr(type)}, ${sqlStr(tx.category)}, ${sqlStr(tx.description)}, ${sqlStr(tx.date)}, ${tx.is_recurring ? 1 : 0}, ${sqlStr(tx.recurring_interval)}, ${sqlStr(toAccId)}, ${tx.is_amortized ? 1 : 0}, ${tx.total_units ? Number(tx.total_units) : 'NULL'}, ${sqlStr(tx.unit_type)}, ${sqlStr(tx.amortization_start)});\n`;
+    const stmts = [
+      {
+        sql: `INSERT INTO transactions (id, user_id, account_id, amount, type, category, description, date, is_recurring, recurring_interval, to_account_id, notes, tags, is_amortized, total_units, unit_type, amortization_start)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        params: [
+          id,
+          userId,
+          accId,
+          amt,
+          type,
+          tx.category ?? null,
+          tx.description ?? null,
+          tx.date ?? null,
+          tx.is_recurring ? 1 : 0,
+          tx.recurring_interval ?? null,
+          toAccId,
+          tx.notes ?? null,
+          tx.tags ?? null,
+          tx.is_amortized ? 1 : 0,
+          tx.total_units ? Number(tx.total_units) : null,
+          tx.unit_type ?? null,
+          tx.amortization_start ?? null,
+        ],
+      },
+    ];
 
     if (accId && amt !== 0) {
       if (type === 'income') {
-        sql += `UPDATE accounts SET balance = ROUND(balance + ${amt}, 2) WHERE id = ${sqlStr(accId)};\n`;
-      } else if (['expense', 'savings', 'investment', 'transfer'].includes(type)) {
-        sql += `UPDATE accounts SET balance = ROUND(balance - ${amt}, 2) WHERE id = ${sqlStr(accId)};\n`;
+        stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?', params: [amt, accId] });
+      } else if (CASHBOARD_DEBIT_TYPES.has(type)) {
+        stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance - ?, 2) WHERE id = ?', params: [amt, accId] });
       }
     }
     if (toAccId && amt !== 0) {
-      sql += `UPDATE accounts SET balance = ROUND(balance + ${amt}, 2) WHERE id = ${sqlStr(toAccId)};\n`;
+      stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?', params: [amt, toAccId] });
     }
-    sql += 'COMMIT;';
-    sqliteExec(sql);
+    sqliteRunTx(stmts);
     notifyCashboardChange();
     return { ok: true, id };
   } catch (e) {
@@ -1456,25 +1630,26 @@ ipcMain.handle('cashboard-add-tx', async (_, tx) => {
   }
 });
 
-ipcMain.handle('cashboard-delete-tx', async (_, id) => {
+ipcMain.handle('cashboard-delete-tx', async (event, id) => {
+  assertTrustedSender(event);
   try {
-    const rows = sqliteQueryJson(`SELECT * FROM transactions WHERE id = ${sqlStr(id)}`);
+    const rows = sqliteQueryParams('SELECT * FROM transactions WHERE id = ?', [id]);
     if (!rows.length) return { ok: false, error: 'Transação não encontrada' };
     const tx = rows[0];
     const amt = Number(tx.amount) || 0;
-    let sql = 'BEGIN TRANSACTION;\n';
+    const stmts = [];
     if (tx.account_id && amt !== 0) {
       if (tx.type === 'income') {
-        sql += `UPDATE accounts SET balance = ROUND(balance - ${amt}, 2) WHERE id = ${sqlStr(tx.account_id)};\n`;
-      } else if (['expense', 'savings', 'investment', 'transfer'].includes(tx.type)) {
-        sql += `UPDATE accounts SET balance = ROUND(balance + ${amt}, 2) WHERE id = ${sqlStr(tx.account_id)};\n`;
+        stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance - ?, 2) WHERE id = ?', params: [amt, tx.account_id] });
+      } else if (CASHBOARD_DEBIT_TYPES.has(tx.type)) {
+        stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?', params: [amt, tx.account_id] });
       }
     }
     if (tx.to_account_id && amt !== 0) {
-      sql += `UPDATE accounts SET balance = ROUND(balance - ${amt}, 2) WHERE id = ${sqlStr(tx.to_account_id)};\n`;
+      stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance - ?, 2) WHERE id = ?', params: [amt, tx.to_account_id] });
     }
-    sql += `DELETE FROM transactions WHERE id = ${sqlStr(id)};\nCOMMIT;`;
-    sqliteExec(sql);
+    stmts.push({ sql: 'DELETE FROM transactions WHERE id = ?', params: [id] });
+    sqliteRunTx(stmts);
     notifyCashboardChange();
     return { ok: true };
   } catch (e) {
@@ -1483,10 +1658,11 @@ ipcMain.handle('cashboard-delete-tx', async (_, id) => {
   }
 });
 
-ipcMain.handle('cashboard-update-budget', async (_, { id, budget }) => {
+ipcMain.handle('cashboard-update-budget', async (event, { id, budget }) => {
+  assertTrustedSender(event);
   try {
     const b = Math.max(0, Math.round((Number(budget) || 0) * 100) / 100);
-    sqliteExec(`UPDATE categories SET budget = ${b} WHERE id = ${sqlStr(id)};`);
+    sqliteRunTx([{ sql: 'UPDATE categories SET budget = ? WHERE id = ?', params: [b, id] }]);
     notifyCashboardChange();
     return { ok: true };
   } catch (e) {
@@ -1494,10 +1670,10 @@ ipcMain.handle('cashboard-update-budget', async (_, { id, budget }) => {
   }
 });
 
-
-ipcMain.handle('cashboard-update-tx', async (_, tx) => {
+ipcMain.handle('cashboard-update-tx', async (event, tx) => {
+  assertTrustedSender(event);
   try {
-    const oldRows = sqliteQueryJson(`SELECT * FROM transactions WHERE id = ${sqlStr(tx.id)}`);
+    const oldRows = sqliteQueryParams('SELECT * FROM transactions WHERE id = ?', [tx.id]);
     if (!oldRows.length) return { ok: false, error: 'Movimento não encontrado' };
     const old = oldRows[0];
     const oldAmt = Number(old.amount) || 0;
@@ -1506,27 +1682,53 @@ ipcMain.handle('cashboard-update-tx', async (_, tx) => {
     const accId = tx.account_id || old.account_id || null;
     const toAccId = tx.to_account_id !== undefined ? tx.to_account_id : old.to_account_id;
 
-    let sql = 'BEGIN TRANSACTION;\n';
+    const stmts = [];
     // Reverter impacto antigo
     if (old.account_id && oldAmt !== 0) {
-      if (old.type === 'income') sql += `UPDATE accounts SET balance = ROUND(balance - ${oldAmt}, 2) WHERE id = ${sqlStr(old.account_id)};\n`;
-      else sql += `UPDATE accounts SET balance = ROUND(balance + ${oldAmt}, 2) WHERE id = ${sqlStr(old.account_id)};\n`;
+      if (old.type === 'income') {
+        stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance - ?, 2) WHERE id = ?', params: [oldAmt, old.account_id] });
+      } else if (CASHBOARD_DEBIT_TYPES.has(old.type)) {
+        stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?', params: [oldAmt, old.account_id] });
+      }
     }
     if (old.to_account_id && oldAmt !== 0) {
-      sql += `UPDATE accounts SET balance = ROUND(balance - ${oldAmt}, 2) WHERE id = ${sqlStr(old.to_account_id)};\n`;
+      stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance - ?, 2) WHERE id = ?', params: [oldAmt, old.to_account_id] });
     }
     // Atualizar linha
-    sql += `UPDATE transactions SET account_id=${sqlStr(accId)}, amount=${newAmt}, type=${sqlStr(type)}, category=${sqlStr(tx.category)}, description=${sqlStr(tx.description)}, date=${sqlStr(tx.date)}, is_recurring=${tx.is_recurring ? 1 : 0}, to_account_id=${sqlStr(toAccId)}, notes=${sqlStr(tx.notes)}, tags=${sqlStr(tx.tags)}, is_amortized=${tx.is_amortized ? 1 : 0}, total_units=${tx.total_units ? Number(tx.total_units) : 'NULL'}, unit_type=${sqlStr(tx.unit_type)}, amortization_start=${sqlStr(tx.amortization_start)} WHERE id=${sqlStr(tx.id)};\n`;
+    stmts.push({
+      sql: `UPDATE transactions
+            SET account_id = ?, amount = ?, type = ?, category = ?, description = ?, date = ?, is_recurring = ?, to_account_id = ?, notes = ?, tags = ?, is_amortized = ?, total_units = ?, unit_type = ?, amortization_start = ?
+            WHERE id = ?`,
+      params: [
+        accId,
+        newAmt,
+        type,
+        tx.category ?? null,
+        tx.description ?? null,
+        tx.date ?? null,
+        tx.is_recurring ? 1 : 0,
+        toAccId ?? null,
+        tx.notes ?? null,
+        tx.tags ?? null,
+        tx.is_amortized ? 1 : 0,
+        tx.total_units ? Number(tx.total_units) : null,
+        tx.unit_type ?? null,
+        tx.amortization_start ?? null,
+        tx.id,
+      ],
+    });
     // Aplicar impacto novo
     if (accId && newAmt !== 0) {
-      if (type === 'income') sql += `UPDATE accounts SET balance = ROUND(balance + ${newAmt}, 2) WHERE id = ${sqlStr(accId)};\n`;
-      else sql += `UPDATE accounts SET balance = ROUND(balance - ${newAmt}, 2) WHERE id = ${sqlStr(accId)};\n`;
+      if (type === 'income') {
+        stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?', params: [newAmt, accId] });
+      } else if (CASHBOARD_DEBIT_TYPES.has(type)) {
+        stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance - ?, 2) WHERE id = ?', params: [newAmt, accId] });
+      }
     }
     if (toAccId && newAmt !== 0) {
-      sql += `UPDATE accounts SET balance = ROUND(balance + ${newAmt}, 2) WHERE id = ${sqlStr(toAccId)};\n`;
+      stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?', params: [newAmt, toAccId] });
     }
-    sql += 'COMMIT;';
-    sqliteExec(sql);
+    sqliteRunTx(stmts);
     notifyCashboardChange();
     return { ok: true };
   } catch (e) {
@@ -1534,16 +1736,22 @@ ipcMain.handle('cashboard-update-tx', async (_, tx) => {
   }
 });
 
-
-ipcMain.handle('cashboard-save-account', async (_, acc) => {
+ipcMain.handle('cashboard-save-account', async (event, acc) => {
+  assertTrustedSender(event);
   try {
     const id = acc.id || crypto.randomUUID();
     const userId = '00000000-0000-0000-0000-000000000000';
     const bal = Math.round((Number(acc.balance) || 0) * 100) / 100;
     if (acc.id) {
-      sqliteExec(`UPDATE accounts SET name=${sqlStr(acc.name)}, type=${sqlStr(acc.type || 'checking')}, balance=${bal}, color=${sqlStr(acc.color || '#10b981')} WHERE id=${sqlStr(id)};`);
+      sqliteRunTx([{
+        sql: 'UPDATE accounts SET name = ?, type = ?, balance = ?, color = ? WHERE id = ?',
+        params: [acc.name ?? null, acc.type || 'checking', bal, acc.color || '#10b981', id],
+      }]);
     } else {
-      sqliteExec(`INSERT INTO accounts (id, user_id, name, type, balance, color) VALUES (${sqlStr(id)}, ${sqlStr(userId)}, ${sqlStr(acc.name)}, ${sqlStr(acc.type || 'checking')}, ${bal}, ${sqlStr(acc.color || '#10b981')});`);
+      sqliteRunTx([{
+        sql: 'INSERT INTO accounts (id, user_id, name, type, balance, color) VALUES (?, ?, ?, ?, ?, ?)',
+        params: [id, userId, acc.name ?? null, acc.type || 'checking', bal, acc.color || '#10b981'],
+      }]);
     }
     notifyCashboardChange();
     return { ok: true, id };
@@ -1552,16 +1760,23 @@ ipcMain.handle('cashboard-save-account', async (_, acc) => {
   }
 });
 
-ipcMain.handle('cashboard-save-goal', async (_, g) => {
+ipcMain.handle('cashboard-save-goal', async (event, g) => {
+  assertTrustedSender(event);
   try {
     const id = g.id || crypto.randomUUID();
     const userId = '00000000-0000-0000-0000-000000000000';
     const target = Math.round((Number(g.target_amount) || 0) * 100) / 100;
     const current = Math.round((Number(g.current_amount) || 0) * 100) / 100;
     if (g.id) {
-      sqliteExec(`UPDATE goals SET name=${sqlStr(g.name)}, target_amount=${target}, current_amount=${current}, deadline=${sqlStr(g.deadline)}, color=${sqlStr(g.color || '#10b981')} WHERE id=${sqlStr(id)};`);
+      sqliteRunTx([{
+        sql: 'UPDATE goals SET name = ?, target_amount = ?, current_amount = ?, deadline = ?, color = ? WHERE id = ?',
+        params: [g.name ?? null, target, current, g.deadline ?? null, g.color || '#10b981', id],
+      }]);
     } else {
-      sqliteExec(`INSERT INTO goals (id, user_id, name, target_amount, current_amount, deadline, color) VALUES (${sqlStr(id)}, ${sqlStr(userId)}, ${sqlStr(g.name)}, ${target}, ${current}, ${sqlStr(g.deadline)}, ${sqlStr(g.color || '#10b981')});`);
+      sqliteRunTx([{
+        sql: 'INSERT INTO goals (id, user_id, name, target_amount, current_amount, deadline, color) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        params: [id, userId, g.name ?? null, target, current, g.deadline ?? null, g.color || '#10b981'],
+      }]);
     }
     notifyCashboardChange();
     return { ok: true, id };
@@ -1570,11 +1785,16 @@ ipcMain.handle('cashboard-save-goal', async (_, g) => {
   }
 });
 
-ipcMain.handle('cashboard-save-rule', async (_, r) => {
+ipcMain.handle('cashboard-save-rule', async (event, r) => {
+  assertTrustedSender(event);
   try {
     const id = r.id || crypto.randomUUID();
     const userId = '00000000-0000-0000-0000-000000000000';
-    sqliteExec(`INSERT OR REPLACE INTO rules (id, user_id, name, condition_field, condition_operator, condition_value, action_type, action_value, is_active) VALUES (${sqlStr(id)}, ${sqlStr(userId)}, ${sqlStr(r.name || 'Regra')}, 'description', 'contains', ${sqlStr(r.keyword)}, 'category', ${sqlStr(r.categoryId)}, 1);`);
+    sqliteRunTx([{
+      sql: `INSERT OR REPLACE INTO rules (id, user_id, name, condition_field, condition_operator, condition_value, action_type, action_value, is_active)
+            VALUES (?, ?, ?, 'description', 'contains', ?, 'category', ?, 1)`,
+      params: [id, userId, r.name || 'Regra', r.keyword ?? null, r.categoryId ?? null],
+    }]);
     notifyCashboardChange();
     return { ok: true, id };
   } catch (e) {
@@ -1582,13 +1802,13 @@ ipcMain.handle('cashboard-save-rule', async (_, r) => {
   }
 });
 
-ipcMain.handle('cashboard-delete-rule', async (_, id) => {
+ipcMain.handle('cashboard-delete-rule', async (event, id) => {
+  assertTrustedSender(event);
   try {
-    sqliteExec(`DELETE FROM rules WHERE id = ${sqlStr(id)};`);
+    sqliteRunTx([{ sql: 'DELETE FROM rules WHERE id = ?', params: [id] }]);
     notifyCashboardChange();
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e.message };
   }
 });
-

@@ -83,13 +83,14 @@ export const AppProvider = ({ children }) => {
             const currentYm = new Date().toISOString().slice(0, 7);
             const spentByCat = {};
             for (const t of d.transactions) {
-              if (t.type === "expense" && (t.date || "").startsWith(currentYm) && t.category_id) {
-                spentByCat[t.category_id] = (spentByCat[t.category_id] || 0) + (Number(t.amount) || 0);
+              const catKey = t.category || t.category_id;
+              if (t.type === "expense" && (t.date || "").startsWith(currentYm) && catKey) {
+                spentByCat[catKey] = (spentByCat[catKey] || 0) + (Number(t.amount) || 0);
               }
             }
             const nextAlerts = [];
             for (const c of d.categories) {
-              const limit = Number(c.monthly_budget) || 0;
+              const limit = Number(c.budget ?? c.monthly_budget) || 0;
               if (limit <= 0) continue;
               const spent = spentByCat[c.id] || 0;
               const pct = Math.round((spent / limit) * 100);
@@ -115,7 +116,7 @@ export const AppProvider = ({ children }) => {
 
   useEffect(() => {
     reloadCashboardSummary();
-  }, [reloadCashboardSummary, raw]);
+  }, [reloadCashboardSummary]);
 
   // Recarrega CashBoard SQLite em tempo real quando ocorrem mutações (despesas, contas, regras)
   useEffect(() => {
@@ -153,7 +154,9 @@ export const AppProvider = ({ children }) => {
     return () => { if (typeof off === "function") off(); };
   }, []);
 
-  const ctx = useMemo(() => {
+  const toggleValoresEscondidos = useCallback(() => setValoresEscondidos(v => !v), []);
+
+  const computedCtx = useMemo(() => {
     if (!raw) return null;
 
     const cfg = { ...DEFAULTS, ...raw };
@@ -514,9 +517,7 @@ export const AppProvider = ({ children }) => {
       accumRealData,
       updateReal,
       saveRealData,
-      saveStatus,
-      valoresEscondidos,
-      toggleValoresEscondidos: () => setValoresEscondidos(v => !v),
+      toggleValoresEscondidos,
       preferencias,
       savePreferencias,
       saveNewRegime,
@@ -605,7 +606,11 @@ export const AppProvider = ({ children }) => {
         }
       },
     };
-  }, [raw, portfolioOverride, realDataOverride, inflationData, cashboardSummary, valoresEscondidos, saveStatus, reloadCashboardSummary]);
+  }, [raw, portfolioOverride, realDataOverride, inflationData, cashboardSummary, budgetAlerts, reloadCashboardSummary, toggleValoresEscondidos]);
+
+  const ctx = useMemo(() => (
+    computedCtx ? { ...computedCtx, valoresEscondidos, saveStatus } : null
+  ), [computedCtx, valoresEscondidos, saveStatus]);
 
   // ── Widget na barra de menu do macOS (#37) ──────────────────────────────────
   // Sempre que o património líquido acumulado muda, envia o valor formatado

@@ -14,8 +14,8 @@ export const fmtPctSafe = (v) => {
 
 
 export function getPL(pos) {
-  const invested = pos.precoMedio * pos.quantidade;
-  const current  = pos.precoActual * pos.quantidade;
+  const invested = (Number(pos?.precoMedio) || 0) * (Number(pos?.quantidade) || 0);
+  const current  = (Number(pos?.precoActual) || 0) * (Number(pos?.quantidade) || 0);
   return { invested, current, pl: current - invested, pct: invested > 0 ? ((current - invested) / invested) * 100 : 0 };
 }
 
@@ -28,9 +28,9 @@ export function getAlerta(pos) {
 
 
 export const PRESETS_ALOCACAO = {
-  "Conservador": { ETF: 70, Crypto: 10, Acoes: 15, Outro: 5 },
-  "Equilibrado": { ETF: 45, Crypto: 30, Acoes: 20, Outro: 5 },
-  "Agressivo": { ETF: 20, Crypto: 55, Acoes: 20, Outro: 5 },
+  "Core ETF (80/15/5)": { ETF: 80, Crypto: 15, Outro: 5 },
+  "Equilibrado (60/30/10)": { ETF: 60, Crypto: 30, Outro: 10 },
+  "Cripto Agressivo (20/70/10)": { ETF: 20, Crypto: 70, Outro: 10 },
 };
 
 

@@ -42,7 +42,6 @@
       "package.json"
     ],
     "mac": {
-      "icon": "public/icon.png",
       "category": "public.app-category.finance",
       "icon": "build/icon.png",
       "target": [
