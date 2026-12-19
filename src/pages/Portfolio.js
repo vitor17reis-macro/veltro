@@ -1,10 +1,18 @@
 import React, { useMemo, useState, useCallback, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
-import { ResponsiveContainer, AreaChart, XAxis, YAxis, Tooltip, Area, Brush, CartesianGrid } from "recharts";
+import { ResponsiveContainer, AreaChart, XAxis, YAxis, Tooltip, Area, Brush, CartesianGrid, ReferenceLine } from "recharts";
+import {
+  getChartGridProps,
+  getXAxisProps,
+  getYAxisProps,
+  getActiveDot,
+  getCursorProps,
+  renderAreaGradients,
+} from "../components/charts/chartTheme";
 import { ModalForm, ModalConfirmar, ModalTransacoes } from "./GestaoPortfolio";
 import { ff, ff2, fmt, calcPosicaoFromTransacoes, calcMaisValiasRealizadas } from "../engine";
-import { PageHeader, Badge, TableHeader, TableRow, exportChartAsPng } from "../components/ui";
+import { PageHeader, Badge, TableHeader, TableRow, Slicer, exportChartAsPng } from "../components/ui";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -40,6 +48,8 @@ export default function Portfolio() {
   const [filter, setFilter] = useState("Todos");
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMsg, setRefreshMsg] = useState(null);
+  const [refreshFailed, setRefreshFailed] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
   const [ativoSel, setAtivoSel] = useState(null);
   const [modalNovo, setModalNovo] = useState(false);
   const [modalEditar, setModalEditar] = useState(null);
@@ -59,7 +69,9 @@ export default function Portfolio() {
   const assetOrder = preferencias?.assetOrder || [];
 
   const filtered = useMemo(() => {
-    const list = filter === "Todos" ? posicoes : posicoes.filter(p => p.categoria === filter);
+    const q = searchQuery.trim().toLowerCase();
+    const baseList = filter === "Todos" ? posicoes : posicoes.filter(p => p.categoria === filter);
+    const list = q ? baseList.filter(p => (p.nome || "").toLowerCase().includes(q) || (p.ticker || "").toLowerCase().includes(q)) : baseList;
     if (sort === "manual") {
       return [...list].sort((a, b) => {
         const ia = assetOrder.indexOf(a.id), ib = assetOrder.indexOf(b.id);
@@ -76,7 +88,7 @@ export default function Portfolio() {
       if (sort === "change") return b.change24 - a.change24;
       return 0;
     });
-  }, [posicoes, sort, filter, assetOrder]);
+  }, [posicoes, sort, filter, assetOrder, searchQuery]);
 
   const dndSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
@@ -105,13 +117,19 @@ export default function Portfolio() {
 
   const historicoData = useMemo(() => portfolio_historico.map(h => ({ label: h.data.slice(5), Valor: h.valor })), [portfolio_historico]);
 
-  const handleRefresh = useCallback(async () => {
+  const handleRefresh = useCallback(async (force = false) => {
     if (!window.electronAPI?.refreshPrices) return;
+    if (!force && quotes_last_update) {
+      const ageMs = Date.now() - new Date(quotes_last_update).getTime();
+      if (Number.isFinite(ageMs) && ageMs >= 0 && ageMs < 2 * 60 * 1000) return;
+    }
     setRefreshing(true);
     setRefreshMsg(null);
     try {
       const res = await window.electronAPI.refreshPrices();
-      setRefreshMsg(`✓ ${res.updated}/${res.total} ativos atualizados`);
+      const secs = typeof res?.durationMs === "number" ? ` · ${(res.durationMs / 1000).toFixed(1)}s` : "";
+      setRefreshFailed(Array.isArray(res?.failedTickers) ? res.failedTickers : []);
+      setRefreshMsg(`✓ ${res.updated}/${res.total} ativos atualizados${secs}`);
       const dados = await window.electronAPI.loadData();
       if (dados?.portfolio_posicoes && onPortfolioUpdate) {
         onPortfolioUpdate(dados.portfolio_posicoes);
@@ -122,11 +140,11 @@ export default function Portfolio() {
       setRefreshing(false);
       setTimeout(() => setRefreshMsg(null), 4000);
     }
-  }, [onPortfolioUpdate]);
+  }, [onPortfolioUpdate, quotes_last_update]);
 
   useEffect(() => {
-    handleRefresh();
-    const id = setInterval(handleRefresh, 10 * 60 * 1000);
+    handleRefresh(false);
+    const id = setInterval(() => handleRefresh(true), 10 * 60 * 1000);
     return () => clearInterval(id);
   }, [handleRefresh]);
 
@@ -267,24 +285,27 @@ export default function Portfolio() {
 
         {/* ── 1. HERO PATRIMONIAL UNIFICADO + BARRA DE ALOCAÇÃO INTERATIVA ── */}
         <div style={{
-          background: `linear-gradient(135deg, ${T.cyan}10 0%, ${T.bgCard} 55%, ${T.violet}08 100%)`,
-          border: `1px solid ${T.border}`,
-          borderRadius: 20,
-          padding: "22px 26px",
+          background: T.cardSurface?.background || T.bgCard,
+          border: `1px solid ${T.cardSurface?.borderColor || T.border}`,
+          borderRadius: T.radiusCard || T.radius,
+          boxShadow: T.cardSurface?.boxShadow || T.shadow,
+          backdropFilter: T.cardSurface?.backdropFilter !== "none" ? T.cardSurface?.backdropFilter : undefined,
+          WebkitBackdropFilter: T.cardSurface?.backdropFilter !== "none" ? T.cardSurface?.backdropFilter : undefined,
+          padding: "24px 28px",
           display: "flex",
           flexDirection: "column",
           gap: 18,
         }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 16 }}>
-            <div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 20, flexWrap: "wrap" }}>
+            <div style={{ flex: "1 1 320px", minWidth: 0 }}>
               <div style={{ fontSize: 10, fontWeight: 800, color: T.cyan, textTransform: "uppercase", letterSpacing: "0.14em", marginBottom: 6 }}>
                 Carteira de Mercado & Alocação · {posicoes.length} Ativos
               </div>
               <div style={{ display: "flex", alignItems: "baseline", gap: 14, flexWrap: "wrap" }}>
                 <div
-                  className="font-syne"
+                  className="v-num"
                   onClick={() => { navigator.clipboard.writeText(ff2(totais.current)); showToast(`✓ Copiado: ${ff2(totais.current)}`, "success"); }}
-                  style={{ fontSize: 38, fontWeight: 900, color: T.text, cursor: "pointer", lineHeight: 1 }}
+                  style={{ fontSize: 38, fontWeight: 800, color: T.text, cursor: "pointer", lineHeight: 1, fontVariantNumeric: "tabular-nums", letterSpacing: "-0.03em" }}
                 >
                   <span className="money-blur">{ff2(totais.current)}</span>
                 </div>
@@ -298,25 +319,31 @@ export default function Portfolio() {
               <div style={{ display: "flex", gap: 18, marginTop: 10, fontSize: 11, color: T.textSub, flexWrap: "wrap" }}>
                 <span>Investido: <strong style={{ color: T.text }} className="money-blur">{ff2(totais.invested)}</strong></span>
                 <span>Cotação: <strong style={{ color: T.text }}>{lastUpdate}</strong></span>
-                {refreshMsg && <span style={{ color: refreshMsg.startsWith("✓") ? T.green : T.rose, fontFamily: "monospace" }}>{refreshMsg}</span>}
+                {refreshMsg && <span title={refreshFailed.length ? `Sem cotação: ${refreshFailed.join(", ")}` : undefined} style={{ color: refreshMsg.startsWith("✓") ? (refreshFailed.length ? T.amber : T.green) : T.rose, fontFamily: "monospace", cursor: refreshFailed.length ? "help" : "default" }}>{refreshMsg}{refreshFailed.length ? ` (falhou: ${refreshFailed.join(", ")})` : ""}</span>}
               </div>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 10 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 10, flexShrink: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                <button
+                  type="button"
+                  onClick={() => navigate("/movimentos")}
+                  title="Registar aportes em Operações para manter a Auditoria Mensal alinhada"
+                  style={{ padding: "9px 13px", fontSize: 11, fontWeight: 700, background: "transparent", color: T.textSub, border: `1px solid ${T.border}`, borderRadius: T.radiusSm || 10, cursor: "pointer" }}
+                >Movimentos →</button>
                 <button
                   onClick={() => setModalNovo(true)}
-                  style={{ padding: "9px 16px", fontSize: 11, fontWeight: 700, background: T.bgInput, color: T.text, border: `1px solid ${T.border}`, borderRadius: 10, cursor: "pointer" }}
+                  style={{ padding: "9px 15px", fontSize: 11, fontWeight: 700, background: T.bgInput, color: T.text, border: `1px solid ${T.border}`, borderRadius: T.radiusSm || 10, cursor: "pointer" }}
                 >+ Novo Ativo</button>
                 <button
-                  onClick={handleRefresh}
+                  onClick={() => handleRefresh(true)}
                   disabled={refreshing}
                   style={{
                     padding: "9px 16px", fontSize: 11, fontWeight: 800,
                     background: refreshing ? "transparent" : T.cyan,
-                    color: refreshing ? T.textMuted : "#04131c",
+                    color: refreshing ? T.textMuted : (T.accentContrast || "#04131c"),
                     border: `1px solid ${refreshing ? T.border : T.cyan}`,
-                    borderRadius: 10, cursor: refreshing ? "default" : "pointer",
+                    borderRadius: T.radiusSm || 10, cursor: refreshing ? "default" : "pointer",
                     display: "flex", alignItems: "center", gap: 6,
                   }}
                 >
@@ -356,9 +383,9 @@ export default function Portfolio() {
                   return (
                     <div
                       key={cat}
-                      onClick={() => { setFilter(filter === cat ? "Todas" : cat); setVista("posicoes"); }}
+                      onClick={() => { setFilter(filter === cat ? "Todos" : cat); setVista("posicoes"); }}
                       title={`${cat}: ${pct.toFixed(1)}% (${ff2(val)})`}
-                      style={{ width: `${pct}%`, background: color || CAT_COLORS[cat] || T.cyan, cursor: "pointer", opacity: filter === "Todas" || filter === cat ? 1 : 0.35, transition: "opacity 0.15s ease" }}
+                      style={{ width: `${pct}%`, background: color || CAT_COLORS[cat] || T.cyan, cursor: "pointer", opacity: filter === "Todos" || filter === cat ? 1 : 0.35, transition: "opacity 0.15s ease" }}
                     />
                   );
                 })}
@@ -370,7 +397,7 @@ export default function Portfolio() {
                     <button
                       key={cat}
                       type="button"
-                      onClick={() => { setFilter(filter === cat ? "Todas" : cat); setVista("posicoes"); }}
+                      onClick={() => { setFilter(filter === cat ? "Todos" : cat); setVista("posicoes"); }}
                       style={{ display: "flex", alignItems: "center", gap: 5, background: "transparent", border: "none", padding: 0, cursor: "pointer", fontSize: 10, color: filter === cat ? T.text : T.textSub, fontWeight: filter === cat ? 800 : 500 }}
                     >
                       <span style={{ width: 7, height: 7, borderRadius: "50%", background: color || CAT_COLORS[cat] || T.cyan }} />
@@ -383,28 +410,16 @@ export default function Portfolio() {
           )}
         </div>
 
-        {/* ── 2. SEGMENTED CONTROL MODERNO (5 ABAS UNIFORMIZADAS) ── */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "8px 14px", marginBottom: 12, borderRadius: 10, background: "rgba(255,255,255,0.03)", border: `1px solid ${T.border}` }}>
-          <span style={{ fontSize: 11, color: T.textSub }}>
-            💡 <strong style={{ color: T.text }}>Fluxo recomendado:</strong> Regista primeiro os aportes de ETFs/Cripto em <strong style={{ color: T.cyan }}>Movimentos</strong> para manter a Auditoria Mensal 100% alinhada.
-          </span>
-          <button
-            type="button"
-            onClick={() => navigate("/movimentos")}
-            style={{ background: "rgba(255,255,255,0.06)", border: `1px solid ${T.border}`, color: T.cyan, borderRadius: 7, padding: "4px 10px", fontSize: 10, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}
-          >
-            Ir para Movimentos →
-          </button>
-        </div>
+        {/* ── 2. SUB-ABAS UNIFORMIZADAS (VeltroTabs) ── */}
         <VeltroTabs
           active={vista}
           onChange={setVista}
           tabs={[
-            { id: "posicoes",   label: "◈ Posições" },
-            { id: "alocacao",   label: "⚖️ Alocação & Risco" },
-            { id: "mercado",    label: "⚡ Radar & Simulador" },
-            { id: "transacoes", label: "⇄ Transações" },
-            { id: "irs",        label: "📋 Fiscalidade & IRS" },
+            { id: "posicoes",   label: "Posições",          badge: posicoes.length || undefined },
+            { id: "alocacao",   label: "Alocação & Risco" },
+            { id: "mercado",    label: "Radar & Simulador" },
+            { id: "transacoes", label: "Transações",        badge: posicoes.reduce((s, p) => s + (p.transacoes?.length || 0), 0) || undefined },
+            { id: "irs",        label: "Fiscalidade & IRS" },
           ]}
         />
 
@@ -416,18 +431,47 @@ export default function Portfolio() {
 
             {/* TABELA DE POSIÇÕES EM PRIMEIRO PLANO */}
             <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 18, padding: 24 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18, flexWrap: "wrap", gap: 10 }}>
-                <div style={{ fontSize: 11, color: T.text, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                  Posições em Carteira <span style={{ color: T.cyan, marginLeft: 6 }}>({filtered.length})</span>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18, flexWrap: "wrap", gap: 12 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                  <div style={{ fontSize: 11, color: T.text, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                    Posições em Carteira <span style={{ color: T.accent, marginLeft: 6 }}>({filtered.length})</span>
+                  </div>
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Filtrar ativo ou ticker..."
+                    style={{
+                      background: T.bgInput,
+                      border: `1px solid ${T.border}`,
+                      borderRadius: T.radiusSm || 9,
+                      padding: "6px 11px",
+                      fontSize: 11,
+                      color: T.text,
+                      outline: "none",
+                      width: 190,
+                    }}
+                  />
                 </div>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {categorias.map(k => <FilterBtn key={k} k={k} />)}
-                  <div style={{ width: 1, background: T.textFaint, margin: "0 4px" }} />
-                  <SortBtn k="manual" label="Manual" />
-                  <SortBtn k="valor" label="Valor" />
-                  <SortBtn k="pl" label="P&L €" />
-                  <SortBtn k="pct" label="P&L %" />
-                  <SortBtn k="change" label="24h" />
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <Slicer
+                    size="sm"
+                    value={filter}
+                    onChange={setFilter}
+                    options={categorias.map(k => ({ value: k, label: k, color: CAT_COLORS[k] }))}
+                  />
+                  <Slicer
+                    size="sm"
+                    value={sort}
+                    onChange={setSort}
+                    options={[
+                      { value: "manual", label: "Manual" },
+                      { value: "valor", label: "Valor" },
+                      { value: "pl", label: "P&L €" },
+                      { value: "pct", label: "P&L %" },
+                      { value: "change", label: "24h" },
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -443,34 +487,44 @@ export default function Portfolio() {
                     return (
                       <DraggableRow key={pos.id || i} id={pos.id} dragEnabled={dragEnabled}>
                         <TableRow index={i} onClick={() => setAtivoSel(pos)} gridTemplateColumns="2fr 1fr 1fr 1fr 1fr 1fr 0.8fr">
-                          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                              <span className="font-syne" style={{ fontSize: 13, fontWeight: 700, color: T.text }}>{pos.nome}</span>
-                              {(() => {
-                                const alerta = getAlerta(pos);
-                                if (!alerta) return null;
-                                const cor = alerta.tipo === "cima" ? T.green : T.rose;
-                                return <Badge color={cor} filled size="sm">{alerta.tipo === "cima" ? "▲ ALVO" : "▼ ALVO"}</Badge>;
-                              })()}
+                          <div style={{ display: "flex", alignItems: "center", gap: 11, minWidth: 0 }}>
+                            <div style={{
+                              width: 34, height: 34, borderRadius: T.radiusSm || 10, flexShrink: 0,
+                              background: `${catColor}18`, border: `1px solid ${catColor}38`,
+                              color: catColor, display: "flex", alignItems: "center", justifyContent: "center",
+                              fontSize: 10, fontWeight: 800, letterSpacing: "0.02em",
+                            }}>
+                              {String(pos.ticker || pos.nome || "?").replace(/-(EUR|USD)$/i, "").slice(0, 4).toUpperCase()}
                             </div>
-                            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                              <span style={{ fontSize: 9, color: T.textMuted }}>{pos.ticker}</span>
-                              <Badge color={catColor} filled size="sm">{pos.categoria}</Badge>
-                              {Math.abs(Number(pos.variacao24h ?? pos.var24h ?? 0)) >= 60 && (
-                                <span title="Variação ≥ 60% em 24h — verifica se houve stock split ou mudança de ticker">
-                                  <Badge color={T.amber} filled size="sm">⚠ Split?</Badge>
-                                </span>
-                              )}
+                            <div style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                <span style={{ fontSize: 13, fontWeight: 700, color: T.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{pos.nome}</span>
+                                {(() => {
+                                  const alerta = getAlerta(pos);
+                                  if (!alerta) return null;
+                                  const cor = alerta.tipo === "cima" ? T.green : T.rose;
+                                  return <Badge color={cor} filled size="sm">{alerta.tipo === "cima" ? "▲ ALVO" : "▼ ALVO"}</Badge>;
+                                })()}
+                              </div>
+                              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                                <span style={{ fontSize: 10, color: T.textMuted, fontFamily: "monospace" }}>{pos.ticker}</span>
+                                <Badge color={catColor} filled size="sm">{pos.categoria}</Badge>
+                                {Math.abs(Number(pos.variacao24h ?? pos.var24h ?? 0)) >= 60 && (
+                                  <span title="Variação ≥ 60% em 24h — verifica se houve stock split ou mudança de ticker">
+                                    <Badge color={T.amber} filled size="sm">⚠ Split?</Badge>
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
-                          <div className="font-syne" style={{ fontSize: 12, color: T.textSub, alignSelf: "center" }}>
+                          <div className="num-tabular" style={{ fontSize: 12.5, fontWeight: 500, color: T.textSub, alignSelf: "center" }}>
                             {(() => {
                               const q = Number(pos.quantidade || 0);
                               if (q === 0) return "0";
                               return (Math.abs(q) < 1 ? q.toFixed(6) : q.toFixed(4)).replace(/\.?0+$/, "");
                             })()}
                           </div>
-                          <div className="font-syne" style={{ fontSize: 12, color: T.textMuted, alignSelf: "center" }}>
+                          <div className="num-tabular" style={{ fontSize: 12.5, color: T.textMuted, alignSelf: "center" }}>
                             <span className="money-blur">
                               €{Number(pos.precoMedio || 0).toLocaleString("pt-PT", {
                                 minimumFractionDigits: 2,
@@ -478,15 +532,21 @@ export default function Portfolio() {
                               })}
                             </span>
                           </div>
-                          <div className="font-syne" style={{ fontSize: 12, color: "#aaa", alignSelf: "center" }}><span className="money-blur">€{pos.precoActual.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</span></div>
-                          <div className="font-syne" style={{ fontSize: 13, fontWeight: 800, color: T.text, alignSelf: "center" }}><span className="money-blur">{ff2(pos.current)}</span></div>
-                          <div style={{ alignSelf: "center" }}>
-                            <div className="font-syne" style={{ fontSize: 12, fontWeight: 700, color: cp }}>{pos.pl >= 0 ? "+" : ""}<span className="money-blur">{ff2(pos.pl)}</span></div>
-                            <div style={{ fontSize: 9, color: cp, opacity: 0.75 }}>{pos.pct >= 0 ? "+" : ""}{pos.pct.toFixed(2)}%</div>
+                          <div className="num-tabular" style={{ fontSize: 12.5, fontWeight: 600, color: T.textSub, alignSelf: "center" }}><span className="money-blur">€{pos.precoActual.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</span></div>
+                          <div className="num-tabular" style={{ fontSize: 13.5, fontWeight: 700, color: T.text, alignSelf: "center" }}><span className="money-blur">{ff2(pos.current)}</span></div>
+                          <div className="num-tabular" style={{ alignSelf: "center" }}>
+                            <div style={{ fontSize: 12.5, fontWeight: 700, color: cp }}>{pos.pl >= 0 ? "+" : ""}<span className="money-blur">{ff2(pos.pl)}</span></div>
+                            <div style={{ fontSize: 10, color: cp, opacity: 0.8 }}>{pos.pct >= 0 ? "+" : ""}{pos.pct.toFixed(2)}%</div>
                           </div>
-                          <div style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "center" }}>
-                            <div className="font-syne" style={{ fontSize: 12, fontWeight: 700, color: c24 }}>{pos.change24 >= 0 ? "▲" : "▼"} {fmtPctSafe(pos.change24)}</div>
-                            <span style={{ fontSize: 9, color: T.textFaint }}>›</span>
+                          <div className="num-tabular" style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "center" }}>
+                            <span style={{
+                              fontSize: 11, fontWeight: 700, color: c24,
+                              background: `${c24}14`, border: `1px solid ${c24}2e`,
+                              padding: "3px 7px", borderRadius: 6,
+                            }}>
+                              {pos.change24 >= 0 ? "▲" : "▼"} {fmtPctSafe(pos.change24)}
+                            </span>
+                            <span style={{ fontSize: 11, color: T.textFaint }}>›</span>
                           </div>
                         </TableRow>
                       </DraggableRow>
@@ -506,31 +566,43 @@ export default function Portfolio() {
 
             {/* EVOLUÇÃO HISTÓRICA + DISTRIBUIÇÃO */}
             <div style={{ display: "grid", gridTemplateColumns: "1.8fr 1fr", gap: 20 }}>
-              <div ref={evolucaoChartRef} style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 18, padding: 24, display: "flex", flexDirection: "column" }}>
+              <div ref={evolucaoChartRef} style={{ background: T.cardSurface?.background || T.bgCard, border: `1px solid ${T.cardSurface?.borderColor || T.border}`, borderRadius: T.radiusCard || T.radius, boxShadow: T.cardSurface?.boxShadow || T.shadow, padding: 24, display: "flex", flexDirection: "column" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-                  <div style={{ fontSize: 11, color: T.text, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>Evolução Histórica da Carteira</div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <div style={{ fontSize: 11, color: T.text, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>Evolução Histórica da Carteira</div>
+                    {totais.invested > 0 && (
+                      <span className="v-num" style={{ fontSize: 10, color: T.textMuted }}>
+                        · Custo base: <span className="money-blur">{ff2(totais.invested)}</span>
+                      </span>
+                    )}
+                  </div>
                   <button
                     onClick={() => exportChartAsPng(evolucaoChartRef.current, "veltro-evolucao-portfolio", T.bgCard)}
                     title="Exportar como PNG"
                     style={{ background: "transparent", border: `1px solid ${T.border}`, color: T.textMuted, borderRadius: 6, width: 26, height: 26, cursor: "pointer", fontSize: 12 }}
                   >⬇</button>
                 </div>
-                <ResponsiveContainer width="100%" height={220}>
-                  <AreaChart data={historicoData}>
-                    <defs>
-                      <linearGradient id="gradPort" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={T.cyan} stopOpacity={0.18} />
-                        <stop offset="100%" stopColor={T.cyan} stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke={T.border} vertical={false} />
-                    <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} dy={8} />
-                    <YAxis domain={["auto", "auto"]} tickFormatter={fmt} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} width={48} />
+                <ResponsiveContainer width="100%" height={230}>
+                  <AreaChart data={historicoData} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
+                    <defs>{renderAreaGradients([{ id: "gradPortV3", color: T.accent || T.cyan, topOpacity: 0.34, bottomOpacity: 0.03 }])}</defs>
+                    <CartesianGrid {...getChartGridProps(T)} />
+                    <XAxis dataKey="label" {...getXAxisProps(T)} />
+                    <YAxis domain={["auto", "auto"]} {...getYAxisProps(T, fmt, { width: 52 })} />
                     <Tooltip
+                      cursor={getCursorProps(T)}
                       content={<VeltroChartTooltip valueFormatter={(v) => ff2(v)} />}
                     />
-                    <Area type="monotone" dataKey="Valor" stroke={T.cyan} fill="url(#gradPort)" strokeWidth={2.2} />
-                    <Brush dataKey="label" height={20} stroke={T.cyan} fill={T.bgHover} travellerWidth={8} />
+                    {totais.invested > 0 && (
+                      <ReferenceLine
+                        y={totais.invested}
+                        stroke={T.amber}
+                        strokeDasharray="4 4"
+                        strokeOpacity={0.55}
+                        label={{ value: "Investido", position: "insideTopRight", fill: T.amber, fontSize: 9, fontWeight: 700 }}
+                      />
+                    )}
+                    <Area type="monotone" dataKey="Valor" name="Valor de Mercado" stroke={T.accent || T.cyan} fill="url(#gradPortV3)" strokeWidth={2.3} dot={false} activeDot={getActiveDot(T.accent || T.cyan, T)} />
+                    <Brush dataKey="label" height={20} stroke={T.accent || T.cyan} fill={T.bgCardAlt || T.bgHover} travellerWidth={8} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -655,7 +727,7 @@ export default function Portfolio() {
                           <div key={i} style={{ background: T.bgHover, border: `1px solid ${T.rose}25`, borderRadius: 12, padding: "12px 14px" }}>
                             <div style={{ fontSize: 10, fontWeight: 800, color: T.text }}>{st.cenario}</div>
                             <div style={{ fontSize: 9, color: T.rose, marginTop: 2 }}>{st.desc}</div>
-                            <div className="font-syne" style={{ fontSize: 16, fontWeight: 900, color: T.rose, margin: "8px 0 2px" }}>
+                            <div className="v-num" style={{ fontSize: 16, fontWeight: 900, color: T.rose, margin: "8px 0 2px" }}>
                               -<span className="money-blur">{ff2(st.perda)}</span> <span style={{ fontSize: 10, fontWeight: 700 }}>(-{quedaPct.toFixed(1)}%)</span>
                             </div>
                             <div style={{ fontSize: 9, color: T.textSub }}>
@@ -754,15 +826,15 @@ export default function Portfolio() {
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
                 <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, padding: "16px 20px" }}>
                   <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.textSub, marginBottom: 6 }}>Posição Inicial</div>
-                  <div className="font-syne" style={{ fontSize: 22, fontWeight: 800, color: T.text }}>€{posInicial.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                  <div className="v-num" style={{ fontSize: 22, fontWeight: 800, color: T.text }}>€{posInicial.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                 </div>
                 <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, padding: "16px 20px" }}>
                   <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.textSub, marginBottom: 6 }}>Crypto após posição inicial</div>
-                  <div className="font-syne" style={{ fontSize: 22, fontWeight: 800, color: T.cyan }}>€{cryptoApos.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                  <div className="v-num" style={{ fontSize: 22, fontWeight: 800, color: T.cyan }}>€{cryptoApos.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                 </div>
                 <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, padding: "16px 20px" }}>
                   <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.textSub, marginBottom: 6 }}>Mercado Tradicional após inicial</div>
-                  <div className="font-syne" style={{ fontSize: 22, fontWeight: 800, color: "#00ff66" }}>€{tradApos.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                  <div className="v-num" style={{ fontSize: 22, fontWeight: 800, color: "#00ff66" }}>€{tradApos.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                 </div>
               </div>
 
@@ -878,7 +950,7 @@ export default function Portfolio() {
                             <span style={{ fontSize: 13, fontWeight: 700, color: T.text }}>
                               {tx._pos.nome} <span style={{ fontSize: 11, color: T.textSub, fontWeight: 500 }}>({tx._pos.ticker})</span>
                             </span>
-                            <span className="font-syne" style={{ fontSize: 12, color: T.text }}>
+                            <span className="v-num" style={{ fontSize: 12, color: T.text }}>
                               {tx.quantidade} × €{Number(tx.preco).toLocaleString("pt-PT", { maximumFractionDigits: 4 })}
                             </span>
                             <span style={{ fontSize: 12, fontWeight: 700, color: T.cyan }}>
@@ -950,7 +1022,7 @@ export default function Portfolio() {
           const card = (label, val, color) => (
             <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, padding: "16px 20px" }}>
               <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.textSub, marginBottom: 6 }}>{label}</div>
-              <div className="font-syne" style={{ fontSize: 22, fontWeight: 800, color }}>{val}</div>
+              <div className="v-num" style={{ fontSize: 22, fontWeight: 800, color }}>{val}</div>
             </div>
           );
           return (
@@ -1158,7 +1230,7 @@ export default function Portfolio() {
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
                         <div style={{ background: T.bg, border: `1px solid ${T.border}`, borderRadius: 12, padding: "12px 16px" }}>
                           <div style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", color: T.textSub }}>Imposto Latente Estimado</div>
-                          <div className="font-syne" style={{ fontSize: 18, fontWeight: 800, color: totalImpostoEst > 0 ? "#f59e0b" : "#00ff66", marginTop: 4 }}>
+                          <div className="v-num" style={{ fontSize: 18, fontWeight: 800, color: totalImpostoEst > 0 ? "#f59e0b" : "#00ff66", marginTop: 4 }}>
                             €{totalImpostoEst.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </div>
                         </div>
@@ -1300,7 +1372,7 @@ export default function Portfolio() {
           <div onClick={() => setAlocarPick(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
             <div onClick={e => e.stopPropagation()} style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 16, padding: 24, width: 420, maxHeight: "80vh", overflowY: "auto" }}>
               <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", letterSpacing: "0.08em" }}>Alocar capital disponível</div>
-              <div className="font-syne" style={{ fontSize: 22, fontWeight: 800, color: T.text, margin: "6px 0 4px" }}>€{alocarPick.valor.toLocaleString("pt-PT", { minimumFractionDigits: 2 })}</div>
+              <div className="v-num" style={{ fontSize: 22, fontWeight: 800, color: T.text, margin: "6px 0 4px" }}>€{alocarPick.valor.toLocaleString("pt-PT", { minimumFractionDigits: 2 })}</div>
               <div style={{ fontSize: 11, color: T.textSub, marginBottom: 10 }}>Escolhe o ativo. O valor fica pré-preenchido — revê preço e quantidade antes de guardar (podes alocar só parte).</div>
               <div style={{ fontSize: 10, color: T.amber, background: `${T.amber}12`, border: `1px solid ${T.amber}30`, borderRadius: 8, padding: "8px 10px", marginBottom: 14 }}>
                 💡 Fluxo recomendado: confirma que já registaste este aporte em <strong>Movimentos</strong> para manter o saldo líquido alinhado.

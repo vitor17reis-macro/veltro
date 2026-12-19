@@ -160,8 +160,8 @@ export const AppProvider = ({ children }) => {
     if (!raw) return null;
 
     const cfg = { ...DEFAULTS, ...raw };
-    const preferencias = { tema: "dark", moeda: "EUR", formatoData: "DD/MM/AAAA", pinnedMetrics: [], densidade: "normal", ...(raw.preferencias || {}) };
-    const T = makeTheme(preferencias.tema !== "light", preferencias.densidade === "compact");
+    const preferencias = { tema: "dark", themePreset: "obsidian", accentColor: "cyan", radiusStyle: "soft", slicerStyle: "pill", fontPreset: "editorial", cardStyle: "elevated", moeda: "EUR", formatoData: "DD/MM/AAAA", pinnedMetrics: [], densidade: "normal", ...(raw.preferencias || {}) };
+    const T = makeTheme(preferencias.tema !== "light", preferencias.densidade === "compact", { preset: preferencias.themePreset, accent: preferencias.accentColor, radiusStyle: preferencias.radiusStyle, slicerStyle: preferencias.slicerStyle, fonte: preferencias.fonte, fontPreset: preferencias.fontPreset, cardStyle: preferencias.cardStyle });
     const MOEDA_SIMBOLOS = { EUR: "€", USD: "$", GBP: "£" };
     setCurrencySymbol(MOEDA_SIMBOLOS[preferencias.moeda] || "€");
     setDateFormatPref(preferencias.formatoData);

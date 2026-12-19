@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useApp } from "../context/AppContext";
+import { THEME_PRESETS, ACCENT_PRESETS } from "../theme";
 import { useToast } from "../context/ToastContext";
-import { Card, Btn, PageHeader } from "../components/ui";
+import { Card, Btn, PageHeader, Slicer } from "../components/ui";
 import VeltroTabs from "../components/VeltroTabs";
 import DarkDropdown from "../components/DarkDropdown";
 import { ff, mLabel } from "../engine";
@@ -67,24 +68,8 @@ function ModalResetSistema({ onConfirm, onClose }) {
   );
 }
 
-function ToggleGroup({ options, value, onChange, T }) {
-  return (
-    <div style={{ display: "flex", gap: 6 }}>
-      {options.map(o => (
-        <button
-          key={o.value}
-          onClick={() => onChange(o.value)}
-          style={{
-            padding: "8px 16px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em",
-            background: value === o.value ? T.text : "transparent",
-            color: value === o.value ? T.bg : T.textMuted,
-            border: `1px solid ${value === o.value ? T.text : T.border}`,
-            borderRadius: 8, cursor: "pointer", transition: "all 0.15s",
-          }}
-        >{o.label}</button>
-      ))}
-    </div>
-  );
+function ToggleGroup({ options, value, onChange }) {
+  return <Slicer options={options} value={value} onChange={onChange} size="sm" />;
 }
 
 function ModalDefinirPin({ onConfirm, onClose, requireCurrentPin = false }) {
@@ -367,16 +352,139 @@ export default function Configuracoes() {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 20, alignItems: "start" }}>
       <Card style={{ padding: 28 }}>
         <div style={{ fontSize: 14, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>Preferências</div>
+        <div style={{ padding: "4px 0 18px", borderBottom: `1px solid ${T.border}` }}>
+          <div style={{ marginBottom: 12 }}>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Estilo Visual (Preset Global)</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Altera superfícies, bordas e contraste em toda a app instantaneamente.</div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10 }}>
+            {Object.values(THEME_PRESETS).map(pr => {
+              const isSel = (T.preset || "obsidian") === pr.id;
+              return (
+                <button
+                  key={pr.id}
+                  type="button"
+                  onClick={() => {
+                    savePreferencias({
+                      ...preferencias,
+                      themePreset: pr.id,
+                      tema: pr.dark ? "dark" : "light",
+                      accentColor: pr.defaultAccent,
+                    });
+                    showToast(`✓ Estilo ${pr.label} aplicado`, "success");
+                  }}
+                  style={{
+                    textAlign: "left",
+                    padding: "12px",
+                    borderRadius: T.radiusSm || 12,
+                    background: isSel ? T.bgElevated : T.bgCardAlt,
+                    border: `1.5px solid ${isSel ? T.accent : T.border}`,
+                    boxShadow: isSel ? `0 0 0 1px ${T.accentSoft}` : "none",
+                    cursor: "pointer",
+                    transition: "all 0.16s ease",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
+                    <span style={{ width: 16, height: 16, borderRadius: 5, background: pr.surface.bg, border: `1px solid ${pr.surface.border}` }} />
+                    <span style={{ width: 16, height: 16, borderRadius: 5, background: pr.surface.bgCard, border: `1px solid ${pr.surface.border}` }} />
+                    <span style={{ width: 10, height: 10, borderRadius: "50%", background: pr.dark ? (ACCENT_PRESETS.find(a => a.id === pr.defaultAccent)?.dark || "#22d3ee") : (ACCENT_PRESETS.find(a => a.id === pr.defaultAccent)?.light || "#0e7d92") }} />
+                  </div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: T.text }}>{pr.label}</div>
+                  <div style={{ fontSize: 10, color: T.textMuted, marginTop: 2, lineHeight: 1.3 }}>{pr.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, padding: "16px 0", borderBottom: `1px solid ${T.border}`, flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Cor de Destaque</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Aplica-se a indicadores ativos, abas, focos e realces.</div>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {ACCENT_PRESETS.map(a => {
+              const col = T.isDark ? a.dark : a.light;
+              const isSel = (T.accentKey || "cyan") === a.id;
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  title={a.label}
+                  onClick={() => handlePref("accentColor", a.id)}
+                  style={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: "50%",
+                    background: col,
+                    border: isSel ? `2px solid ${T.text}` : "2px solid transparent",
+                    boxShadow: isSel ? `0 0 10px ${col}90` : "none",
+                    cursor: "pointer",
+                    transition: "transform 0.14s ease",
+                    transform: isSel ? "scale(1.1)" : "scale(1)",
+                  }}
+                />
+              );
+            })}
+          </div>
+        </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderBottom: `1px solid ${T.border}` }}>
           <div>
-            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Tema</div>
-            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Aparência clara ou escura da app.</div>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Estilo de Cantos</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Cartões e controlos mais arredondados ou mais nítidos.</div>
           </div>
           <ToggleGroup
             T={T}
-            value={preferencias.tema}
-            onChange={v => handlePref("tema", v)}
-            options={[{ value: "dark", label: "Escuro" }, { value: "light", label: "Claro" }]}
+            value={preferencias.radiusStyle || "soft"}
+            onChange={v => handlePref("radiusStyle", v)}
+            options={[{ value: "soft", label: "Suave" }, { value: "sharp", label: "Preciso" }]}
+          />
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderBottom: `1px solid ${T.border}` }}>
+          <div>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Estilo de Slicers &amp; Abas</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Altera automaticamente todas as abas, filtros e ordenadores da app inteira.</div>
+          </div>
+          <ToggleGroup
+            T={T}
+            value={preferencias.slicerStyle || "pill"}
+            onChange={v => handlePref("slicerStyle", v)}
+            options={[
+              { value: "pill", label: "Pílula" },
+              { value: "underline", label: "Sublinhado" },
+              { value: "glass", label: "Vidro" },
+            ]}
+          />
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderBottom: `1px solid ${T.border}`, gap: 16, flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Tipografia Global</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Controla a letra de todos os cards, títulos e números financeiros (tabular-nums).</div>
+          </div>
+          <ToggleGroup
+            T={T}
+            value={preferencias.fontPreset || "editorial"}
+            onChange={v => handlePref("fontPreset", v)}
+            options={[
+              { value: "editorial", label: "Editorial Pro" },
+              { value: "clean", label: "Clean" },
+              { value: "mono", label: "Técnico Mono" },
+            ]}
+          />
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderBottom: `1px solid ${T.border}`, gap: 16, flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Estilo de Cards</div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>Atualiza globalmente o acabamento e elevação de todos os cartões da aplicação.</div>
+          </div>
+          <ToggleGroup
+            T={T}
+            value={preferencias.cardStyle || "elevated"}
+            onChange={v => handlePref("cardStyle", v)}
+            options={[
+              { value: "elevated", label: "Elevado" },
+              { value: "flat", label: "Plano" },
+              { value: "glass", label: "Vidro" },
+            ]}
           />
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderBottom: `1px solid ${T.border}` }}>

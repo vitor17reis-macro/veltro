@@ -130,9 +130,9 @@ function ModalCompararMeses({ mesesA, mesesB, realData, T, onClose }) {
     return (
       <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr 1fr 1fr", gap: 12, padding: "9px 0", borderBottom: `1px solid ${T.border}`, alignItems: "center" }}>
         <span style={{ fontSize: 11, color: T.textSub }}>{label}</span>
-        <span className="font-syne" style={{ fontSize: 12, fontWeight: 700, color: T.text, textAlign: "right" }}>{isMoney ? ff(a || 0) : (a || 0)}</span>
-        <span className="font-syne" style={{ fontSize: 12, fontWeight: 700, color: T.text, textAlign: "right" }}>{isMoney ? ff(b || 0) : (b || 0)}</span>
-        <span className="font-syne" style={{ fontSize: 11, fontWeight: 700, color: diffColor, textAlign: "right" }}>{diff === 0 ? "—" : `${diff > 0 ? "+" : ""}${isMoney ? ff(diff) : diff}`}</span>
+        <span className="v-num" style={{ fontSize: 12, fontWeight: 700, color: T.text, textAlign: "right" }}>{isMoney ? ff(a || 0) : (a || 0)}</span>
+        <span className="v-num" style={{ fontSize: 12, fontWeight: 700, color: T.text, textAlign: "right" }}>{isMoney ? ff(b || 0) : (b || 0)}</span>
+        <span className="v-num" style={{ fontSize: 11, fontWeight: 700, color: diffColor, textAlign: "right" }}>{diff === 0 ? "—" : `${diff > 0 ? "+" : ""}${isMoney ? ff(diff) : diff}`}</span>
       </div>
     );
   };
@@ -141,14 +141,14 @@ function ModalCompararMeses({ mesesA, mesesB, realData, T, onClose }) {
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.88)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
       <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 18, padding: 28, width: "min(620px, 92vw)", maxHeight: "88vh", overflowY: "auto" }} onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-          <div className="font-syne" style={{ fontSize: 18, fontWeight: 800, color: T.text }}>Comparar Meses Auditados</div>
+          <div className="v-num" style={{ fontSize: 18, fontWeight: 800, color: T.text }}>Comparar Meses Auditados</div>
           <button onClick={onClose} style={{ background: "transparent", border: `1px solid ${T.border}`, color: T.textMuted, borderRadius: 8, width: 32, height: 32, cursor: "pointer" }}>✕</button>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr 1fr 1fr", gap: 12, marginBottom: 8, paddingBottom: 8, borderBottom: `2px solid ${T.border}` }}>
           <span style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Rubrica</span>
-          <span className="font-syne" style={{ fontSize: 11, fontWeight: 800, color: T.cyan, textAlign: "right" }}>{mLabel(mesesA)}</span>
-          <span className="font-syne" style={{ fontSize: 11, fontWeight: 800, color: T.violet, textAlign: "right" }}>{mLabel(mesesB)}</span>
+          <span className="v-num" style={{ fontSize: 11, fontWeight: 800, color: T.cyan, textAlign: "right" }}>{mLabel(mesesA)}</span>
+          <span className="v-num" style={{ fontSize: 11, fontWeight: 800, color: T.violet, textAlign: "right" }}>{mLabel(mesesB)}</span>
           <span style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", textAlign: "right" }}>Diferença</span>
         </div>
 
@@ -425,7 +425,7 @@ export default function Tracker() {
 
             <div style={{ display: "flex", alignItems: "center", gap: 4, marginLeft: 4 }}>
               <button onClick={() => setViewM(Math.max(1, viewM - 1))} style={{ padding: "9px 12px", background: T.bgCard, border: `1px solid ${T.border}`, color: T.textSub, borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 700 }}>◀</button>
-              <div className="font-syne" style={{ padding: "8px 18px", background: `${T.cyan}12`, border: `1px solid ${T.cyan}50`, color: T.cyan, fontSize: 15, fontWeight: 800, borderRadius: 8, minWidth: 130, textAlign: "center" }}>
+              <div className="v-num" style={{ padding: "8px 18px", background: `${T.cyan}12`, border: `1px solid ${T.cyan}50`, color: T.cyan, fontSize: 15, fontWeight: 800, borderRadius: 8, minWidth: 130, textAlign: "center" }}>
                 {mLabel(viewM).toUpperCase()}
               </div>
               <button onClick={() => setViewM(viewM + 1)} style={{ padding: "9px 12px", background: T.bgCard, border: `1px solid ${T.border}`, color: T.textSub, borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 700 }}>▶</button>
@@ -547,7 +547,7 @@ export default function Tracker() {
                     )}
                   </div>
                   {hasData ? (
-                    <div className="font-syne" style={{ fontSize: 11, fontWeight: 800, color: T.text, marginTop: 3 }}>
+                    <div className="v-num" style={{ fontSize: 11, fontWeight: 800, color: T.text, marginTop: 3 }}>
                       <span className="money-blur">{ff(totalInv)}</span>
                     </div>
                   ) : (
@@ -571,7 +571,7 @@ export default function Tracker() {
         }}>
           <div style={{ padding: "8px 12px", borderRight: `1px solid ${T.border}` }}>
             <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>1. Entradas (Salário Real)</div>
-            <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: T.green, marginTop: 4 }}>
+            <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.green, marginTop: 4 }}>
               <span className="money-blur">{ff2(audit.sal)}</span>
             </div>
             <div style={{ fontSize: 10, color: T.textSub, marginTop: 2 }}>
@@ -581,7 +581,7 @@ export default function Tracker() {
 
           <div style={{ padding: "8px 12px", borderRight: `1px solid ${T.border}` }}>
             <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>2. Saídas (Despesas)</div>
-            <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: T.rose, marginTop: 4 }}>
+            <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.rose, marginTop: 4 }}>
               <span className="money-blur">{ff2(audit.despFinal)}</span>
             </div>
             <div style={{ fontSize: 10, color: audit.despFinal <= getP("desp") ? T.green : T.rose, marginTop: 2 }}>
@@ -591,7 +591,7 @@ export default function Tracker() {
 
           <div style={{ padding: "8px 12px", borderRight: `1px solid ${T.border}` }}>
             <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>3. Capital Investido</div>
-            <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: T.cyan, marginTop: 4 }}>
+            <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.cyan, marginTop: 4 }}>
               <span className="money-blur">{ff2(audit.inv)}</span>
             </div>
             <div style={{ fontSize: 10, color: audit.inv >= planInvTotal ? T.green : T.amber, marginTop: 2 }}>
@@ -601,7 +601,7 @@ export default function Tracker() {
 
           <div style={{ padding: "8px 12px", borderRight: `1px solid ${T.border}` }}>
             <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>4. Liquidez Retida (Livre)</div>
-            <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: T.amber, marginTop: 4 }}>
+            <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.amber, marginTop: 4 }}>
               <span className="money-blur">{ff2(audit.livre)}</span>
             </div>
             <div style={{ fontSize: 10, color: T.textSub, marginTop: 2 }}>
@@ -621,7 +621,7 @@ export default function Tracker() {
               <span style={{ fontSize: 9, color: audit.isBalanced ? T.green : T.rose, fontWeight: 800, textTransform: "uppercase" }}>5. Fecho de Caixa</span>
               <Badge color={isConfirmed ? T.green : T.amber} filled>{isConfirmed ? "LOCKED" : "DRAFT"}</Badge>
             </div>
-            <div className="font-syne" style={{ fontSize: 19, fontWeight: 800, color: audit.isBalanced ? T.green : T.rose, marginTop: 4 }}>
+            <div className="v-num" style={{ fontSize: 19, fontWeight: 800, color: audit.isBalanced ? T.green : T.rose, marginTop: 4 }}>
               {audit.isBalanced ? "✓ EQUILIBRADO" : `Δ ${ff2(audit.desvio)}`}
             </div>
             <div style={{ fontSize: 9, color: T.textSub, marginTop: 2 }}>
@@ -705,7 +705,7 @@ export default function Tracker() {
                   </div>
                   <div style={{ fontSize: 10, color: T.textMuted }}>Comparação direta de cada balde face à regra da Fase ativa no Plano</div>
                 </div>
-                <span className="font-syne" style={{ fontSize: 12, fontWeight: 800, color: T.cyan }}>
+                <span className="v-num" style={{ fontSize: 12, fontWeight: 800, color: T.cyan }}>
                   Total: <span className="money-blur">{ff(audit.inv)}</span>
                 </span>
               </div>
@@ -768,7 +768,7 @@ export default function Tracker() {
               {waterfallSteps.map(s => (
                 <div key={s.label} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 10, padding: "8px 10px" }}>
                   <div style={{ fontSize: 9, color: T.textSub, textTransform: "uppercase", fontWeight: 700 }}>{s.label}</div>
-                  <div className="font-syne" style={{ fontSize: 14, fontWeight: 800, color: s.color, marginTop: 2 }}>{ff(s.rawValue)}</div>
+                  <div className="v-num" style={{ fontSize: 14, fontWeight: 800, color: s.color, marginTop: 2 }}>{ff(s.rawValue)}</div>
                 </div>
               ))}
             </div>
@@ -796,15 +796,15 @@ export default function Tracker() {
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 12 }}>
                   <div style={{ background: T.bgInput, borderRadius: 10, padding: "10px 12px" }}>
                     <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Poupança Real</div>
-                    <div className="font-syne" style={{ fontSize: 17, fontWeight: 800, color: T.green, marginTop: 2 }}>{pp(savingsEff.realRate)}</div>
+                    <div className="v-num" style={{ fontSize: 17, fontWeight: 800, color: T.green, marginTop: 2 }}>{pp(savingsEff.realRate)}</div>
                   </div>
                   <div style={{ background: T.bgInput, borderRadius: 10, padding: "10px 12px" }}>
                     <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Alvo Plano</div>
-                    <div className="font-syne" style={{ fontSize: 17, fontWeight: 800, color: T.text, marginTop: 2 }}>{pp(savingsEff.neededRate)}</div>
+                    <div className="v-num" style={{ fontSize: 17, fontWeight: 800, color: T.text, marginTop: 2 }}>{pp(savingsEff.neededRate)}</div>
                   </div>
                   <div style={{ background: T.bgInput, borderRadius: 10, padding: "10px 12px" }}>
                     <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Margem Mensal</div>
-                    <div className="font-syne" style={{ fontSize: 15, fontWeight: 800, color: savingsEff.margin >= 0 ? T.cyan : T.rose, marginTop: 2 }}>
+                    <div className="v-num" style={{ fontSize: 15, fontWeight: 800, color: savingsEff.margin >= 0 ? T.cyan : T.rose, marginTop: 2 }}>
                       {savingsEff.margin >= 0 ? "+" : ""}{ff(savingsEff.margin)}
                     </div>
                   </div>
@@ -843,7 +843,7 @@ export default function Tracker() {
           <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 18, padding: 24, width: "min(480px, 92vw)" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
               <div>
-                <div className="font-syne" style={{ fontSize: 16, fontWeight: 800, color: T.text }}>Checklist de Fim de Mês ({mLabel(viewM)})</div>
+                <div className="v-num" style={{ fontSize: 16, fontWeight: 800, color: T.text }}>Checklist de Fim de Mês ({mLabel(viewM)})</div>
                 <div style={{ fontSize: 11, color: T.textMuted }}>Fluxo recomendado em 3 passos</div>
               </div>
               <button onClick={() => setShowChecklist(false)} style={{ background: "transparent", border: `1px solid ${T.border}`, color: T.textMuted, borderRadius: 8, width: 30, height: 30, cursor: "pointer" }}>✕</button>

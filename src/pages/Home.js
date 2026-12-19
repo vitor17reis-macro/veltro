@@ -2,12 +2,21 @@ import { useMemo, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip,
-  PieChart, Pie, Cell, ReferenceLine,
+  PieChart, Pie, Cell, ReferenceLine, CartesianGrid,
 } from "recharts";
 import { useApp } from "../context/AppContext";
 import { ff, ff2, fmt, pp, mLabel, idadeNoMes } from "../engine";
 import { calcNetWorthMonthlyHistory } from "../engine/netWorthHistory";
-import { PageHeader, Ring, Card, Badge, useCountUp } from "../components/ui";
+import { PageHeader, Ring, Card, HeroCard, MetricTile, Badge, Slicer, useCountUp } from "../components/ui";
+import VeltroChartTooltip from "../components/VeltroChartTooltip";
+import {
+  getChartGridProps,
+  getXAxisProps,
+  getYAxisProps,
+  getActiveDot,
+  getCursorProps,
+  renderAreaGradients,
+} from "../components/charts/chartTheme";
 import SalaryFunnelSVG from "../components/charts/SalaryFunnelSVG";
 import { useToast } from "../context/ToastContext";
 
@@ -30,15 +39,32 @@ const getStatusColor = (T) => ({
   "neutral": T.textSub,
 });
 
-function HeroSparkline({ pontos, cor, width = 140, height = 38 }) {
+function HeroSparkline({ pontos, cor, width = 152, height = 44 }) {
   if (!pontos || pontos.length < 2) return null;
   const vals = pontos;
+  const pad = 4;
   const min = Math.min(...vals), max = Math.max(...vals);
   const range = max - min || 1;
-  const pts = vals.map((v, i) => `${(i / (vals.length - 1)) * width},${height - ((v - min) / range) * height}`).join(" ");
+  const coords = vals.map((v, i) => [
+    pad + (i / (vals.length - 1)) * (width - pad * 2),
+    pad + (1 - (v - min) / range) * (height - pad * 2),
+  ]);
+  const linePts = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const areaPts = `${coords[0][0].toFixed(1)},${height} ${linePts} ${coords[coords.length - 1][0].toFixed(1)},${height}`;
+  const [lx, ly] = coords[coords.length - 1];
+  const gid = `heroSpk_${String(cor || "g").replace(/[^a-zA-Z0-9]/g, "")}`;
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: "block" }}>
-      <polyline points={pts} fill="none" stroke={cor} strokeWidth="2.2" opacity="0.9" style={{ filter: `drop-shadow(0 0 4px ${cor}80)` }} />
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: "block", overflow: "visible" }}>
+      <defs>
+        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={cor} stopOpacity="0.30" />
+          <stop offset="100%" stopColor={cor} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points={areaPts} fill={`url(#${gid})`} />
+      <polyline points={linePts} fill="none" stroke={cor} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={lx} cy={ly} r="6" fill={cor} opacity="0.22" />
+      <circle cx={lx} cy={ly} r="3" fill={cor} />
     </svg>
   );
 }
@@ -348,106 +374,95 @@ export default function Home() {
 
         {/* ── 2. HERO UNIFICADO: PATRIMÓNIO LÍQUIDO TOTAL + RECONCILIAÇÃO SQLITE ── */}
         <div style={{ display: "grid", gridTemplateColumns: "1.65fr 1fr", gap: 20 }}>
-          <Card style={{ padding: 28, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 20 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16 }}>
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span style={{ fontSize: 11, color: T.textSub, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.14em" }}>
-                    Património Líquido Consolidado ({acc.totalMonths} Meses)
-                  </span>
-                  <span
-                    onClick={!isReconciled ? () => nav("/tracker") : undefined}
-                    title={!isReconciled ? "Clica para abrir a Auditoria Mensal e reconciliar" : "Saldos reconciliados com SQLite"}
-                    style={{ cursor: !isReconciled ? "pointer" : "default" }}
-                  >
-                    <Badge color={isReconciled ? T.green : T.amber} filled>
-                      {isReconciled ? "✓ RECONCILIADO COM SQLITE" : `Δ ${ff2(acc.diffReconciliacao)} vs SQLite · Rever →`}
-                    </Badge>
-                  </span>
-                </div>
-
+          <HeroCard
+            eyebrow={`Património Líquido Consolidado (${acc.totalMonths} Meses)`}
+            accentColor={mom !== null && mom < 0 ? T.rose : T.accent}
+            badge={
+              <span
+                onClick={!isReconciled ? () => nav("/tracker") : undefined}
+                title={!isReconciled ? "Clica para abrir a Auditoria Mensal e reconciliar" : "Saldos reconciliados com SQLite"}
+                style={{ cursor: !isReconciled ? "pointer" : "default" }}
+              >
+                <Badge color={isReconciled ? T.green : T.amber} filled>
+                  {isReconciled ? "✓ RECONCILIADO COM SQLITE" : `Δ ${ff2(acc.diffReconciliacao)} vs SQLite · Rever →`}
+                </Badge>
+              </span>
+            }
+            value={
+              <span
+                onClick={() => { navigator.clipboard.writeText(ff2(acc.nwTotal)); showToast(`✓ Copiado: ${ff2(acc.nwTotal)}`, "success"); }}
+                title="Clicar para copiar"
+                style={{ cursor: "pointer" }}
+              >
+                {ff2(nwAnimado)}
+              </span>
+            }
+            rightTop={
+              mom !== null && (
                 <div
-                  className="font-syne"
-                  onClick={() => { navigator.clipboard.writeText(ff2(acc.nwTotal)); showToast(`✓ Copiado: ${ff2(acc.nwTotal)}`, "success"); }}
-                  title="Clicar para copiar"
+                  className="v-num"
                   style={{
-                    fontSize: 64, fontWeight: 900, lineHeight: 1, letterSpacing: "-0.03em", marginTop: 14, cursor: "pointer",
-                    color: T.text,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: mom >= 0 ? T.green : T.rose,
+                    background: `${mom >= 0 ? T.green : T.rose}14`,
+                    padding: "5px 11px",
+                    border: `1px solid ${mom >= 0 ? T.green : T.rose}38`,
+                    borderRadius: 999,
                   }}
                 >
-                  <span className="money-blur">{ff2(nwAnimado)}</span>
+                  {mom >= 0 ? "▲" : "▼"} {Math.abs(mom).toFixed(1)}% vs mês ant.
                 </div>
-              </div>
-
-              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
-                {mom !== null && (
-                  <div style={{ fontSize: 11, fontWeight: 800, color: mom >= 0 ? T.green : T.rose, padding: "5px 10px", border: `1px solid ${mom >= 0 ? T.green : T.rose}40`, borderRadius: 8 }}>
-                    {mom >= 0 ? "▲" : "▼"} {Math.abs(mom).toFixed(1)}% vs mês ant.
-                  </div>
-                )}
-                {realKeys.length > 1 && (
-                  <HeroSparkline
-                    pontos={realKeys.map(k => (accumRealData[k]?.fm ?? 0) + (accumRealData[k]?.sp ?? 0) + (accumRealData[k]?.crypto ?? 0) + (accumRealData[k]?.car ?? 0) + (accumRealData[k]?.cas ?? 0))}
-                    cor={mom !== null && mom < 0 ? T.rose : T.green}
-                  />
-                )}
-              </div>
+              )
+            }
+            rightContent={
+              realKeys.length > 1 && (
+                <HeroSparkline
+                  pontos={realKeys.map(k => (accumRealData[k]?.fm ?? 0) + (accumRealData[k]?.sp ?? 0) + (accumRealData[k]?.crypto ?? 0) + (accumRealData[k]?.car ?? 0) + (accumRealData[k]?.cas ?? 0))}
+                  cor={mom !== null && mom < 0 ? T.rose : T.green}
+                />
+              )
+            }
+          >
+            {/* DECOMPOSIÇÃO TRANSPARENTE COM GEOMETRIA CONCÊNTRICA E BASELINE ESTRITA */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 12 }}>
+              <MetricTile
+                label="1. Reservas + ETF S&P 500"
+                value={ff2(acc.fm + acc.sp + acc.car + acc.cas)}
+                sub="FM + S&P 500 + Carro + Casa"
+                color={T.cyan}
+                accentDot
+              />
+              <MetricTile
+                label="2. Carteira Cripto (Mercado)"
+                value={ff2(acc.crypto)}
+                sub={<span>Investido: <span className="v-num money-blur" style={{ color: T.textSub, fontWeight: 600 }}>{ff2(acc.cryptoInv)}</span></span>}
+                color="#ff5500"
+                accentDot
+              />
+              <MetricTile
+                label="3. Liquidez à Ordem (Livre)"
+                value={`+${ff2(acc.liq)}`}
+                sub={<span>Contas SQLite: <span className="v-num money-blur">{ff2(acc.nwSQLite)}</span></span>}
+                color={T.teal}
+                accentDot
+              />
+              <MetricTile
+                label="4. Capital Investido (Custo)"
+                value={ff2(acc.fm + (sp500InvestedValue || acc.sp) + acc.cryptoInv + acc.car + acc.cas + acc.liq)}
+                sub={<span style={{ color: K_META.sp.c, fontWeight: 600 }}>Alvo FIRE: {fmt(plan.final.rich)} ({(kpis.sp.p * 100).toFixed(1)}%)</span>}
+                color={T.text}
+                accentDot
+              />
             </div>
-
-            {/* DECOMPOSIÇÃO TRANSPARENTE: RESERVAS + CARTEIRA CRIPTO/ETF + LIQUIDEZ À ORDEM + CONTAS SQLITE */}
-            <div style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(4, 1fr)",
-              gap: 12,
-              paddingTop: 18,
-              borderTop: `1px solid ${T.border}`,
-            }}>
-              <div style={{ background: T.bgInput, borderRadius: 10, padding: "10px 12px" }}>
-                <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>1. Reservas + ETF S&P 500</div>
-                <div className="font-syne" style={{ fontSize: 16, fontWeight: 800, color: T.cyan, marginTop: 3 }}>
-                  <span className="money-blur">{ff2(acc.fm + acc.sp + acc.car + acc.cas)}</span>
-                </div>
-                <div style={{ fontSize: 9, color: T.textSub, marginTop: 2 }}>FM + S&P 500 + Carro + Casa</div>
-              </div>
-
-              <div style={{ background: T.bgInput, borderRadius: 10, padding: "10px 12px" }}>
-                <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>2. Carteira Cripto (Mercado)</div>
-                <div className="font-syne" style={{ fontSize: 16, fontWeight: 800, color: "#ff5500", marginTop: 3 }}>
-                  <span className="money-blur">{ff2(acc.crypto)}</span>
-                </div>
-                <div style={{ fontSize: 9, color: T.textSub, marginTop: 2 }}>
-                  Investido histórico: <span className="money-blur" style={{ color: T.text, fontWeight: 700 }}>{ff2(acc.cryptoInv)}</span>
-                </div>
-              </div>
-
-              <div style={{ background: T.bgInput, borderRadius: 10, padding: "10px 12px" }}>
-                <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>3. Liquidez à Ordem (Livre)</div>
-                <div className="font-syne" style={{ fontSize: 16, fontWeight: 800, color: T.teal, marginTop: 3 }}>
-                  <span className="money-blur">+{ff2(acc.liq)}</span>
-                </div>
-                <div style={{ fontSize: 9, color: T.textSub, marginTop: 2 }}>
-                  Contas SQLite: <span className="money-blur">{ff2(acc.nwSQLite)}</span>
-                </div>
-              </div>
-
-              <div style={{ background: T.bgInput, borderRadius: 10, padding: "10px 12px" }}>
-                <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>4. Capital Total Investido (Custo)</div>
-                <div className="font-syne" style={{ fontSize: 16, fontWeight: 800, color: T.text, marginTop: 3 }}>
-                  <span className="money-blur">{ff2(acc.fm + (sp500InvestedValue || acc.sp) + acc.cryptoInv + acc.car + acc.cas + acc.liq)}</span>
-                </div>
-                <div style={{ fontSize: 9, color: K_META.sp.c, fontWeight: 700, marginTop: 2 }}>
-                  Alvo FIRE: {fmt(plan.final.rich)} ({(kpis.sp.p * 100).toFixed(1)}%)
-                </div>
-              </div>
-            </div>
-          </Card>
+          </HeroCard>
 
           {/* COLUNA DIREITA DO HERO: SAÚDE FINANCEIRA, VELOCIDADE FIRE & RESILIÊNCIA */}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
             <Card style={{ padding: 20, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
               <div>
                 <div style={{ fontSize: 10, color: T.textSub, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>Score de Disciplina</div>
-                <div className="font-syne" style={{ fontSize: 44, fontWeight: 900, color: healthScore?.fireGrade?.color || T.amber, marginTop: 6 }}>
+                <div className="v-num" style={{ fontSize: 44, fontWeight: 900, color: healthScore?.fireGrade?.color || T.amber, marginTop: 6 }}>
                   {healthScore?.score ?? 0}<span style={{ fontSize: 14, color: T.textMuted }}>/100</span>
                 </div>
               </div>
@@ -464,7 +479,7 @@ export default function Home() {
             <Card style={{ padding: 20, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
               <div>
                 <div style={{ fontSize: 10, color: T.textSub, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>Índice de Resiliência</div>
-                <div className="font-syne" style={{ fontSize: 44, fontWeight: 900, color: resilColor, marginTop: 6 }}>
+                <div className="v-num" style={{ fontSize: 44, fontWeight: 900, color: resilColor, marginTop: 6 }}>
                   {resilience?.score ?? 0}<span style={{ fontSize: 14, color: T.textMuted }}>/100</span>
                 </div>
               </div>
@@ -491,7 +506,7 @@ export default function Home() {
                 </div>
               </div>
               <div style={{ textAlign: "right" }}>
-                <div className="font-syne" style={{ fontSize: 22, fontWeight: 900, color: fireVelColor }}>
+                <div className="v-num" style={{ fontSize: 22, fontWeight: 900, color: fireVelColor }}>
                   {fireVelocity ? `${fireVelocity.currentVelocity >= 0 ? "+" : ""}${fireVelocity.currentVelocity.toFixed(3)}%/mês` : "—"}
                 </div>
                 <div style={{ fontSize: 10, color: T.textSub }}>ganho mensal do alvo FIRE</div>
@@ -515,26 +530,17 @@ export default function Home() {
                       <span style={{ fontSize: 11, fontWeight: 800, color: T.cyan, textTransform: "uppercase", letterSpacing: "0.08em" }}>
                         Evolução do Património Líquido ({nwRange === "YTD" ? new Date().getFullYear() : nwRange})
                       </span>
-                      <div style={{ display: "flex", gap: 4, background: T.surfaceAlt || "rgba(255,255,255,0.04)", padding: 2, borderRadius: 6 }}>
-                        {["YTD", "1A", "5A", "TUDO"].map(r => (
-                          <button
-                            key={r}
-                            onClick={() => setNwRange(r)}
-                            style={{
-                              border: "none",
-                              cursor: "pointer",
-                              fontSize: 9,
-                              fontWeight: 700,
-                              padding: "2px 7px",
-                              borderRadius: 4,
-                              background: nwRange === r ? T.cyan : "transparent",
-                              color: nwRange === r ? "#000" : T.textMuted,
-                            }}
-                          >
-                            {r}
-                          </button>
-                        ))}
-                      </div>
+                      <Slicer
+                        size="sm"
+                        value={nwRange}
+                        onChange={setNwRange}
+                        options={[
+                          { value: "YTD", label: "YTD" },
+                          { value: "1A", label: "1A" },
+                          { value: "5A", label: "5A" },
+                          { value: "TUDO", label: "Tudo" },
+                        ]}
+                      />
                       {ytdPct != null && (
                         <span style={{
                           fontSize: 10, fontWeight: 800, padding: "2px 8px", borderRadius: 999,
@@ -567,34 +573,36 @@ export default function Home() {
                   </div>
                 ) : (
                 <ResponsiveContainer width="100%" height={240}>
-                  <AreaChart data={netWorthFlowData} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
-                    <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} dy={6} />
-                    <YAxis tickFormatter={v => (valoresEscondidos ? "•••" : fmt(v))} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} width={50} />
+                  <AreaChart data={netWorthFlowData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                    <defs>
+                      {renderAreaGradients([
+                        { id: "nwOrdem",  color: "#38bdf8", topOpacity: 0.44, bottomOpacity: 0.08 },
+                        { id: "nwFM",     color: T.green,   topOpacity: 0.42, bottomOpacity: 0.08 },
+                        { id: "nwCarro",  color: T.amber,   topOpacity: 0.42, bottomOpacity: 0.08 },
+                        { id: "nwCasa",   color: "#f472b6", topOpacity: 0.42, bottomOpacity: 0.08 },
+                        { id: "nwTrad",   color: T.violet,  topOpacity: 0.48, bottomOpacity: 0.10 },
+                        { id: "nwCrypto", color: T.orange,  topOpacity: 0.48, bottomOpacity: 0.10 },
+                      ])}
+                    </defs>
+                    <CartesianGrid {...getChartGridProps(T)} />
+                    <XAxis dataKey="label" {...getXAxisProps(T, { minTickGap: 18 })} />
+                    <YAxis {...getYAxisProps(T, v => (valoresEscondidos ? "•••" : fmt(v)), { width: 52, domain: [0, "auto"] })} />
+                    <ReferenceLine y={0} stroke={T.textFaint} strokeOpacity={0.35} />
                     <Tooltip
-                      contentStyle={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 10, color: T.text }}
-                      labelStyle={{ color: T.cyan, fontWeight: 800, marginBottom: 4 }}
-                      labelFormatter={(label, payload) => {
-                        const pt = payload?.[0]?.payload;
-                        const idx = netWorthFlowData.indexOf(pt);
-                        const prev = idx > 0 ? netWorthFlowData[idx - 1] : null;
-                        if (!pt || !prev || valoresEscondidos) return label;
-                        const diff = (pt.Total || 0) - (prev.Total || 0);
-                        const pct = prev.Total > 0 ? (diff / prev.Total) * 100 : null;
-                        const sign = diff >= 0 ? "+" : "";
-                        return `${label} · ${sign}${ff(diff)}${pct != null ? ` (${sign}${pct.toFixed(1)}%)` : ""}`;
-                      }}
-                      formatter={(v, name) => {
-                        const labels = { Total: "Património Total", Ordem: "Conta à Ordem (+ SA)", FM: "Fundo de Maneio", Carro: "Poupança Carro", Casa: "Poupança Casa", Tradicional: "Inv. Tradicional", Crypto: "Inv. Crypto" };
-                        return [valoresEscondidos ? "••••" : ff(v), labels[name] || name];
-                      }}
+                      cursor={getCursorProps(T)}
+                      content={
+                        <VeltroChartTooltip
+                          valueFormatter={(v) => (valoresEscondidos ? "••••" : ff(v))}
+                        />
+                      }
                     />
-                    <Area type="monotone" dataKey="Ordem" stackId="nw" stroke="#38bdf8" fill="#38bdf8" fillOpacity={0.25} strokeWidth={1.5} />
-                    <Area type="monotone" dataKey="FM" stackId="nw" stroke={T.green} fill={T.green} fillOpacity={0.25} strokeWidth={1.5} />
-                    <Area type="monotone" dataKey="Carro" stackId="nw" stroke={T.amber} fill={T.amber} fillOpacity={0.25} strokeWidth={1.5} />
-                    <Area type="monotone" dataKey="Casa" stackId="nw" stroke="#f472b6" fill="#f472b6" fillOpacity={0.25} strokeWidth={1.5} />
-                    <Area type="monotone" dataKey="Tradicional" stackId="nw" stroke={T.violet} fill={T.violet} fillOpacity={0.28} strokeWidth={1.5} />
-                    <Area type="monotone" dataKey="Crypto" stackId="nw" stroke={T.orange} fill={T.orange} fillOpacity={0.28} strokeWidth={1.5} />
-                    <Area type="monotone" dataKey="Total" stroke={T.text} fill="none" strokeWidth={2.5} dot={{ r: 3, fill: T.text }} />
+                    <Area type="monotone" dataKey="Ordem" name="Conta à Ordem (+ SA)" stackId="nw" stroke="#38bdf8" fill="url(#nwOrdem)" strokeWidth={1.5} />
+                    <Area type="monotone" dataKey="FM" name="Fundo de Maneio" stackId="nw" stroke={T.green} fill="url(#nwFM)" strokeWidth={1.5} />
+                    <Area type="monotone" dataKey="Carro" name="Poupança Carro" stackId="nw" stroke={T.amber} fill="url(#nwCarro)" strokeWidth={1.5} />
+                    <Area type="monotone" dataKey="Casa" name="Poupança Casa" stackId="nw" stroke="#f472b6" fill="url(#nwCasa)" strokeWidth={1.5} />
+                    <Area type="monotone" dataKey="Tradicional" name="Inv. Tradicional" stackId="nw" stroke={T.violet} fill="url(#nwTrad)" strokeWidth={1.5} />
+                    <Area type="monotone" dataKey="Crypto" name="Inv. Crypto" stackId="nw" stroke={T.orange} fill="url(#nwCrypto)" strokeWidth={1.5} />
+                    <Area type="monotone" dataKey="Total" name="Património Total" stroke={T.text} fill="none" strokeWidth={2.5} dot={{ r: 2.5, fill: T.bgCard, stroke: T.text, strokeWidth: 1.8 }} activeDot={getActiveDot(T.text, T)} />
                   </AreaChart>
                 </ResponsiveContainer>
                 )}
@@ -613,10 +621,7 @@ export default function Home() {
                     {aData.map((e, i) => <Cell key={i} fill={e.c} />)}
                   </Pie>
                   <Tooltip
-                    formatter={(v, name) => [valoresEscondidos ? "••••" : ff2(v), name]}
-                    contentStyle={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 8, fontSize: 11, color: T.text }}
-                    itemStyle={{ color: T.text, fontWeight: 700 }}
-                    labelStyle={{ color: T.textSub }}
+                    content={<VeltroChartTooltip valueFormatter={(v) => (valoresEscondidos ? "••••" : ff2(v))} />}
                   />
                 </PieChart>
               </ResponsiveContainer>
@@ -627,7 +632,7 @@ export default function Home() {
                       <span style={{ width: 8, height: 8, borderRadius: "50%", background: d.c }} />
                       {d.n}
                     </span>
-                    <span className="font-syne" style={{ fontWeight: 800, color: T.text }}>
+                    <span className="v-num" style={{ fontWeight: 800, color: T.text }}>
                       <span className="money-blur">{ff2(d.v)}</span> <span style={{ color: T.textMuted, fontSize: 10 }}>({acc.nwTotal > 0 ? ((d.v / acc.nwTotal) * 100).toFixed(0) : 0}%)</span>
                     </span>
                   </div>
@@ -664,7 +669,7 @@ export default function Home() {
                       <Ring pct={item.p} color={col} size={68} stroke={5} />
                       <div>
                         <div style={{ fontSize: 10, color: T.textSub, fontWeight: 800, textTransform: "uppercase" }}>{label}</div>
-                        <div className="font-syne" style={{ fontSize: 17, fontWeight: 800, color: T.text, marginTop: 3 }}>
+                        <div className="v-num" style={{ fontSize: 17, fontWeight: 800, color: T.text, marginTop: 3 }}>
                           <span className="money-blur">{ff(item.val)}</span>
                         </div>
                         <div style={{ fontSize: 9, color: T.textMuted, marginTop: 2 }}>
@@ -727,22 +732,22 @@ export default function Home() {
               </div>
             </div>
             <ResponsiveContainer width="100%" height={225}>
-              <AreaChart data={wData} margin={{ top: 18, right: 16, left: 0, bottom: 0 }}>
+              <AreaChart data={wData} margin={{ top: 18, right: 12, left: 0, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="gradRiqueza" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={T.text} stopOpacity={0.14} />
-                    <stop offset="100%" stopColor={T.text} stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="gradSP500" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={K_META.sp.c} stopOpacity={0.22} />
-                    <stop offset="100%" stopColor={K_META.sp.c} stopOpacity={0} />
-                  </linearGradient>
+                  {renderAreaGradients([
+                    { id: "gradRiqueza", color: T.text, topOpacity: 0.20, bottomOpacity: 0.02 },
+                    { id: "gradSP500", color: K_META.sp.c, topOpacity: 0.34, bottomOpacity: 0.04 },
+                  ])}
                 </defs>
-                <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} dy={6} />
-                <YAxis tickFormatter={v => (valoresEscondidos ? "•••" : fmt(v))} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} width={48} />
-                <Tooltip contentStyle={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 10, color: T.text }} labelStyle={{ color: T.cyan, fontWeight: 700 }} formatter={(v) => (valoresEscondidos ? "••••" : ff(v))} />
-                <Area type="monotone" dataKey="Riqueza" stroke={T.text} fill="url(#gradRiqueza)" strokeWidth={2.4} />
-                <Area type="monotone" dataKey="SP500" stroke={K_META.sp.c} fill="url(#gradSP500)" strokeWidth={2.2} />
+                <CartesianGrid {...getChartGridProps(T)} />
+                <XAxis dataKey="label" {...getXAxisProps(T)} />
+                <YAxis {...getYAxisProps(T, v => (valoresEscondidos ? "•••" : fmt(v)), { width: 54 })} />
+                <Tooltip
+                  cursor={getCursorProps(T)}
+                  content={<VeltroChartTooltip valueFormatter={(v) => (valoresEscondidos ? "••••" : ff(v))} />}
+                />
+                <Area type="monotone" dataKey="Riqueza" name="Riqueza Total" stroke={T.text} fill="url(#gradRiqueza)" strokeWidth={2.4} dot={false} activeDot={getActiveDot(T.text, T)} />
+                <Area type="monotone" dataKey="SP500" name="S&P 500" stroke={K_META.sp.c} fill="url(#gradSP500)" strokeWidth={2.2} dot={false} activeDot={getActiveDot(K_META.sp.c, T)} />
                 {eventMarkers.map((ev, i) => (
                   <ReferenceLine key={i} x={ev.label} stroke={T.amber} strokeDasharray="4 4" strokeOpacity={0.65}
                     label={{ value: ev.texto, position: "insideTopRight", fill: T.amber, fontSize: 9, fontWeight: 700 }} />

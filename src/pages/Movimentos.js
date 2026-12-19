@@ -7,7 +7,7 @@ import AmortizationEvolutionCard from "../components/AmortizationEvolutionCard";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
-import { Card, KpiCard, PageHeader, Badge, TableHeader, TableRow, ProgressBar } from "../components/ui";
+import { Card, KpiCard, PageHeader, Badge, TableHeader, TableRow, ProgressBar, Slicer } from "../components/ui";
 import { ff2 as ff, fData, mLabel } from "../engine";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell,
@@ -499,15 +499,16 @@ export default function Movimentos() {
         onChange={setSubTab}
         style={{ marginBottom: T.sp(20) }}
         tabs={[
-          { id: "transacoes",  label: "⇄ Transações & Registo" },
-          { id: "contas",      label: "🏦 Contas & Metas" },
-          { id: "orcamentos",  label: "🎯 Orçamentos Mensais" },
-          { id: "analise",     label: "🧠 Análise & Stress Test" },
-          { id: "recorrentes", label: "🔁 Recorrentes, Calendário & Regras" },
+          { id: "transacoes",  label: "Transações",          badge: filteredTxs.length || undefined },
+          { id: "contas",      label: "Contas & Metas",      badge: dbState.accounts?.length || undefined },
+          { id: "orcamentos",  label: "Orçamentos",          badge: (dbState.categories || []).filter(c => Number(c.monthly_budget) > 0).length || undefined },
+          { id: "analise",     label: "Análise & Stress" },
+          { id: "recorrentes", label: "Recorrentes & Regras", badge: dbState.rules?.length || undefined },
         ]}
       />
 
-      {/* ── KPIs DO PERÍODO ──────────────────────────────────────────────── */}
+      {/* ── KPIs DO PERÍODO (CONTEXTUAIS: TRANSAÇÕES E ANÁLISE) ──────────── */}
+      {(subTab === "transacoes" || subTab === "analise") && (
       <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: T.sp(14), marginBottom: T.sp(14) }}>
         <KpiCard
           label="Património Contas SQLite"
@@ -540,9 +541,10 @@ export default function Movimentos() {
           color={monthStats.net >= 0 ? T.cyan : T.rose}
         />
       </div>
+      )}
 
-      {/* ── ALERTA DE RITMO DE GASTOS & SUBSCRIÇÕES PARASITAS ───────────────── */}
-      {(() => {
+      {/* ── ALERTA DE RITMO DE GASTOS & SUBSCRIÇÕES (CONTEXTUAL) ────────────── */}
+      {(subTab === "transacoes" || subTab === "orcamentos") && (() => {
         const hoje = new Date();
         const diaDoMes = hoje.getDate();
         const totalDiasNoMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
@@ -573,7 +575,7 @@ export default function Movimentos() {
                 </div>
               </div>
               <div style={{ textAlign: "right" }}>
-                <div className="font-syne" style={{ fontSize: 18, fontWeight: 800, color: ritmoDiarioRestante > 10 ? T.green : T.amber }}>
+                <div className="v-num" style={{ fontSize: 18, fontWeight: 800, color: ritmoDiarioRestante > 10 ? T.green : T.amber }}>
                   <span className="money-blur">{ff(ritmoDiarioRestante)}</span><span style={{ fontSize: 11, fontWeight: 500, color: T.textSub }}>/dia</span>
                 </div>
                 <div style={{ fontSize: 9, color: T.textMuted, marginTop: 2 }}>para manter o plano no verde</div>
@@ -589,7 +591,7 @@ export default function Movimentos() {
                   Custo anual: <strong className="money-blur">{ff(custoSubsAnual)}/ano</strong> · Impacto FIRE: <strong style={{ color: T.rose }} className="money-blur">-{ff(impactoFIRE)}</strong>
                 </div>
               </div>
-              <div className="font-syne" style={{ fontSize: 18, fontWeight: 800, color: T.rose }}>
+              <div className="v-num" style={{ fontSize: 18, fontWeight: 800, color: T.rose }}>
                 <span className="money-blur">{ff(custoSubsMes)}</span><span style={{ fontSize: 11, fontWeight: 500, color: T.textSub }}>/mês</span>
               </div>
             </div>
@@ -827,28 +829,18 @@ export default function Movimentos() {
 
           <Card style={{ gridColumn: "span 8", padding: T.sp(24) }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
-              <div style={{ display: "flex", gap: 6 }}>
-                {[
-                  { k: "all", l: "Todos" },
-                  { k: "income", l: "Receitas" },
-                  { k: "expense", l: "Despesas" },
-                  { k: "savings", l: "Poupança" },
-                  { k: "investment", l: "Investimento" },
-                ].map(f => (
-                  <button
-                    key={f.k}
-                    onClick={() => setTypeFilter(f.k)}
-                    style={{
-                      padding: "6px 12px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 700,
-                      border: `1px solid ${typeFilter === f.k ? T.cyan : T.border}`,
-                      background: typeFilter === f.k ? `${T.cyan}18` : T.bgInput,
-                      color: typeFilter === f.k ? T.cyan : T.textSub,
-                    }}
-                  >
-                    {f.l}
-                  </button>
-                ))}
-              </div>
+              <Slicer
+                size="sm"
+                value={typeFilter}
+                onChange={setTypeFilter}
+                options={[
+                  { value: "all", label: "Todos" },
+                  { value: "income", label: "Receitas", color: T.green },
+                  { value: "expense", label: "Despesas", color: T.rose },
+                  { value: "savings", label: "Poupança", color: T.cyan },
+                  { value: "investment", label: "Investimento", color: T.violet },
+                ]}
+              />
               <input
                 type="text"
                 placeholder="Pesquisar descrição, categoria ou conta..."
@@ -902,7 +894,7 @@ export default function Movimentos() {
                         <Badge color={cat?.color || col}>{cat?.name || tx.category || tm.label}</Badge>
                       </div>
                       <div style={{ fontSize: 11, color: T.textSub }}>{acc?.name || "—"}</div>
-                      <div className="money-blur font-syne" style={{ fontSize: 13, fontWeight: 800, color: col }}>
+                      <div className="money-blur v-num" style={{ fontSize: 13, fontWeight: 800, color: col }}>
                         {tx.type === "income" ? "+" : "-"}{ff(tx.amount)}
                       </div>
                       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
@@ -971,7 +963,7 @@ export default function Movimentos() {
                     <div style={{ fontSize: 14, fontWeight: 800, color: T.text }}>{acc.name}</div>
                     <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", marginTop: 3 }}>{acc.type} · clicar para editar</div>
                   </div>
-                  <div className="money-blur font-syne" style={{ fontSize: 18, fontWeight: 800, color: acc.color || T.green }}>
+                  <div className="money-blur v-num" style={{ fontSize: 18, fontWeight: 800, color: acc.color || T.green }}>
                     {ff(acc.balance || 0)}
                   </div>
                 </div>
@@ -1175,7 +1167,7 @@ export default function Movimentos() {
                                 Total: {ff(total)} · {meses}x · Início {inicio || "—"} · Fim {fim}
                               </div>
                             </div>
-                            <div className="font-syne money-blur" style={{ fontSize: 13, fontWeight: 800, color: T.amber, whiteSpace: "nowrap" }}>
+                            <div className="v-num money-blur" style={{ fontSize: 13, fontWeight: 800, color: T.amber, whiteSpace: "nowrap" }}>
                               {ff(mensal)}/mês
                             </div>
                           </div>
@@ -1397,7 +1389,7 @@ export default function Movimentos() {
                 return (
                   <div key={mNome} style={{ background: T.bgInput, border: `1px solid ${isPico ? T.amber : T.border}`, borderRadius: 10, padding: "8px 4px", textAlign: "center", minWidth: 0 }}>
                     <div style={{ fontSize: 10, fontWeight: 800, color: isPico ? T.amber : T.textSub, textTransform: "uppercase" }}>{mNome}</div>
-                    <div className="font-syne money-blur" style={{ fontSize: 11, fontWeight: 800, color: mediaGasto > 0 ? T.text : T.textMuted, margin: "6px 0 2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    <div className="v-num money-blur" style={{ fontSize: 11, fontWeight: 800, color: mediaGasto > 0 ? T.text : T.textMuted, margin: "6px 0 2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                       {mediaGasto > 0 ? ff(mediaGasto) : "—"}
                     </div>
                     <div style={{ fontSize: 8, color: isPico ? T.amber : T.textMuted }}>
@@ -1429,7 +1421,7 @@ export default function Movimentos() {
                     <div style={{ fontSize: 10, color: T.textSub }}>{r.catName} · {r.count} ocorrências · últ: {fData(r.lastDate)}</div>
                   </div>
                   <div style={{ textAlign: "right" }}>
-                    <div className="money-blur font-syne" style={{ fontSize: 14, fontWeight: 800, color: T.rose }}>{ff(r.avgAmount)}/mês</div>
+                    <div className="money-blur v-num" style={{ fontSize: 14, fontWeight: 800, color: T.rose }}>{ff(r.avgAmount)}/mês</div>
                     <div className="money-blur" style={{ fontSize: 10, color: T.textMuted }}>≈ {ff(r.annualEst)}/ano</div>
                   </div>
                 </div>

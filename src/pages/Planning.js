@@ -1,7 +1,16 @@
 import { useState, useEffect, useMemo, Fragment } from "react";
 import { useLocation } from "react-router-dom";
 import { useApp } from "../context/AppContext";
-import { Card, Slider, InfoTip, PageHeader } from "../components/ui";
+import { Card, Slider, InfoTip, PageHeader, Slicer } from "../components/ui";
+import VeltroChartTooltip from "../components/VeltroChartTooltip";
+import {
+  getChartGridProps,
+  getXAxisProps,
+  getYAxisProps,
+  getActiveDot,
+  getCursorProps,
+  renderAreaGradients,
+} from "../components/charts/chartTheme";
 import VeltroTabs from "../components/VeltroTabs";
 import DarkDropdown from "../components/DarkDropdown";
 import { RegimeHistoryPanel, DecisionJournalCard } from "../components/PlanningPanels";
@@ -28,13 +37,20 @@ const STATUS_LABEL = {
 function Tip({ active, payload, label, T }) {
   if (!active || !payload?.length) return null;
   return (
-    <div style={{ background: "#0a0a0a", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: `${T.sp(12)}px ${T.sp(16)}px`, boxShadow: "0 10px 25px rgba(0,0,0,0.8)" }}>
-      <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 8 }}>{label}</div>
+    <div style={{
+      background: T.bgElevated || T.bgCard,
+      border: `1px solid ${T.borderStrong || T.border}`,
+      borderRadius: T.radiusMd || 12,
+      padding: `${T.sp(12)}px ${T.sp(16)}px`,
+      boxShadow: T.shadowLg || "0 10px 25px rgba(0,0,0,0.4)",
+      backdropFilter: "blur(14px)",
+    }}>
+      <div style={{ color: T.textMuted, fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 8 }}>{label}</div>
       {payload.map((p, i) => (
         <div key={i} style={{ display: "flex", alignItems: "center", gap: T.sp(8), marginBottom: 4 }}>
           <span style={{ width: 8, height: 8, borderRadius: "50%", background: p.color, boxShadow: `0 0 8px ${p.color}` }} />
-          <span style={{ color: "rgba(255,255,255,0.7)", fontSize: 12 }}>
-            {p.name}: <strong style={{ color: "#fff", fontFamily: "'Syne',sans-serif" }}>{typeof p.value === "number" ? fM(p.value) : p.value}</strong>
+          <span style={{ color: T.textSub, fontSize: 12 }}>
+            {p.name}: <strong style={{ color: T.text, fontFamily: "var(--v-font-num)" }}>{typeof p.value === "number" ? fM(p.value) : p.value}</strong>
           </span>
         </div>
       ))}
@@ -428,11 +444,11 @@ export default function Planning() {
   return (
     <div style={{ padding: `${T.sp(28)}px ${T.sp(36)}px`, maxWidth: 1480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 22, minHeight: "100vh" }}>
       <style>{`
-        .tab-btn { background:transparent; border:1px solid ${cSub}30; border-radius:10px; color:${cSub}; cursor:pointer; font-family:'Syne',sans-serif; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; padding:9px 16px; transition:all 0.2s; }
+        .tab-btn { background:transparent; border:1px solid ${cSub}30; border-radius:10px; color:${cSub}; cursor:pointer; font-family:var(--v-font-ui); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; padding:9px 16px; transition:all 0.2s; }
         .tab-btn:hover { color:${cText}; background:${cSub}15; border-color:${cSub}40; }
-        .tab-btn.on.cyan   { background:rgba(0,245,212,0.12);  border-color:#00f5d4; color:#00f5d4; }
-        .tab-btn.on.purple { background:rgba(155,93,229,0.14); border-color:#9b5de5; color:#9b5de5; }
-        .sec-title { font-size:12px; color:${cText}; font-weight:800; text-transform:uppercase; letter-spacing:0.09em; margin-bottom:16px; font-family:'Syne',sans-serif; }
+        .tab-btn.on.cyan   { background:${cCyan}1f;  border-color:${cCyan}; color:${cCyan}; }
+        .tab-btn.on.purple { background:${cViolet}22; border-color:${cViolet}; color:${cViolet}; }
+        .sec-title { font-size:12px; color:${cText}; font-weight:800; text-transform:uppercase; letter-spacing:0.09em; margin-bottom:16px; font-family:var(--v-font-ui); }
       `}</style>
 
       {/* ── HEADER & NAVEGAÇÃO DO PLANO ─────────────────────────────────── */}
@@ -442,9 +458,9 @@ export default function Planning() {
           active={mainTab}
           onChange={setMainTab}
           tabs={[
-            { id: "plan", label: "◈ Arquitetura & Fases" },
-            { id: "compare", label: `⚖️ Real vs. Plano (${compareData.length}m)` },
-            { id: "grid", label: "📅 Projeção (417 Meses)" },
+            { id: "plan",    label: "Arquitetura & Fases" },
+            { id: "compare", label: "Real vs. Plano", badge: `${compareData.length}m` },
+            { id: "grid",    label: "Projeção",       badge: "417m" },
           ]}
         />
       </div>
@@ -488,7 +504,7 @@ export default function Planning() {
                 {topCards.map((k, i) => (
                   <Card key={i} style={{ padding: 18 }}>
                     <div style={{ fontSize: 9, color: cSub, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>{k.l}</div>
-                    <div className="font-syne" style={{ fontSize: 21, fontWeight: 900, color: k.c, marginTop: 6 }}><span className="money-blur">{k.v}</span></div>
+                    <div className="v-num" style={{ fontSize: 21, fontWeight: 900, color: k.c, marginTop: 6 }}><span className="money-blur">{k.v}</span></div>
                     <div style={{ fontSize: 10, color: cSub, marginTop: 4 }}>{k.sub}</div>
                   </Card>
                 ))}
@@ -548,7 +564,7 @@ export default function Planning() {
                         <span style={{ fontSize: 10, fontWeight: 900, color: cSub }}>#{idx + 1}</span>
                       </div>
 
-                      <div className="font-syne" style={{ fontSize: 13, fontWeight: 800, color: cText, lineHeight: 1.35, marginBottom: 6 }}>
+                      <div className="v-num" style={{ fontSize: 13, fontWeight: 800, color: cText, lineHeight: 1.35, marginBottom: 6 }}>
                         {ph.title}
                       </div>
                       <div style={{ fontSize: 10, color: cSub, marginBottom: 12 }}>
@@ -570,7 +586,7 @@ export default function Planning() {
                               <span style={{ width: 6, height: 6, borderRadius: "50%", background: s.c }} />
                               {s.l}
                             </span>
-                            <span className="font-syne" style={{ fontWeight: 800, color: s.pct > 0 ? s.c : cSub }}>
+                            <span className="v-num" style={{ fontWeight: 800, color: s.pct > 0 ? s.c : cSub }}>
                               {pp(s.pct)} <span style={{ fontSize: 9, fontWeight: 600, color: cSub }}>({ff(s.eur)})</span>
                             </span>
                           </div>
@@ -581,7 +597,7 @@ export default function Planning() {
                     <div style={{ marginTop: 14, paddingTop: 10, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginBottom: 4 }}>
                         <span style={{ color: cSub, fontWeight: 700 }}>Taxa Alocada:</span>
-                        <span className="font-syne" style={{ fontWeight: 900, color: ph.color }}>{pp(totalPct)} do salário</span>
+                        <span className="v-num" style={{ fontWeight: 900, color: ph.color }}>{pp(totalPct)} do salário</span>
                       </div>
                       <div style={{ fontSize: 9, color: cSub, lineHeight: 1.4 }}>{ph.note}</div>
                       <div style={{ fontSize: 10, fontWeight: 800, color: ph.color, marginTop: 6 }}>🏁 {ph.endMilestone}</div>
@@ -599,23 +615,18 @@ export default function Planning() {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 14, paddingBottom: 12, borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
                 <div>
                   <div className="sec-title" style={{ color: cCyan, marginBottom: 4 }}>⚙️ Editor do Plano & Regras</div>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
-                    {[
+                  <VeltroTabs
+                    size="sm"
+                    active={editorTab}
+                    onChange={setEditorTab}
+                    style={{ marginTop: 8 }}
+                    tabs={[
                       { id: "rendimento", label: "1. Rendimento & Subsídios" },
                       { id: "metas", label: "2. Metas & Objetivos" },
                       { id: "investimentos", label: "3. S&P 500 & Cripto" },
                       { id: "fases", label: "4. Fases & Regras" },
-                    ].map(t => (
-                      <button
-                        key={t.id}
-                        className={`tab-btn ${editorTab === t.id ? "cyan on" : ""}`}
-                        onClick={() => setEditorTab(t.id)}
-                        style={{ fontSize: 11, padding: "6px 12px" }}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
+                    ]}
+                  />
                 </div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <button className="tab-btn" onClick={() => setShowSliders(false)}>✕ Fechar</button>
@@ -1096,50 +1107,72 @@ export default function Planning() {
           {/* 1.4 CURVA DE EVOLUÇÃO PATRIMONIAL + MARCOS DO PLANO */}
           <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 20 }}>
             <Card style={{ padding: 26 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
-                <div>
-                  <div className="sec-title" style={{ marginBottom: 2 }}>Trajetória de Acumulação por Balde ({planStartYear}–{plan.final?.yr || planStartYear + 34})</div>
-                  <div style={{ fontSize: 11, color: cSub }}>Combina os meses reais já auditados com a projeção futura do teu plano ({numFases} {numFases === 1 ? "fase" : "fases"})</div>
+              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 16 }}>
+                <div style={{ minWidth: 0, flex: "1 1 280px" }}>
+                  <div className="sec-title" style={{ marginBottom: 4, fontSize: 12, letterSpacing: "0.07em" }}>Trajetória de Acumulação por Balde ({planStartYear}–{plan.final?.yr || planStartYear + 34})</div>
+                  <div style={{ fontSize: 11, color: cSub, marginBottom: 10 }}>Combina os meses reais já auditados com a projeção futura do teu plano ({numFases} {numFases === 1 ? "fase" : "fases"})</div>
+                  {chartView === "stack" && (
+                    <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 10, color: cSub }}>
+                      {[["S&P 500", THEME.cyan], ["Fundo Maneio", cViolet], ["Casa", cYellow], ["Carro", cOrange]].map(([lbl, col]) => (
+                        <span key={lbl} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontWeight: 600 }}>
+                          <span style={{ width: 8, height: 8, borderRadius: "50%", background: col }} />
+                          {lbl}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <div style={{ display: "flex", gap: 6 }}>
-                  {[["stack", "Por Balde"], ["wealth", "Riqueza Total"], ["cashflow", "Livre/Mês"]].map(([v, l]) => (
-                    <button key={v} className={`tab-btn cyan ${chartView === v ? "on" : ""}`} style={{ padding: "6px 12px", fontSize: 10 }} onClick={() => setChartView(v)}>{l}</button>
-                  ))}
-                </div>
+                <Slicer
+                  size="sm"
+                  value={chartView}
+                  onChange={setChartView}
+                  options={[
+                    { value: "stack", label: "Por Balde" },
+                    { value: "wealth", label: "Riqueza Total" },
+                    { value: "cashflow", label: "Livre/Mês" },
+                  ]}
+                />
               </div>
               <ResponsiveContainer width="100%" height={300}>
                 {chartView === "cashflow" ? (
-                  <BarChart data={chartData} margin={{ top: 2, right: 2, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} />
-                    <YAxis tickFormatter={v => `€${v}`} tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} width={46} />
-                    <Tooltip content={<Tip T={T} />} />
-                    <ReferenceLine y={0} stroke="rgba(255,255,255,0.2)" strokeDasharray="4 4" />
-                    <Bar dataKey="Livre" fill={cCyan} radius={[4, 4, 0, 0]} opacity={0.9} />
+                  <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    <CartesianGrid {...getChartGridProps(T)} />
+                    <XAxis dataKey="label" {...getXAxisProps(T, { minTickGap: 28 })} />
+                    <YAxis {...getYAxisProps(T, v => `€${v}`, { width: 52 })} />
+                    <Tooltip cursor={{ fill: T.isDark ? "rgba(255,255,255,0.04)" : "rgba(15,23,42,0.04)" }} content={<VeltroChartTooltip valueFormatter={v => ff(v)} />} />
+                    <ReferenceLine y={0} stroke={T.textFaint} strokeDasharray="4 4" strokeOpacity={0.6} />
+                    <Bar dataKey="Livre" name="Liquidez Livre" fill={cCyan} radius={[6, 6, 0, 0]} opacity={0.92} />
                   </BarChart>
                 ) : chartView === "stack" ? (
-                  <AreaChart data={chartData} margin={{ top: 2, right: 2, left: 0, bottom: 0 }}>
-                    <defs>{[["sp", THEME.cyan], ["fm", cViolet], ["casa", cYellow], ["car", cOrange]].map(([k, c]) => (
-                      <linearGradient key={k} id={`gs${k}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={c} stopOpacity={0.6} /><stop offset="100%" stopColor={c} stopOpacity={0.05} /></linearGradient>
-                    ))}</defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} />
-                    <YAxis tickFormatter={fM} tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} width={50} />
-                    <Tooltip content={<Tip T={T} />} />
+                  <AreaChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    <defs>
+                      {renderAreaGradients([
+                        { id: "gssp",   color: THEME.cyan, topOpacity: 0.52, bottomOpacity: 0.10 },
+                        { id: "gsfm",   color: cViolet,    topOpacity: 0.48, bottomOpacity: 0.10 },
+                        { id: "gscasa", color: cYellow,    topOpacity: 0.45, bottomOpacity: 0.08 },
+                        { id: "gscar",  color: cOrange,    topOpacity: 0.45, bottomOpacity: 0.08 },
+                      ])}
+                    </defs>
+                    <CartesianGrid {...getChartGridProps(T)} />
+                    <XAxis dataKey="label" {...getXAxisProps(T, { minTickGap: 28 })} />
+                    <YAxis {...getYAxisProps(T, fM, { width: 54 })} />
+                    <Tooltip cursor={getCursorProps(T)} content={<VeltroChartTooltip valueFormatter={v => ff(v)} />} />
                     {[["S&P500", THEME.cyan, "sp"], ["FM", cViolet, "fm"], ["Casa", cYellow, "casa"], ["Carro", cOrange, "car"]].map(([n, c, k]) => (
-                      <Area key={n} type="monotone" dataKey={n} stackId="1" stroke={c} fill={`url(#gs${k})`} strokeWidth={2} />
+                      <Area key={n} type="monotone" dataKey={n} stackId="1" stroke={c} fill={`url(#gs${k})`} strokeWidth={1.8} activeDot={getActiveDot(c, T)} />
                     ))}
                   </AreaChart>
                 ) : (
-                  <AreaChart data={chartData} margin={{ top: 2, right: 2, left: 0, bottom: 0 }}>
-                    <defs><linearGradient id="gR" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={cCyan} stopOpacity={0.3} /><stop offset="100%" stopColor={cCyan} stopOpacity={0.01} /></linearGradient></defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} />
-                    <YAxis tickFormatter={fM} tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} width={50} />
-                    <Tooltip content={<Tip T={T} />} />
+                  <AreaChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    <defs>
+                      {renderAreaGradients([{ id: "gRV3", color: cCyan, topOpacity: 0.36, bottomOpacity: 0.03 }])}
+                    </defs>
+                    <CartesianGrid {...getChartGridProps(T)} />
+                    <XAxis dataKey="label" {...getXAxisProps(T, { minTickGap: 28 })} />
+                    <YAxis {...getYAxisProps(T, fM, { width: 54 })} />
+                    <Tooltip cursor={getCursorProps(T)} content={<VeltroChartTooltip valueFormatter={v => ff(v)} />} />
                     <ReferenceLine y={plan.fire_n2} stroke={cRose} strokeDasharray="5 4" strokeWidth={1.5} label={{ value: "FIRE c/casa", fill: cRose, fontSize: 10, fontWeight: 700, position: "insideTopRight" }} />
                     <ReferenceLine y={plan.fire_n1} stroke={THEME.cyan} strokeDasharray="5 4" strokeWidth={1.5} label={{ value: "FIRE s/casa", fill: THEME.cyan, fontSize: 10, fontWeight: 700, position: "insideTopRight" }} />
-                    <Area type="monotone" dataKey="Riqueza" stroke={cCyan} fill="url(#gR)" strokeWidth={3} />
+                    <Area type="monotone" dataKey="Riqueza" name="Riqueza Total" stroke={cCyan} fill="url(#gRV3)" strokeWidth={2.6} dot={false} activeDot={getActiveDot(cCyan, T)} />
                   </AreaChart>
                 )}
               </ResponsiveContainer>
@@ -1163,7 +1196,7 @@ export default function Planning() {
                       <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>Alvo: <span className="money-blur">{m.t}</span></div>
                     </div>
                     <div style={{ textAlign: "right" }}>
-                      <div className="font-syne" style={{ fontSize: 14, fontWeight: 900, color: m.c }}>{m.ms?.date ?? "—"}</div>
+                      <div className="v-num" style={{ fontSize: 14, fontWeight: 900, color: m.c }}>{m.ms?.date ?? "—"}</div>
                       {m.ms?.age && <div style={{ fontSize: 10, color: cSub, marginTop: 1 }}>aos {m.ms.age} anos</div>}
                     </div>
                   </div>
@@ -1190,7 +1223,7 @@ export default function Planning() {
           {compareData.length === 0 ? (
             <Card style={{ padding: 60, textAlign: "center" }}>
               <div style={{ fontSize: 42, marginBottom: 14 }}>📊</div>
-              <div className="font-syne" style={{ fontSize: 18, fontWeight: 800, color: cText }}>Sem meses registados para comparar</div>
+              <div className="v-num" style={{ fontSize: 18, fontWeight: 800, color: cText }}>Sem meses registados para comparar</div>
               <div style={{ fontSize: 12, color: cSub, marginTop: 6 }}>Sincroniza os teus meses na aba Auditoria Mensal para veres se estás adiantado ou atrasado face ao plano.</div>
             </Card>
           ) : (
@@ -1215,7 +1248,7 @@ export default function Planning() {
                             {isAhead ? "▲ ADIANTADO" : "▼ ATRASADO"}
                           </span>
                         </div>
-                        <div className="font-syne" style={{ fontSize: 20, fontWeight: 900, color: cText, marginTop: 6 }}>
+                        <div className="v-num" style={{ fontSize: 20, fontWeight: 900, color: cText, marginTop: 6 }}>
                           <span className="money-blur">{ff(item.real ?? 0)}</span>
                         </div>
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, marginTop: 4 }}>
@@ -1279,13 +1312,13 @@ export default function Planning() {
                   ];
                   return (
                     <div key={i} style={{ display: "grid", gridTemplateColumns: "120px repeat(5, 1fr)", gap: 16, padding: "10px 0", borderBottom: i === compareData.length - 1 ? "none" : "1px solid rgba(255,255,255,0.04)", alignItems: "center" }}>
-                      <span className="font-syne" style={{ fontSize: 11, color: cText, fontWeight: 800 }}>{d.label}</span>
+                      <span className="v-num" style={{ fontSize: 11, color: cText, fontWeight: 800 }}>{d.label}</span>
                       {diffs.map((diff, j) => {
                         const color = diff === null ? "rgba(255,255,255,0.15)" : diff > 0 ? THEME.teal : diff < 0 ? THEME.rose : cText;
                         const status = diff === null ? null : diff > 0 ? "on-track" : diff < 0 ? "lagging" : "watch";
                         return (
                           <div key={j} style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                            <span className="font-syne" style={{ fontSize: 13, fontWeight: 800, color }}>
+                            <span className="v-num" style={{ fontSize: 13, fontWeight: 800, color }}>
                               {diff !== null ? `${diff >= 0 ? "+" : ""}${f3(diff)}` : "—"}
                             </span>
                             {status && (
@@ -1308,12 +1341,12 @@ export default function Planning() {
                     <div className="sec-title" style={{ marginBottom: 4, fontSize: 11 }}>🏁 Ritmo Real para Fechar o FM</div>
                     <div style={{ fontSize: 10, color: cSub, marginBottom: 12 }}>Ao teu ritmo real de poupança</div>
                     {fmProjectedRunway.alreadyReached ? (
-                      <div className="font-syne" style={{ fontSize: 18, fontWeight: 900, color: THEME.teal }}>✓ Meta atingida</div>
+                      <div className="v-num" style={{ fontSize: 18, fontWeight: 900, color: THEME.teal }}>✓ Meta atingida</div>
                     ) : fmProjectedRunway.stalled ? (
-                      <div className="font-syne" style={{ fontSize: 15, fontWeight: 900, color: THEME.rose }}>Aportes estagnados</div>
+                      <div className="v-num" style={{ fontSize: 15, fontWeight: 900, color: THEME.rose }}>Aportes estagnados</div>
                     ) : (
                       <>
-                        <div className="font-syne" style={{ fontSize: 20, fontWeight: 900, color: cCyan }}>~{fmProjectedRunway.monthsToTarget} meses</div>
+                        <div className="v-num" style={{ fontSize: 20, fontWeight: 900, color: cCyan }}>~{fmProjectedRunway.monthsToTarget} meses</div>
                         <div style={{ fontSize: 10, color: cSub, marginTop: 4 }}>Média real: <span className="money-blur">{ff(fmProjectedRunway.avgMonthlyGrowth)}</span>/mês</div>
                       </>
                     )}
@@ -1324,7 +1357,7 @@ export default function Planning() {
                   <Card style={{ padding: 22 }}>
                     <div className="sec-title" style={{ marginBottom: 4, fontSize: 11 }}>🎯 Taxa de Rigor face ao Plano</div>
                     <div style={{ fontSize: 10, color: cSub, marginBottom: 10 }}>Meses com ≥ 95% do previsto</div>
-                    <div className="font-syne" style={{ fontSize: 22, fontWeight: 900, color: planAccuracy.overallAccuracy >= 0.6 ? THEME.teal : THEME.amber, marginBottom: 8 }}>
+                    <div className="v-num" style={{ fontSize: 22, fontWeight: 900, color: planAccuracy.overallAccuracy >= 0.6 ? THEME.teal : THEME.amber, marginBottom: 8 }}>
                       {(planAccuracy.overallAccuracy * 100).toFixed(0)}%
                     </div>
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
@@ -1342,7 +1375,7 @@ export default function Planning() {
                   <Card style={{ padding: 22 }}>
                     <div className="sec-title" style={{ marginBottom: 4, fontSize: 11 }}>📉 Previsibilidade Mensal</div>
                     <div style={{ fontSize: 10, color: cSub, marginBottom: 10 }}>Estabilidade do saldo livre</div>
-                    <div className="font-syne" style={{ fontSize: 20, fontWeight: 900, color: cashflowVolatility.grade === "stable" ? THEME.teal : THEME.amber }}>
+                    <div className="v-num" style={{ fontSize: 20, fontWeight: 900, color: cashflowVolatility.grade === "stable" ? THEME.teal : THEME.amber }}>
                       {cashflowVolatility.grade === "stable" ? "Estável" : cashflowVolatility.grade === "moderate" ? "Moderada" : "Volátil"}
                     </div>
                     <div style={{ fontSize: 10, color: cSub, marginTop: 4 }}>
@@ -1443,7 +1476,7 @@ export default function Planning() {
                       <td className="money-blur" style={{ padding: "9px 8px", color: cViolet }}>{ff(r.fm)}</td>
                       <td className="money-blur" style={{ padding: "9px 8px", color: cOrange }}>{ff(r.car)}</td>
                       <td className="money-blur" style={{ padding: "9px 8px", color: cYellow }}>{ff(r.cas)}</td>
-                      <td className="font-syne money-blur" style={{ padding: "9px 8px", color: cText, fontWeight: 800 }}>{ff(r.rich)}</td>
+                      <td className="v-num money-blur" style={{ padding: "9px 8px", color: cText, fontWeight: 800 }}>{ff(r.rich)}</td>
                     </tr>
                   );
                 })}

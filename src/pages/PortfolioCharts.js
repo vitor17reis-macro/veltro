@@ -1,7 +1,17 @@
 import React, { useMemo, useState, useEffect } from "react";
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, PieChart, Pie, Cell, ReferenceLine, CartesianGrid } from "recharts";
 import { ff, fmt, calcVaR, calcRecoveryTime, calcCorrelationMatrix, calcFIREContribution, calcCoreVsSatellite, calcBreakevenTimeline, calcPLDistribution, calcEfficientFrontier } from "../engine";
-import { InfoTip, Badge, ChartSkeleton } from "../components/ui";
+import { Card, InfoTip, Badge, ChartSkeleton, Slicer } from "../components/ui";
+import VeltroChartTooltip from "../components/VeltroChartTooltip";
+import {
+  getChartGridProps,
+  getXAxisProps,
+  getYAxisProps,
+  getActiveDot,
+  getCursorProps,
+  renderAreaGradients,
+  fmtChartPct,
+} from "../components/charts/chartTheme";
 import { useApp } from "../context/AppContext";
 import { squarify } from "./portfolioHelpers";
 
@@ -54,7 +64,7 @@ export function BenchmarkChart({ portfolio_historico }) {
   }, [portfolio_historico, benchData]);
 
   if (!portfolio_historico.length) return (
-    <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 24, padding: `${T.sp(32)}px` }}>
+    <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: T.radiusCard || T.radius, padding: `${T.sp(24)}px` }}>
       <div style={{ fontSize: 11, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 12 }}>Benchmark</div>
       <div style={{ fontSize: 11, color: T.textFaint, fontStyle: "italic" }}>Sem histórico ainda — clique "Atualizar Preços" para começar a registar.</div>
     </div>
@@ -64,62 +74,54 @@ export function BenchmarkChart({ portfolio_historico }) {
   const benchColor = bench === "BTC" ? T.orange : T.violet;
 
   return (
-    <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 24, padding: `${T.sp(32)}px` }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+    <Card>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
         <div>
-          <div style={{ fontSize: 11, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 4 }}>Portfólio vs Benchmark</div>
-          <div style={{ display: "flex", gap: T.sp(16) }}>
-            <div style={{ display: "flex", alignItems: "center", gap: T.sp(6) }}>
-              <div style={{ width: 20, height: 2, background: portColor }} />
-              <span style={{ fontSize: 9, color: T.textMuted }}>PORTFÓLIO</span>
+          <div style={{ fontSize: 11, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>Portfólio vs Benchmark</div>
+          <div style={{ display: "flex", gap: 16 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span style={{ width: 8, height: 8, borderRadius: "50%", background: portColor, boxShadow: `0 0 8px ${portColor}70` }} />
+              <span style={{ fontSize: 10, color: T.textSub, fontWeight: 600 }}>PORTFÓLIO</span>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: T.sp(6) }}>
-              <div style={{ width: 20, height: 2, background: benchColor, opacity: 0.7 }} />
-              <span style={{ fontSize: 9, color: T.textMuted }}>{bench}</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span style={{ width: 14, height: 2, borderTop: `2px dashed ${benchColor}`, opacity: 0.85 }} />
+              <span style={{ fontSize: 10, color: T.textSub, fontWeight: 600 }}>{bench}</span>
             </div>
           </div>
         </div>
-        <div style={{ display: "flex", gap: T.sp(4) }}>
-          {["SPY","BTC"].map(b => (
-            <button key={b} onClick={() => setBench(b)} style={{
-              padding: `${T.sp(4)}px ${T.sp(12)}px`, fontSize: 9, fontWeight: 700, textTransform: "uppercase",
-              background: bench === b ? T.text : "transparent", color: bench === b ? T.bg : T.textMuted,
-              border: `1px solid ${bench === b ? T.text : T.textFaint}`, borderRadius: 6, cursor: "pointer"
-            }}>{b}</button>
-          ))}
-        </div>
+        <Slicer
+          size="sm"
+          value={bench}
+          onChange={setBench}
+          options={[{ value: "SPY", label: "S&P 500" }, { value: "BTC", label: "BTC" }]}
+        />
       </div>
       {loading ? (
-        <ChartSkeleton height={160} />
+        <ChartSkeleton height={180} />
       ) : merged.length < 2 ? (
-        <div style={{ height: 160, display: "flex", alignItems: "center", justifyContent: "center", color: T.textFaint, fontSize: 11, fontStyle: "italic" }}>Poucos dados — atualiza os preços diariamente para construir o histórico.</div>
+        <div style={{ height: 180, display: "flex", alignItems: "center", justifyContent: "center", color: T.textFaint, fontSize: 11, fontStyle: "italic" }}>Poucos dados — atualiza os preços diariamente para construir o histórico.</div>
       ) : (
-        <ResponsiveContainer width="100%" height={160}>
-          <AreaChart data={merged}>
-            <defs>
-              <linearGradient id="gPort" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={portColor} stopOpacity={0.15} />
-                <stop offset="100%" stopColor={portColor} stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke={T.border} vertical={false} />
-            <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill:T.textMuted, fontSize:9 }} tickLine={false} axisLine={false} interval={Math.floor(merged.length/6)} />
-            <YAxis tickFormatter={v => `${v>0?"+":""}${v.toFixed(0)}%`} stroke={T.textFaint} tick={{ fill:T.textMuted, fontSize:9 }} tickLine={false} axisLine={false} width={42} />
-            <Tooltip contentStyle={{ background:T.bgHover, border:"1px solid #333", borderRadius:8, color:T.text, fontSize: 11 }}
-              labelFormatter={(label, payload) => {
-                const pt = payload?.[0]?.payload;
-                if (!pt || pt.benchPct == null) return label;
-                const diff = pt.portPct - pt.benchPct;
-                return `${label} · Spread: ${diff >= 0 ? "+" : ""}${diff.toFixed(2)} p.p.`;
-              }}
-              formatter={(v,n) => [`${v>0?"+":""}${v.toFixed(2)}%`, n === "portPct" ? "Portfólio" : bench]} />
-            <ReferenceLine y={0} stroke={T.textFaint} strokeDasharray="4 4" />
-            <Area type="monotone" dataKey="portPct" stroke={portColor} fill="url(#gPort)" strokeWidth={2} dot={false} />
-            <Area type="monotone" dataKey="benchPct" stroke={benchColor} fill="none" strokeWidth={1.5} strokeDasharray="6 3" dot={false} opacity={0.7} />
+        <ResponsiveContainer width="100%" height={180}>
+          <AreaChart data={merged} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+            <defs>{renderAreaGradients([{ id: "gPortBench", color: portColor, topOpacity: 0.34, bottomOpacity: 0.03 }])}</defs>
+            <CartesianGrid {...getChartGridProps(T)} />
+            <XAxis dataKey="label" {...getXAxisProps(T, { interval: Math.max(0, Math.floor(merged.length / 6)) })} />
+            <YAxis {...getYAxisProps(T, fmtChartPct, { width: 48 })} />
+            <Tooltip
+              cursor={getCursorProps(T)}
+              content={
+                <VeltroChartTooltip
+                  valueFormatter={(v) => fmtChartPct(v)}
+                />
+              }
+            />
+            <ReferenceLine y={0} stroke={T.textFaint} strokeDasharray="4 4" strokeOpacity={0.6} />
+            <Area type="monotone" dataKey="portPct" name="Portfólio" stroke={portColor} fill="url(#gPortBench)" strokeWidth={2.2} dot={false} activeDot={getActiveDot(portColor, T)} />
+            <Area type="monotone" dataKey="benchPct" name={bench} stroke={benchColor} fill="none" strokeWidth={1.6} strokeDasharray="5 4" dot={false} activeDot={getActiveDot(benchColor, T)} opacity={0.8} />
           </AreaChart>
         </ResponsiveContainer>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -146,7 +148,7 @@ export function Heatmap({ posicoes }) {
   }));
 
   return (
-    <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 24, padding: `${T.sp(32)}px` }}>
+    <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: T.radiusCard || T.radius, padding: `${T.sp(24)}px` }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
         <div style={{ fontSize: 11, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em" }}>
           Mapa de Performance
@@ -240,7 +242,7 @@ export function PLPeriodo({ pos, portfolio_historico }) {
         return (
           <div key={label} style={{ background:`${c}08`, border:`1px solid ${c}20`, borderRadius:8, padding: `${T.sp(8)}px ${T.sp(14)}px` }}>
             <div style={{ fontSize:9, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>{label}</div>
-            <div className="font-syne" style={{ fontSize:13, fontWeight:800, color:c }}>{pl>=0?"+":""}<span className="money-blur">{Math.round(pl).toLocaleString("pt-PT")}€</span></div>
+            <div className="v-num" style={{ fontSize:13, fontWeight:800, color:c }}>{pl>=0?"+":""}<span className="money-blur">{Math.round(pl).toLocaleString("pt-PT")}€</span></div>
           </div>
         );
       })}
@@ -255,18 +257,18 @@ export function PLDistribution({ portfolio_posicoes }) {
   if (!data) return null;
 
   return (
-    <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 24, padding: `${T.sp(32)}px` }}>
+    <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: T.radiusCard || T.radius, padding: `${T.sp(24)}px` }}>
       <div style={{ fontSize: 11, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>📊 Distribuição de P&L</div>
       <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 20 }}>{data.nWinners} ativos no verde · {data.nLosers} no vermelho</div>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: T.sp(16), marginBottom: 20 }}>
         <div style={{ background: `${T.green}08`, border: "1px solid #00ff6625", borderRadius: 14, padding: `${T.sp(16)}px ${T.sp(20)}px` }}>
           <div style={{ fontSize: 9, color: T.green, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>Total Ganho</div>
-          <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: T.green }}>+<span className="money-blur">{ff(data.totalWinnersPL)}</span></div>
+          <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.green }}>+<span className="money-blur">{ff(data.totalWinnersPL)}</span></div>
         </div>
         <div style={{ background: `${T.rose}08`, border: "1px solid #ff005525", borderRadius: 14, padding: `${T.sp(16)}px ${T.sp(20)}px` }}>
           <div style={{ fontSize: 9, color: T.rose, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>Total Perdido</div>
-          <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: T.rose }}><span className="money-blur">{ff(data.totalLosersPL)}</span></div>
+          <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.rose }}><span className="money-blur">{ff(data.totalLosersPL)}</span></div>
         </div>
       </div>
 
@@ -310,14 +312,14 @@ export function RiskPanel({ portfolio_historico, portfolio_posicoes, totalCurren
   if (!varData && !recovery && !corr) return null;
 
   return (
-    <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 24, padding: `${T.sp(32)}px` }}>
+    <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: T.radiusCard || T.radius, padding: `${T.sp(24)}px` }}>
       <div style={{ fontSize: 11, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 20 }}>🛡️ Painel de Risco</div>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: T.sp(16), marginBottom: 20 }}>
         {varData && (
           <div style={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 14, padding: `${T.sp(18)}px ${T.sp(20)}px` }}>
             <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>VaR {varData.confidence}% · 30 dias</div>
-            <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: T.orange, marginBottom: 4 }}>-<span className="money-blur">{ff(varData.var30dEur)}</span></div>
+            <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.orange, marginBottom: 4 }}>-<span className="money-blur">{ff(varData.var30dEur)}</span></div>
             <div style={{ fontSize: 10, color: "#666" }}>{varData.var30dPct}% · vol. diária {varData.dailyVol}%</div>
           </div>
         )}
@@ -326,12 +328,12 @@ export function RiskPanel({ portfolio_historico, portfolio_posicoes, totalCurren
             <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>Recuperação do Maior Drawdown</div>
             {recovery.stillRecovering ? (
               <>
-                <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: T.amber, marginBottom: 4 }}>{recovery.daysSinceTrough}d</div>
+                <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.amber, marginBottom: 4 }}>{recovery.daysSinceTrough}d</div>
                 <div style={{ fontSize: 10, color: "#666" }}>ainda em recuperação ({recovery.maxDDPct}%)</div>
               </>
             ) : (
               <>
-                <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: T.green, marginBottom: 4 }}>{recovery.daysToRecover}d</div>
+                <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.green, marginBottom: 4 }}>{recovery.daysToRecover}d</div>
                 <div style={{ fontSize: 10, color: "#666" }}>até recuperar ({recovery.maxDDPct}%)</div>
               </>
             )}
@@ -343,7 +345,7 @@ export function RiskPanel({ portfolio_historico, portfolio_posicoes, totalCurren
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
             <span style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em" }}>Correlação Crypto-a-Crypto</span>
-            <span className="font-syne" style={{ fontSize: 14, fontWeight: 800, color: corr.diversificationIllusion ? T.orange : T.green }}>{corr.avgCorrelation}</span>
+            <span className="v-num" style={{ fontSize: 14, fontWeight: 800, color: corr.diversificationIllusion ? T.orange : T.green }}>{corr.avgCorrelation}</span>
           </div>
           {corr.diversificationIllusion && (
             <div style={{ background: `${T.rose}08`, border: "1px solid #ff005525", borderRadius: 10, padding: `${T.sp(12)}px ${T.sp(16)}px`, fontSize: 11, color: T.orange, lineHeight: 1.6 }}>
@@ -367,7 +369,7 @@ export function EfficientFrontierChart({ portfolio_posicoes, portfolio_historico
   const W = 100, H = 100, PAD = 12;
 
   return (
-    <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 24, padding: `${T.sp(32)}px` }}>
+    <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: T.radiusCard || T.radius, padding: `${T.sp(24)}px` }}>
       <div style={{ fontSize: 11, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>📈 Risco vs Retorno</div>
       <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 24 }}>Onde estás vs alocações alternativas (aproximação)</div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={220} style={{ overflow: "visible" }}>
@@ -396,14 +398,29 @@ export function EfficientFrontierChart({ portfolio_posicoes, portfolio_historico
 
 export function Sparkline({ pontos, cor, height = 32 }) {
   if (!pontos || pontos.length < 2) return null;
-  const w = 100, h = height;
+  const w = 104, h = height, pad = 3;
   const vals = pontos.map(p => p.price);
   const min = Math.min(...vals), max = Math.max(...vals);
   const range = max - min || 1;
-  const pts = vals.map((v, i) => `${(i / (vals.length - 1)) * w},${h - ((v - min) / range) * h}`).join(" ");
+  const coords = vals.map((v, i) => [
+    pad + (i / (vals.length - 1)) * (w - pad * 2),
+    pad + (1 - (v - min) / range) * (h - pad * 2),
+  ]);
+  const linePts = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const areaPts = `${coords[0][0].toFixed(1)},${h} ${linePts} ${coords[coords.length - 1][0].toFixed(1)},${h}`;
+  const [lx, ly] = coords[coords.length - 1];
+  const gradId = `spk_${String(cor || "c").replace(/[^a-zA-Z0-9]/g, "")}_${vals.length}`;
   return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ display: "block" }}>
-      <polyline points={pts} fill="none" stroke={cor} strokeWidth="1.5" opacity="0.8" />
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ display: "block", overflow: "visible" }}>
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={cor} stopOpacity="0.26" />
+          <stop offset="100%" stopColor={cor} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points={areaPts} fill={`url(#${gradId})`} />
+      <polyline points={linePts} fill="none" stroke={cor} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={lx} cy={ly} r="2.6" fill={cor} />
     </svg>
   );
 }
@@ -412,7 +429,7 @@ export function Sparkline({ pontos, cor, height = 32 }) {
 export function CardSkeleton() {
   const { T } = useApp();
   return (
-    <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 16, padding: `${T.sp(20)}px`, display: "flex", flexDirection: "column", gap: T.sp(10) }}>
+    <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: T.radiusCard || T.radius, padding: `${T.sp(20)}px`, display: "flex", flexDirection: "column", gap: T.sp(10) }}>
       <div style={{ display: "flex", justifyContent: "space-between" }}>
         <div style={{ width: 100, height: 14, background: T.border, borderRadius: 4, animation: "pulse 1.4s ease-in-out infinite" }} />
         <div style={{ width: 60, height: 14, background: T.border, borderRadius: 4, animation: "pulse 1.4s ease-in-out infinite" }} />
