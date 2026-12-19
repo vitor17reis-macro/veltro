@@ -534,6 +534,12 @@ export default function Configuracoes() {
             menuWidth={240}
             options={[
               { value: "inter", label: "Inter + Syne (Padrão)" },
+              { value: "avenir", label: "Avenir Next (Premium)" },
+              { value: "futura", label: "Futura + Avenir (Minimalista)" },
+              { value: "didot", label: "Didot + Inter (Luxo)" },
+              { value: "baskerville", label: "Baskerville + Inter (Clássica)" },
+              { value: "optima", label: "Optima (Humanista)" },
+              { value: "fintech", label: "Syne + Mono (Fintech)" },
               { value: "system", label: "Sistema (SF Pro / Segoe)" },
               { value: "mono", label: "Monoespaçada (SF Mono)" },
               { value: "syne", label: "Syne (Geométrica)" },

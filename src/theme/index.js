@@ -155,8 +155,14 @@ export const FONT_FAMILIES = {
   system:  { id: "system",  ui: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif", display: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif" },
   mono:    { id: "mono",    ui: "ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace", display: "ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace" },
   syne:    { id: "syne",    ui: "'Syne', 'Inter', sans-serif", display: "'Syne', 'Inter', sans-serif" },
-  serif:   { id: "serif",   ui: "Georgia, 'Times New Roman', serif", display: "Georgia, 'Times New Roman', serif" },
-  rounded: { id: "rounded", ui: "ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', sans-serif", display: "ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', sans-serif" },
+  serif:       { id: "serif",       ui: "Georgia, 'Times New Roman', serif", display: "Georgia, 'Times New Roman', serif" },
+  rounded:     { id: "rounded",     ui: "ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', sans-serif", display: "ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', sans-serif" },
+  avenir:      { id: "avenir",      ui: "'Avenir Next', 'Avenir', 'Inter', sans-serif", display: "'Avenir Next', 'Avenir', 'Inter', sans-serif" },
+  futura:      { id: "futura",      ui: "'Avenir Next', 'Inter', sans-serif", display: "'Futura', 'Century Gothic', 'Avenir Next', sans-serif" },
+  didot:       { id: "didot",       ui: "'Inter', -apple-system, sans-serif", display: "'Didot', 'Bodoni MT', Georgia, serif" },
+  baskerville: { id: "baskerville", ui: "'Inter', -apple-system, sans-serif", display: "'Baskerville', 'Hoefler Text', Georgia, serif" },
+  optima:      { id: "optima",      ui: "'Optima', 'Candara', 'Inter', sans-serif", display: "'Optima', 'Candara', 'Inter', sans-serif" },
+  fintech:     { id: "fintech",     ui: "ui-monospace, 'SF Mono', Menlo, Monaco, monospace", display: "'Syne', 'Inter', sans-serif" },
 };
 
 export const FONT_PRESETS = {
