@@ -17,11 +17,19 @@ function writeFileAtomicSync(targetPath, content) {
 
 const {
   COINGECKO_MAP,
+  COINGECKO_SYMBOL_MAP,
+  getKnownGeckoId,
   BINANCE_SYMBOL_MAP,
+  isGeckoCoolingDown,
+  markGeckoRateLimited,
   geckoThrottled,
+  fetchCoinGeckoBatchPrices,
+  fetchCoinbaseSpotPrice,
+  fetchCryptoCompareBatch,
   getEurUsdRate,
   getHistoricalEurUsdRate,
   fetchBinanceHistory: fetchBinanceHistoryFallback,
+  fetchStooqQuote,
 } = require('./electron/market');
 
 // ── Encriptação em repouso (#56) ────────────────────────────────────────────
@@ -283,17 +291,43 @@ function limparBackupsAntigos() {
   }
 }
 
-async function fetchCoinGeckoPrice(geckoId, currency = 'eur') {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 3500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${geckoId}&vs_currencies=${currency}&include_24hr_change=true`;
-    const res = await geckoThrottled(() => fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }));
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function withDeadline(promise, timeoutMs = 4500) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), timeoutMs);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+async function fetchCoinGeckoPrice(geckoId, currency = 'eur') {
+  if (!geckoId || isGeckoCoolingDown()) return null;
+  try {
+    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(geckoId)}&vs_currencies=${currency}&include_24hr_change=true`;
+    const res = await geckoThrottled(() => fetchWithTimeout(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }, 3200));
+    if (res.status === 429) {
+      markGeckoRateLimited();
+      return null;
+    }
+    if (!res.ok) return null;
     const json = await res.json();
     const data = json?.[geckoId];
-    if (!data) return null;
+    if (!data || !Number.isFinite(data[currency]) || data[currency] <= 0) return null;
     const price = data[currency];
     const change24 = data[`${currency}_24h_change`] || 0;
     const prevClose = price / (1 + change24 / 100);
-    return { price, prevClose, change24, source: 'coingecko', time: Math.floor(Date.now() / 1000) };
+    return { price, prevClose, change24, source: 'coingecko', geckoId, time: Math.floor(Date.now() / 1000) };
   } catch (e) {
     console.error(`Erro CoinGecko ${geckoId}:`, e.message);
     return null;
@@ -301,49 +335,55 @@ async function fetchCoinGeckoPrice(geckoId, currency = 'eur') {
 }
 
 async function fetchBinancePrice(symbol, eurUsdRate) {
-  try {
-    const res = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${symbol}USDT`, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-    const json = await res.json();
-    if (!json || json.code) return null;
-
-    // Deteta pares "mortos"/deslistados: sem bid/ask ativo ou dados com mais de 24h
-    const bid = parseFloat(json.bidPrice);
-    const ask = parseFloat(json.askPrice);
-    const closeTime = json.closeTime || 0;
-    const ageHours = (Date.now() - closeTime) / 3600000;
-    if ((!bid && !ask) || ageHours > 24) {
-      console.error(`Par Binance ${symbol}USDT parece inativo/deslistado (bid=${bid}, ask=${ask}, idade=${ageHours.toFixed(1)}h) — a ignorar.`);
-      return null;
+  const pairs = [
+    { pair: `${symbol}EUR`, isEur: true },
+    { pair: `${symbol}USDT`, isEur: false },
+  ];
+  for (const { pair, isEur } of pairs) {
+    try {
+      const res = await fetchWithTimeout(
+        `https://api.binance.com/api/v3/ticker/24hr?symbol=${encodeURIComponent(pair)}`,
+        { headers: { 'User-Agent': 'Mozilla/5.0' } },
+        2200
+      );
+      if (!res.ok) continue;
+      const json = await res.json();
+      if (!json || json.code) continue;
+      const closeTime = json.closeTime || 0;
+      const ageHours = closeTime > 0 ? (Date.now() - closeTime) / 3600000 : 0;
+      if (ageHours > 24) continue;
+      const last = parseFloat(json.lastPrice);
+      const changePct = parseFloat(json.priceChangePercent) || 0;
+      if (!Number.isFinite(last) || last <= 0) continue;
+      const price = isEur ? last : last / (eurUsdRate || 1.08);
+      const prevClose = price / (1 + changePct / 100);
+      return { price, prevClose, change24: changePct, time: Math.floor(Date.now() / 1000), source: 'binance' };
+    } catch {
+      // tenta próximo par
     }
-
-    const priceUsd = parseFloat(json.lastPrice);
-    const changePct = parseFloat(json.priceChangePercent);
-    if (!priceUsd || Number.isNaN(priceUsd)) return null;
-    const rate = eurUsdRate || 1.08;
-    const price = priceUsd / rate;
-    const prevClose = price / (1 + changePct / 100);
-    return { price, prevClose, change24: changePct, time: Math.floor(Date.now() / 1000), source: 'binance' };
-  } catch (e) {
-    console.error(`Erro Binance ${symbol}:`, e.message);
-    return null;
   }
+  return null;
 }
 
 async function fetchYahooPrice(ticker) {
-  try {
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=1d&range=2d`;
-    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-    const json = await res.json();
-    const meta = json?.chart?.result?.[0]?.meta;
-    if (!meta) return null;
-    const price = meta.regularMarketPrice;
-    const prevClose = meta.chartPreviousClose || meta.previousClose || price;
-    const change24 = prevClose > 0 ? ((price - prevClose) / prevClose) * 100 : 0;
-    return { price, prevClose, change24, time: meta.regularMarketTime || null, source: 'yahoo' };
-  } catch (e) {
-    console.error(`Erro ao buscar ${ticker}:`, e.message);
-    return null;
+  const hosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
+  for (const host of hosts) {
+    try {
+      const url = `https://${host}/v8/finance/chart/${encodeURIComponent(ticker)}?interval=1d&range=2d`;
+      const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }, 3000);
+      if (!res.ok) continue;
+      const json = await res.json();
+      const meta = json?.chart?.result?.[0]?.meta;
+      if (!meta || !Number.isFinite(meta.regularMarketPrice)) continue;
+      const price = meta.regularMarketPrice;
+      const prevClose = meta.chartPreviousClose || meta.previousClose || price;
+      const change24 = prevClose > 0 ? ((price - prevClose) / prevClose) * 100 : 0;
+      return { price, prevClose, change24, time: meta.regularMarketTime || null, source: 'yahoo' };
+    } catch {
+      // tenta próximo host
+    }
   }
+  return null;
 }
 
 // Cotações de crypto na Yahoo (pares -EUR) por vezes ficam "presas" horas/dias sem
@@ -354,34 +394,61 @@ function isStalePrice(time, maxAgeHours = 3) {
   return (Date.now() / 1000 - time) > maxAgeHours * 3600;
 }
 
-async function fetchPrice(ticker, nome = null) {
-  const geckoId = COINGECKO_MAP[ticker];
-  if (geckoId) {
-    const currency = ticker.endsWith('-EUR') ? 'eur' : 'usd';
-    return fetchCoinGeckoPrice(geckoId, currency);
+async function fetchPrice(ticker, nome = null, opts = {}) {
+  const isCryptoPattern = /-(EUR|USD)$/i.test(ticker);
+
+  // ETFs e ações: Yahoo primeiro (query1/query2) com fallback automático para Stooq
+  if (!isCryptoPattern) {
+    const yahooResult = await fetchYahooPrice(ticker);
+    if (yahooResult) return yahooResult;
+    const stooq = await fetchStooqQuote(ticker);
+    if (stooq && stooq.price > 0) {
+      return { price: stooq.price, prevClose: stooq.price, change24: 0, time: Math.floor(Date.now() / 1000), source: 'stooq' };
+    }
+    return null;
   }
 
-  const isCryptoPattern = /-(EUR|USD)$/i.test(ticker);
-  const yahooResult = await fetchYahooPrice(ticker);
-
-  // ETFs e outros não-crypto: confiar sempre na Yahoo (dados fiáveis e frequentes)
-  if (!isCryptoPattern) return yahooResult;
-
-  // Crypto: se a Yahoo estiver fresca, usar; senão tentar CoinGecko dinamicamente
-  if (yahooResult && !isStalePrice(yahooResult.time)) return yahooResult;
-
-  // Tenta Binance primeiro (sem rate-limit agressivo, cobre a maioria das altcoins)
+  const currency = ticker.endsWith('-USD') ? 'usd' : 'eur';
   const rawSymbol = ticker.replace(/-(EUR|USD)$/i, '').toUpperCase();
   const symbol = BINANCE_SYMBOL_MAP[rawSymbol] || rawSymbol;
-  const eurUsdRate = await getEurUsdRate();
+  const mappedGeckoId = getKnownGeckoId(ticker, opts.geckoId) || null;
+
+  // Em pedidos individuais (fora do batch), tenta CoinGecko primeiro se não estiver em cooldown
+  if (mappedGeckoId && !opts.skipBatchGecko && !isGeckoCoolingDown()) {
+    const cgRes = await fetchCoinGeckoPrice(mappedGeckoId, currency);
+    if (cgRes) return cgRes;
+  }
+
+  // 1) Binance (tempo real 24/7, sem rate-limit agressivo)
+  const eurUsdRate = opts.eurUsdPromise ? await opts.eurUsdPromise : await getEurUsdRate();
   const binanceResult = await fetchBinancePrice(symbol, eurUsdRate);
   if (binanceResult) return binanceResult;
 
-  const dynGeckoId = await resolveGeckoId(ticker, nome);
-  if (dynGeckoId) {
-    const currency = ticker.endsWith('-EUR') ? 'eur' : 'usd';
-    const geckoResult = await fetchCoinGeckoPrice(dynGeckoId, currency);
-    if (geckoResult) return geckoResult;
+  // 2) Coinbase Spot (API pública leve, excelente cobertura de altcoins como ONDO, NEAR, RNDR, IO, etc.)
+  const coinbaseResult = await fetchCoinbaseSpotPrice(rawSymbol, currency, eurUsdRate).catch(() => null);
+  if (coinbaseResult) return coinbaseResult;
+
+  // 3) CryptoCompare batch (1 único pedido HTTP já em curso para todas as cryptos)
+  if (opts.cryptoComparePromise) {
+    const ccMap = await opts.cryptoComparePromise;
+    const ccEntry = ccMap?.[symbol]?.[currency] || ccMap?.[rawSymbol]?.[currency];
+    if (ccEntry && Number.isFinite(ccEntry.price) && ccEntry.price > 0) {
+      const prevClose = ccEntry.price / (1 + (ccEntry.change24 || 0) / 100);
+      return { price: ccEntry.price, prevClose, change24: ccEntry.change24 || 0, time: Math.floor(Date.now() / 1000), source: 'cryptocompare' };
+    }
+  }
+
+  // 4) Yahoo Finance (se não estiver desatualizado)
+  const yahooResult = await fetchYahooPrice(ticker);
+  if (yahooResult && !isStalePrice(yahooResult.time)) return yahooResult;
+
+  // 5) CoinGecko dinâmico (apenas se não estiver em cooldown 429)
+  if (!isGeckoCoolingDown()) {
+    const dynGeckoId = mappedGeckoId || await resolveGeckoId(ticker, nome);
+    if (dynGeckoId) {
+      const geckoResult = await fetchCoinGeckoPrice(dynGeckoId, currency);
+      if (geckoResult) return geckoResult;
+    }
   }
 
   // Último recurso: devolve o valor da Yahoo mesmo que esteja desactualizado
@@ -547,31 +614,38 @@ async function fetchCoinGeckoHistory(geckoId, currency = 'eur', days = 90) {
 // Não depende de mapeamentos manuais — funciona para qualquer ativo novo.
 const geckoIdCache = {};
 async function resolveGeckoId(ticker, nome) {
+  const known = getKnownGeckoId(ticker);
+  if (known) return known;
   const symbol = ticker.replace(/-(EUR|USD)$/i, '');
   const cacheKey = symbol.toUpperCase();
   if (geckoIdCache[cacheKey] !== undefined) return geckoIdCache[cacheKey];
+  if (isGeckoCoolingDown()) return null;
 
   try {
     const query = encodeURIComponent(nome || symbol);
-    const res = await geckoThrottled(() => fetch(`https://api.coingecko.com/api/v3/search?query=${query}`, { headers: { 'User-Agent': 'Mozilla/5.0' } }));
+    const res = await geckoThrottled(() => fetchWithTimeout(`https://api.coingecko.com/api/v3/search?query=${query}`, { headers: { 'User-Agent': 'Mozilla/5.0' } }, 2500));
+    if (res.status === 429) { markGeckoRateLimited(); return null; }
+    if (!res.ok) return null;
     const json = await res.json();
     let coins = json?.coins || [];
 
     // Se a busca pelo nome completo não devolver nada, tenta só o símbolo
-    if (coins.length === 0 && nome) {
-      const res2 = await geckoThrottled(() => fetch(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(symbol)}`, { headers: { 'User-Agent': 'Mozilla/5.0' } }));
-      const json2 = await res2.json();
-      coins = json2?.coins || [];
+    if (coins.length === 0 && nome && !isGeckoCoolingDown()) {
+      const res2 = await geckoThrottled(() => fetchWithTimeout(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(symbol)}`, { headers: { 'User-Agent': 'Mozilla/5.0' } }, 2500));
+      if (res2.status === 429) { markGeckoRateLimited(); return null; }
+      if (res2.ok) {
+        const json2 = await res2.json();
+        coins = json2?.coins || [];
+      }
     }
 
     // Prioriza match exato de símbolo
     const exact = coins.find(c => c.symbol?.toUpperCase() === cacheKey);
     const id = exact?.id || coins[0]?.id || null;
-    geckoIdCache[cacheKey] = id;
+    if (id) geckoIdCache[cacheKey] = id;
     return id;
   } catch (e) {
     console.error(`Erro a resolver geckoId para ${ticker}:`, e.message);
-    geckoIdCache[cacheKey] = null;
     return null;
   }
 }
@@ -868,15 +942,58 @@ async function refreshPricesLogic() {
   if (ficheiroPrincipalEstaEncriptado() && !cachedKey) {
     return { ok: false, updated: 0, total: 0, locked: true };
   }
+  const startedAt = Date.now();
   const dados = lerDados();
   const posicoes = dados.portfolio_posicoes || [];
   let updated = 0;
 
-  // Pedidos em paralelo (Yahoo Finance aguenta bem; sem throttle artificial)
+  // Arranca EUR/USD + CryptoCompare batch + CoinGecko batch todos em paralelo
+  const cryptoSymbols = posicoes
+    .filter(p => /-(EUR|USD)$/i.test(p.ticker || ''))
+    .map(p => String(p.ticker).replace(/-(EUR|USD)$/i, '').toUpperCase());
+
+  const eurUsdPromise = cryptoSymbols.length > 0
+    ? getEurUsdRate().catch(() => 1.08)
+    : Promise.resolve(1.08);
+
+  const cryptoComparePromise = cryptoSymbols.length > 0
+    ? fetchCryptoCompareBatch(cryptoSymbols).catch(() => ({}))
+    : Promise.resolve({});
+
+  const knownGeckoMap = new Map();
+  posicoes.forEach((pos, idx) => {
+    const sym = String(pos.ticker || '').replace(/-(EUR|USD)$/i, '').toUpperCase();
+    const gid = getKnownGeckoId(pos.ticker, pos.geckoId) || geckoIdCache[sym] || null;
+    if (gid) knownGeckoMap.set(idx, gid);
+  });
+  const geckoBatchPromise = (knownGeckoMap.size > 0 && !isGeckoCoolingDown())
+    ? fetchCoinGeckoBatchPrices(Array.from(new Set(knownGeckoMap.values()))).catch(() => ({}))
+    : Promise.resolve({});
+
+  // Pedidos em paralelo com teto de 5.5s por ativo (1 único batch CoinGecko cobre todas as cryptos mapeadas)
   const results = await Promise.all(
-    posicoes.map(pos => fetchPrice(pos.ticker, pos.nome).catch(e => { console.error(`FALHA em ${pos.ticker}:`, e.message); return null; }))
+    posicoes.map(async (pos, idx) => {
+      const knownGid = knownGeckoMap.get(idx);
+      if (knownGid) {
+        const batch = await geckoBatchPromise;
+        const entry = batch?.[knownGid];
+        const currency = String(pos.ticker || '').endsWith('-USD') ? 'usd' : 'eur';
+        const price = entry?.[currency];
+        if (Number.isFinite(price) && price > 0) {
+          const change24 = entry[`${currency}_24h_change`] || 0;
+          const prevClose = price / (1 + change24 / 100);
+          return { price, prevClose, change24, source: 'coingecko-batch', geckoId: knownGid, time: Math.floor(Date.now() / 1000) };
+        }
+      }
+      return withDeadline(
+        fetchPrice(pos.ticker, pos.nome, { eurUsdPromise, cryptoComparePromise, geckoId: knownGid, skipBatchGecko: !!knownGid })
+          .catch(e => { console.error(`FALHA em ${pos.ticker}:`, e.message); return null; }),
+        5500
+      );
+    })
   );
 
+  const failedTickers = [];
   results.forEach((result, i) => {
     const pos = posicoes[i];
     if (result) {
@@ -885,7 +1002,10 @@ async function refreshPricesLogic() {
       pos.change24      = result.change24;
       pos.priceSource   = result.source || null;
       pos.priceUpdatedAt = new Date().toISOString();
+      if (result.geckoId && !pos.geckoId) pos.geckoId = result.geckoId;
       updated++;
+    } else if (pos?.ticker) {
+      failedTickers.push(pos.ticker);
     }
   });
 
@@ -906,7 +1026,8 @@ async function refreshPricesLogic() {
   dados.portfolio_historico = historico.slice(-365);
 
   guardarDados(dados);
-  return { ok: true, updated, total: posicoes.length };
+  const durationMs = Date.now() - startedAt;
+  return { ok: true, updated, total: posicoes.length, durationMs, failedTickers };
 }
 
 ipcMain.handle('refresh-prices', async (event) => { assertTrustedSender(event); return refreshPricesLogic(); });
