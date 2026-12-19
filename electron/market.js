@@ -125,7 +125,7 @@ async function fetchCoinGeckoBatchPrices(geckoIds) {
   if (!cleanIds.length) return {};
   try {
     const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(cleanIds.join(','))}&vs_currencies=eur,usd&include_24hr_change=true`;
-    const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }, 4000);
+    const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }, 8000);
     if (res.status === 429) {
       markGeckoRateLimited(60000);
       return {};

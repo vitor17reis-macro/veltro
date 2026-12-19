@@ -988,7 +988,7 @@ async function refreshPricesLogic() {
       return withDeadline(
         fetchPrice(pos.ticker, pos.nome, { eurUsdPromise, cryptoComparePromise, geckoId: knownGid, skipBatchGecko: !!knownGid })
           .catch(e => { console.error(`FALHA em ${pos.ticker}:`, e.message); return null; }),
-        5500
+        10000
       );
     })
   );

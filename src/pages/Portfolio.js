@@ -129,7 +129,11 @@ export default function Portfolio() {
       const res = await window.electronAPI.refreshPrices();
       const secs = typeof res?.durationMs === "number" ? ` · ${(res.durationMs / 1000).toFixed(1)}s` : "";
       setRefreshFailed(Array.isArray(res?.failedTickers) ? res.failedTickers : []);
-      setRefreshMsg(`✓ ${res.updated}/${res.total} ativos atualizados${secs}`);
+      setRefreshMsg(
+        res.updated === 0 && res.total > 0
+          ? `⚠️ 0/${res.total} ativos atualizados${secs} — verifica a ligação ou tenta novamente`
+          : `✓ ${res.updated}/${res.total} ativos atualizados${secs}`
+      );
       const dados = await window.electronAPI.loadData();
       if (dados?.portfolio_posicoes && onPortfolioUpdate) {
         onPortfolioUpdate(dados.portfolio_posicoes);
