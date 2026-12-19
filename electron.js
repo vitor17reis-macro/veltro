@@ -438,9 +438,11 @@ async function fetchPrice(ticker, nome = null, opts = {}) {
     }
   }
 
-  // 4) Yahoo Finance (se não estiver desatualizado)
-  const yahooResult = await fetchYahooPrice(ticker);
-  if (yahooResult && !isStalePrice(yahooResult.time)) return yahooResult;
+  // 4) Yahoo Finance (ignorar tickers com colisão conhecida como BLOCK-EUR)
+  if (!/^BLOCK-(EUR|USD)$/i.test(ticker)) {
+    const yahooResult = await fetchYahooPrice(ticker);
+    if (yahooResult && !isStalePrice(yahooResult.time)) return yahooResult;
+  }
 
   // 5) CoinGecko dinâmico (apenas se não estiver em cooldown 429)
   if (!isGeckoCoolingDown()) {
