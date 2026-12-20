@@ -240,7 +240,7 @@ export default function Tracker() {
     }
     window.electronAPI.cashboardLoad().then((res) => {
       if (cancelled) return;
-      const resolved = resolveTrackerBucket(res, viewM, p?.planStartYear, p?.planStartMonth);
+      const resolved = resolveTrackerBucket(res, viewM, context?.planStartYear, context?.planStartMonth);
       if (!resolved) {
         setPendingSync(null);
         return;
@@ -309,7 +309,7 @@ export default function Tracker() {
         showToast(`🔒 ${mLabel(viewM)} já está fechado (LOCKED). Clica primeiro em "Auditado (Reabrir)" se quiseres resincronizar este mês.`, "info");
         return;
       }
-      const resolved = resolveTrackerBucket(res, viewM, p?.planStartYear, p?.planStartMonth);
+      const resolved = resolveTrackerBucket(res, viewM, context?.planStartYear, context?.planStartMonth);
       if (!resolved) {
         showToast("Sem movimentos encontrados no CashBoard para este mês", "info");
         return;
