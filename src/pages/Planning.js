@@ -1448,7 +1448,7 @@ export default function Planning() {
 
           <div style={{ overflowX: "auto", maxHeight: "65vh", overflowY: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
-              <thead>
+              <thead style={{ position: "sticky", top: 0, zIndex: 2, background: T.bgCard || "#0e1218" }}>
                 <tr style={{ borderBottom: `1px solid ${T.border}`, textAlign: "right", color: cSub, fontSize: 9, textTransform: "uppercase" }}>
                   <th style={{ padding: "10px 8px", textAlign: "left" }}>Mês</th>
                   <th style={{ padding: "10px 8px", textAlign: "left" }}>Data</th>
@@ -1464,6 +1464,11 @@ export default function Planning() {
               <tbody>
                 {filteredMonthlyRows.map((r) => {
                   const isReal = !!(realData?.[r.m] && Object.values(realData[r.m]).some(x => x != null));
+                  const prevM = planRealista?.monthly?.find(x => x.m === r.m - 1);
+                  const casTarget = effectiveCasaV * effectiveCasaPct;
+                  const fmDonePrev = prevM && effectiveFmT > 0 && prevM.fm >= effectiveFmT;
+                  const carDonePrev = prevM && effectiveCarT > 0 && prevM.car >= effectiveCarT;
+                  const casDonePrev = prevM && casTarget > 0 && prevM.cas >= casTarget;
                   return (
                     <tr key={r.m} style={{ borderBottom: "1px solid rgba(255,255,255,0.04)", textAlign: "right", background: isReal ? "rgba(0,245,212,0.04)" : "transparent" }}>
                       <td style={{ padding: "9px 8px", textAlign: "left", fontWeight: 700, color: cSub }}>#{r.m}</td>
@@ -1473,9 +1478,9 @@ export default function Planning() {
                       <td style={{ padding: "9px 8px", textAlign: "center", fontWeight: 800, color: cViolet }}>F{r.fase}</td>
                       <td className="money-blur" style={{ padding: "9px 8px", color: T.green, fontWeight: 700 }}>{isReal ? ff2(realData?.[r.m]?.sal_real ?? r.sal) : ff(r.sal)}</td>
                       <td className="money-blur" style={{ padding: "9px 8px", color: cCyan, fontWeight: 700 }}>{ff(r.sp)}</td>
-                      <td className="money-blur" style={{ padding: "9px 8px", color: cViolet }}>{ff(r.fm)}</td>
-                      <td className="money-blur" style={{ padding: "9px 8px", color: cOrange }}>{ff(r.car)}</td>
-                      <td className="money-blur" style={{ padding: "9px 8px", color: cYellow }}>{ff(r.cas)}</td>
+                      <td className="money-blur" style={{ padding: "9px 8px", color: fmDonePrev ? cSub : cViolet }}>{fmDonePrev ? "—" : ff(r.fm)}</td>
+                      <td className="money-blur" style={{ padding: "9px 8px", color: carDonePrev ? cSub : cOrange }}>{carDonePrev ? "—" : ff(r.car)}</td>
+                      <td className="money-blur" style={{ padding: "9px 8px", color: casDonePrev ? cSub : cYellow }}>{casDonePrev ? "—" : ff(r.cas)}</td>
                       <td className="v-num money-blur" style={{ padding: "9px 8px", color: cText, fontWeight: 800 }}>{ff(r.rich)}</td>
                     </tr>
                   );
