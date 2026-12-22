@@ -286,6 +286,7 @@ export default function Portfolio() {
   return (
     <div style={{ height: "100vh", background: T.bg, padding: `${T.sp(28)}px ${T.sp(36)}px`, overflowY: "auto", overflowX: "hidden" }}>
       <div style={{ maxWidth: 1480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 22 }}>
+        <PageHeader eyebrow={`Carteira de Mercado & Alocação · ${posicoes.length} Ativos`} title="PORTFÓLIO" size={48} />
 
         {/* ── 1. HERO PATRIMONIAL UNIFICADO + BARRA DE ALOCAÇÃO INTERATIVA ── */}
         <div style={{

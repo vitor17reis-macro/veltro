@@ -205,7 +205,7 @@ export default function Sidebar() {
       style={{
         width,
         height: "100vh",
-        padding: "32px 0 24px",
+        padding: "52px 0 24px",
         display: "flex",
         flexDirection: "column",
         alignItems: expanded ? "stretch" : "center",

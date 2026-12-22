@@ -319,10 +319,10 @@ export function Rebalanceamento({ posicoes, alvos, onSaveAlvos, onFiltrarCategor
               <button key={nome} onClick={() => setForm(preset)} style={{ padding: `${T.sp(6)}px ${T.sp(12)}px`, fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", background: "transparent", color: T.cyan, border: "1px solid #00f0ff30", borderRadius: 6, cursor: "pointer" }}>{nome}</button>
             ))}
           </div>
-          <div style={{ fontSize: 10, color: somaForm === 100 ? T.green : T.rose, marginBottom: 12 }}>
-            Soma dos alvos: {somaForm.toFixed(1)}% {somaForm !== 100 && "(tem de somar 100%)"}
+          <div style={{ fontSize: 10, color: Math.abs(somaForm - 100) <= 0.05 ? T.green : T.rose, marginBottom: 12 }}>
+            Soma dos alvos: {somaForm.toFixed(1)}% {Math.abs(somaForm - 100) > 0.05 && "(tem de somar 100%)"}
           </div>
-          <button onClick={handleSave} disabled={saving || somaForm !== 100} style={{ width: "100%", padding: `${T.sp(10)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: (saving || somaForm !== 100) ? T.textFaint : T.text, color: (saving || somaForm !== 100) ? T.textSub : T.bg, border: "none", borderRadius: 8, cursor: (saving || somaForm !== 100) ? "default" : "pointer" }}>
+          <button onClick={handleSave} disabled={saving || Math.abs(somaForm - 100) > 0.05} style={{ width: "100%", padding: `${T.sp(10)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: (saving || Math.abs(somaForm - 100) > 0.05) ? T.textFaint : T.text, color: (saving || Math.abs(somaForm - 100) > 0.05) ? T.textSub : T.bg, border: "none", borderRadius: 8, cursor: (saving || Math.abs(somaForm - 100) > 0.05) ? "default" : "pointer" }}>
             {saving ? "A guardar..." : "Guardar Alvos"}
           </button>
         </div>
