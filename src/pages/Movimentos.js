@@ -491,7 +491,7 @@ export default function Movimentos() {
                 value: `year:${yr}`,
                 label: `Ano ${yr} completo`,
               })),
-              ...ymOptions.map(ym => ({
+              ...ymOptions.slice(0, 12).map(ym => ({
                 value: ym,
                 label: `${ym} (${dbState.byYearMonth[ym]?.txCount || 0} mov.)`,
               })),

@@ -173,8 +173,10 @@ export default function Portfolio() {
   const handleSaveAlvos = async (novosAlvos) => {
     try {
       const dados = await window.electronAPI.loadData();
-      await window.electronAPI.saveData({ ...dados, alocacaoAlvo: novosAlvos });
+      const updated = { ...dados, alocacaoAlvo: novosAlvos };
+      await window.electronAPI.saveData(updated);
       setAlvosOverride(novosAlvos);
+      context.reloadAppData?.(updated);
       showToast("✓ Alvos de alocação atualizados", "success");
     } catch (e) { showToast("Erro ao guardar alvos", "error"); }
   };
