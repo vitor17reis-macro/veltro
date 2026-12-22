@@ -144,7 +144,7 @@ export default function Movimentos() {
     [dbState.byYearMonth],
   );
 
-  const activeYm = selectedYm && selectedYm !== "all" ? selectedYm : (ymOptions[0] || new Date().toISOString().slice(0, 7));
+  const activeYm = selectedYm && /^\d{4}-\d{2}$/.test(selectedYm) ? selectedYm : (ymOptions[0] || new Date().toISOString().slice(0, 7));
 
   const catMap = useMemo(
     () => new Map((dbState.categories || []).map(c => [c.id, c])),
@@ -173,7 +173,18 @@ export default function Movimentos() {
 
   const filteredTxs = useMemo(() => {
     return (dbState.transactions || []).filter(tx => {
-      if (selectedYm && selectedYm !== "all" && (!tx.date || !tx.date.startsWith(selectedYm))) return false;
+      if (selectedYm && selectedYm !== "all") {
+        const dStr = tx.date || "";
+        if (selectedYm.startsWith("year:")) {
+          if (!dStr.startsWith(selectedYm.slice(5))) return false;
+        } else if (selectedYm === "last3" || selectedYm === "last6") {
+          const n = selectedYm === "last3" ? 3 : 6;
+          const cutoffYms = new Set(ymOptions.slice(0, n));
+          if (!cutoffYms.has(dStr.slice(0, 7))) return false;
+        } else if (!dStr.startsWith(selectedYm)) {
+          return false;
+        }
+      }
       if (typeFilter !== "all" && tx.type !== typeFilter) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
@@ -471,9 +482,15 @@ export default function Movimentos() {
           <DarkDropdown
             value={selectedYm}
             onChange={val => setSelectedYm(val)}
-            menuWidth={220}
+            menuWidth={240}
             options={[
               { value: "all", label: `Todos os Meses (${dbState.transactions?.length || 0} mov.)` },
+              { value: "last3", label: "Últimos 3 Meses" },
+              { value: "last6", label: "Últimos 6 Meses" },
+              ...Array.from(new Set(ymOptions.map(ym => ym.slice(0, 4)))).map(yr => ({
+                value: `year:${yr}`,
+                label: `Ano ${yr} completo`,
+              })),
               ...ymOptions.map(ym => ({
                 value: ym,
                 label: `${ym} (${dbState.byYearMonth[ym]?.txCount || 0} mov.)`,
@@ -519,7 +536,13 @@ export default function Movimentos() {
         <KpiCard
           label="Receitas no Período"
           value={<span className="money-blur">{ff(monthStats.inc)}</span>}
-          sub={selectedYm === "all" ? "Total histórico" : `Mês ${selectedYm}`}
+          sub={
+            selectedYm === "all" ? "Total histórico"
+            : selectedYm === "last3" ? "Últimos 3 meses"
+            : selectedYm === "last6" ? "Últimos 6 meses"
+            : selectedYm.startsWith("year:") ? `Ano ${selectedYm.slice(5)}`
+            : `Mês ${selectedYm}`
+          }
           color={T.green}
         />
         <KpiCard
