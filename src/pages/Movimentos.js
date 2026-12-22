@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import VeltroDatePicker from "../components/VeltroDatePicker";
 import VeltroTabs from "../components/VeltroTabs";
 import DarkDropdown from "../components/DarkDropdown";
+import PeriodSelector from "../components/PeriodSelector";
 import VeltroEmptyState from "../components/VeltroEmptyState";
 import AmortizationEvolutionCard from "../components/AmortizationEvolutionCard";
 import { useNavigate } from "react-router-dom";
@@ -479,23 +480,13 @@ export default function Movimentos() {
             {isAmortizedMode ? "● Lente Amortizada (Custo Real)" : "○ Modo Amortizado (Realidade Crua)"}
           </button>
 
-          <DarkDropdown
+          <PeriodSelector
             value={selectedYm}
             onChange={val => setSelectedYm(val)}
-            menuWidth={240}
-            options={[
-              { value: "all", label: `Todos os Meses (${dbState.transactions?.length || 0} mov.)` },
-              { value: "last3", label: "Últimos 3 Meses" },
-              { value: "last6", label: "Últimos 6 Meses" },
-              ...Array.from(new Set(ymOptions.map(ym => ym.slice(0, 4)))).map(yr => ({
-                value: `year:${yr}`,
-                label: `Ano ${yr} completo`,
-              })),
-              ...ymOptions.slice(0, 12).map(ym => ({
-                value: ym,
-                label: `${ym} (${dbState.byYearMonth[ym]?.txCount || 0} mov.)`,
-              })),
-            ]}
+            activeYm={activeYm}
+            ymOptions={ymOptions}
+            byYearMonth={dbState.byYearMonth || {}}
+            T={T}
           />
 
           <button
