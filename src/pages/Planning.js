@@ -452,7 +452,7 @@ export default function Planning() {
       `}</style>
 
       {/* ── HEADER & NAVEGAÇÃO DO PLANO ─────────────────────────────────── */}
-      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: 16 }}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 16 }}>
         <PageHeader eyebrow="Arquitetura Estratégica & Execução" title="O MEU PLANO" size={48} />
         <VeltroTabs
           active={mainTab}
