@@ -1,3 +1,5 @@
+const { expect } = require("@playwright/test");
+
 async function runPensoesSuite(win, checkRoute) {
   await win.evaluate(() => { window.location.hash = "#/pensoes"; });
   await win.waitForTimeout(350);
@@ -17,13 +19,17 @@ async function runPensoesSuite(win, checkRoute) {
       await checkRoute("Pensões PT (Monte Carlo)");
     }
     if (tab === "Laboratório") {
-      // Repor Zero só aparece quando algum delta != 0; verifica se está visível
+      // Altera um slider para garantir delta != 0 e testar Repor Zero estritamente
+      const labSlider = win.locator('input[type="range"]').first();
+      await labSlider.waitFor({ state: "visible", timeout: 5000 });
+      await labSlider.fill("200");
+      await win.waitForTimeout(150);
       const resetBtn = win.locator('button:has-text("Repor Zero")').first();
-      if (await resetBtn.count() > 0 && await resetBtn.isVisible()) {
-        await resetBtn.click();
-        await win.waitForTimeout(150);
-        await checkRoute("Pensões PT (Repor Zero)");
-      }
+      await resetBtn.waitFor({ state: "visible", timeout: 5000 });
+      await resetBtn.click();
+      await win.waitForTimeout(150);
+      expect(await labSlider.inputValue()).toBe("0");
+      await checkRoute("Pensões PT (Laboratório + Repor Zero)");
     }
   }
 }

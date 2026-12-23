@@ -98,7 +98,8 @@ function seedMockSqlite(dbPath) {
       name TEXT NOT NULL,
       type TEXT DEFAULT 'expense',
       color TEXT DEFAULT '#64748b',
-      icon TEXT DEFAULT 'tag'
+      icon TEXT DEFAULT 'tag',
+      budget REAL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS transactions (
       id TEXT PRIMARY KEY,
@@ -142,8 +143,13 @@ function seedMockSqlite(dbPath) {
       id TEXT PRIMARY KEY,
       user_id TEXT,
       name TEXT,
-      keyword TEXT NOT NULL,
-      category_id TEXT
+      condition_field TEXT DEFAULT 'description',
+      condition_operator TEXT DEFAULT 'contains',
+      condition_value TEXT,
+      action_type TEXT DEFAULT 'category',
+      action_value TEXT,
+      is_active INTEGER DEFAULT 1,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
   `);
   const userId = "00000000-0000-0000-0000-000000000000";

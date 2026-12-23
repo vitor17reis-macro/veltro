@@ -17,6 +17,14 @@ import {
 import VeltroTabs from "../components/VeltroTabs";
 
 export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransacoes, T }) {
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onClose?.();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   const CAT_COLORS = getCatColors(T);
   const pl     = pos.pl;
   const plPct  = pos.pct;

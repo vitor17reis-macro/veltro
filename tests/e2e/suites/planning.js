@@ -9,9 +9,49 @@ async function runPlanningSuite(win, checkRoute) {
   await win.waitForTimeout(250);
   await checkRoute("O Meu Plano (Real vs. Plano)");
 
-  // 2. Arquitetura & Fases: conclusão parcial com Manter €500, split multi-destino, bloqueio >100% e Diário
+  // 2. Arquitetura & Fases: editar pressupostos/sliders + confirmar entrada no Diário
   await win.locator("text=Arquitetura & Fases").click();
   await win.waitForSelector("text=Concluir Objetivo Antecipadamente", { timeout: 10000 });
+
+  await win.locator('button:has-text("Editar Plano")').first().click();
+  await win.waitForSelector("text=Editor do Plano & Regras", { timeout: 5000 });
+
+  // Ajustar slider de Salário Base Líquido e guardar para registar entrada no Diário
+  const firstSlider = win.locator('input[type="range"]').first();
+  await firstSlider.waitFor({ state: "visible", timeout: 5000 });
+  await firstSlider.fill("1550");
+  await win.locator('button:has-text("Guardar Plano Oficial")').first().click();
+  await win.waitForTimeout(300);
+
+  // 2b. Adicionar e remover extraGoal em "2. Metas & Objetivos"
+  await win.locator('button:has-text("2. Metas & Objetivos")').first().click();
+  await win.getByRole("button", { name: "+ Adicionar Novo Objetivo" }).waitFor({ state: "visible", timeout: 5000 });
+  await win.getByRole("button", { name: "+ Adicionar Novo Objetivo" }).click();
+  await win.waitForSelector('input[value="Objetivo #1"]', { timeout: 5000 });
+  await win.locator('input[value="Objetivo #1"]').locator('..').locator('button:text-is("✕")').click();
+  await win.waitForTimeout(200);
+  expect(await win.locator('input[value="Objetivo #1"]').count()).toBe(0);
+
+  // Fechar modal Editor do Plano com Escape (testa handler Escape)
+  await win.keyboard.press("Escape");
+  await win.locator("text=Editor do Plano & Regras").waitFor({ state: "hidden", timeout: 5000 });
+  await checkRoute("O Meu Plano (Editor + extraGoal)");
+
+  // 2c. Gravar novo regime em RegimeHistoryPanel
+  const regimeToggle = win.locator('div:has(> div > .sec-title:has-text("Regimes & Evolução Salarial")) > button').first();
+  await regimeToggle.waitFor({ state: "visible", timeout: 5000 });
+  await regimeToggle.click();
+  await win.locator('input[placeholder="ex: Aumento salarial 2027"]').fill("Regime E2E 2027");
+  await win.locator('input[placeholder="ex: 13 = Abr 2027"]').fill("13");
+  await win.getByRole("button", { name: /Gravar Regime/i }).click();
+  await win.waitForTimeout(300);
+  // Reabrir painel e validar que "Regime E2E 2027" foi gravado
+  await regimeToggle.click();
+  await win.waitForSelector("text=Regime E2E 2027", { timeout: 5000 });
+  await regimeToggle.click();
+  await checkRoute("O Meu Plano (RegimeHistoryPanel)");
+
+  // 3. Conclusão parcial com Manter €500, split multi-destino, bloqueio >100% e Diário
   await win.locator('input[type="month"]').fill("2027-07");
   await win.locator('input[placeholder="Manter €"]').first().fill("500");
 
@@ -30,17 +70,18 @@ async function runPlanningSuite(win, checkRoute) {
   expect(savedBody).toContain("Conclusão antecipada:");
   expect(savedBody).toContain("F1*:");
 
-  // 3. Projeção 417m: selo ✓, F1*, residual €500/€0/€0 + filtro por ano
+  // 4. Projeção: selo ✓, F1*, residual €500/€0/€0 e selo visual ↺ F2→F1
   await win.locator("text=/Projeção/i").first().click();
   await win.waitForTimeout(300);
   const projText = await win.locator("body").innerText();
   expect(projText).toContain("● REAL");
   expect(projText).toContain("✓ POUPANÇA VEÍCULO");
   expect(projText).toContain("F1*");
+  expect(projText).toContain("↺ F2→F1");
   expect(projText).toMatch(/Jul 2027.*€500\s+€0\s+€0/s);
-  await checkRoute("O Meu Plano (Projeção 417m)");
+  await checkRoute("O Meu Plano (Projeção + ↺ F2→F1)");
 
-  // 4. Remover conclusão e confirmar limpeza
+  // 5. Remover conclusão e confirmar limpeza
   await win.locator("text=Arquitetura & Fases").click();
   await win.waitForSelector('button:has-text("Remover")', { timeout: 5000 });
   await win.getByRole("button", { name: "Remover" }).first().click();

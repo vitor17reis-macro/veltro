@@ -118,6 +118,11 @@ function CompactLedgerRow({ icon, label, value, planValue, onChange, disabled, c
 }
 
 function ModalCompararMeses({ mesesA, mesesB, realData, T, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   const rvA = realData?.[mesesA] || {};
   const rvB = realData?.[mesesB] || {};
 
@@ -230,6 +235,13 @@ export default function Tracker() {
   const mesVazio = !rv || Object.keys(rv).length === 0 || Object.values(rv).every(v => v == null || v === false);
   const [pendingSync, setPendingSync] = useState(null);
   const [showChecklist, setShowChecklist] = useState(false);
+
+  useEffect(() => {
+    if (!showChecklist) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") setShowChecklist(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showChecklist]);
   const navigate = useNavigate();
 
   useEffect(() => {

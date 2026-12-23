@@ -31,7 +31,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
   cashboardDeleteTx:         (id) => ipcRenderer.invoke("cashboard-delete-tx", id),
   cashboardUpdateBudget:     (p) => ipcRenderer.invoke("cashboard-update-budget", p),
   cashboardSaveAccount:      (a) => ipcRenderer.invoke("cashboard-save-account", a),
+  cashboardDeleteAccount:    (id) => ipcRenderer.invoke("cashboard-delete-account", id),
   cashboardSaveGoal:         (g) => ipcRenderer.invoke("cashboard-save-goal", g),
+  cashboardDeleteGoal:       (id) => ipcRenderer.invoke("cashboard-delete-goal", id),
   cashboardSaveRule:         (r) => ipcRenderer.invoke("cashboard-save-rule", r),
   cashboardDeleteRule:       (id) => ipcRenderer.invoke("cashboard-delete-rule", id),
 })

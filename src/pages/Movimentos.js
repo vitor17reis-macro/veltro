@@ -980,8 +980,26 @@ export default function Movimentos() {
                     <div style={{ fontSize: 14, fontWeight: 800, color: T.text }}>{acc.name}</div>
                     <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", marginTop: 3 }}>{acc.type} · clicar para editar</div>
                   </div>
-                  <div className="money-blur v-num" style={{ fontSize: 18, fontWeight: 800, color: acc.color || T.green }}>
-                    {ff(acc.balance || 0)}
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <div className="money-blur v-num" style={{ fontSize: 18, fontWeight: 800, color: acc.color || T.green }}>
+                      {ff(acc.balance || 0)}
+                    </div>
+                    <button
+                      type="button"
+                      title="Apagar conta"
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        const res = await window.electronAPI?.cashboardDeleteAccount?.(acc.id);
+                        if (!res?.ok) {
+                          showToast("Erro ao apagar conta: " + (res?.error || "sem resposta"), "danger");
+                          return;
+                        }
+                        if (accForm.id === acc.id) setAccForm({ id: null, name: "", type: "checking", balance: "", color: "#22d3ee" });
+                        showToast("✓ Conta apagada", "info");
+                        loadCashboard();
+                      }}
+                      style={{ background: "transparent", border: `1px solid ${T.rose}40`, color: T.rose, borderRadius: 6, width: 24, height: 24, fontSize: 11, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+                    >✕</button>
                   </div>
                 </div>
               ))}
@@ -1120,11 +1138,29 @@ export default function Movimentos() {
                     onClick={() => setGoalForm({ id: g.id, name: g.name, target_amount: String(g.target_amount), current_amount: String(g.current_amount), deadline: g.deadline || "", color: g.color || "#34d399" })}
                     style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 12, padding: 14, cursor: "pointer" }}
                   >
-                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6 }}>
                       <span style={{ fontSize: 13, fontWeight: 700, color: T.text }}>{g.name}</span>
-                      <span className="money-blur" style={{ fontSize: 12, fontWeight: 800, color: T.green }}>
-                        {ff(cur)} / {ff(tar)} ({(pct * 100).toFixed(0)}%)
-                      </span>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span className="money-blur" style={{ fontSize: 12, fontWeight: 800, color: T.green }}>
+                          {ff(cur)} / {ff(tar)} ({(pct * 100).toFixed(0)}%)
+                        </span>
+                        <button
+                          type="button"
+                          title="Apagar meta"
+                          onClick={async (e) => {
+                            e.stopPropagation();
+                            const res = await window.electronAPI?.cashboardDeleteGoal?.(g.id);
+                            if (!res?.ok) {
+                              showToast("Erro ao apagar meta: " + (res?.error || "sem resposta"), "danger");
+                              return;
+                            }
+                            if (goalForm.id === g.id) setGoalForm({ id: null, name: "", target_amount: "", current_amount: "", deadline: "", color: "#34d399" });
+                            showToast("✓ Meta apagada", "info");
+                            loadCashboard();
+                          }}
+                          style={{ background: "transparent", border: `1px solid ${T.rose}40`, color: T.rose, borderRadius: 6, width: 22, height: 22, fontSize: 10, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+                        >✕</button>
+                      </div>
                     </div>
                     <ProgressBar pct={pct} color={g.color || T.green} height={4} />
                   </div>

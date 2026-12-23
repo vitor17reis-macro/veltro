@@ -19,6 +19,12 @@ function ModalResetSistema({ onConfirm, onClose }) {
   const [resetting, setResetting] = useState(false);
   const podeConfirmar = texto.trim().toUpperCase() === "RESETAR";
 
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   const handleConfirm = async () => {
     if (!podeConfirmar || resetting) return;
     setResetting(true);
@@ -80,6 +86,12 @@ function ModalDefinirPin({ onConfirm, onClose, requireCurrentPin = false }) {
   const [erro, setErro] = useState("");
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   const handleConfirm = async () => {
     if (requireCurrentPin && !currentPin) { setErro("Insere o PIN atual"); return; }
     if (pin.length < 6) { setErro("PIN deve ter pelo menos 6 caracteres (letras, números ou símbolos)"); return; }
@@ -127,6 +139,12 @@ function ModalConfirmarPin({ titulo, aviso, onConfirm, onClose }) {
   const [pin, setPin] = useState("");
   const [erro, setErro] = useState("");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   const handleConfirm = async () => {
     if (!pin) { setErro("Introduz o teu PIN"); return; }
@@ -311,7 +329,6 @@ export default function Configuracoes() {
         const bYear = Number(preferencias?.birthYear || 2001);
         const bMonth = Number(preferencias?.birthMonth || 8);
         const idade = now.getFullYear() - bYear - ((now.getMonth() + 1) < bMonth ? 1 : 0);
-        const appCtx = useApp();
         return (
           <Card style={{ padding: 28, border: `1px solid ${T.cyan}35` }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
@@ -852,24 +869,28 @@ export default function Configuracoes() {
         <div style={{ display: "flex", gap: 10 }}>
           <button
             type="button"
-            onClick={() => savePreferencias({
-              ptPensionOverrides: {
-                IAS_2026: Number(ptIas) || 537.13,
-                FS_2026: Number(ptFs) || 0.8237,
-                IDADE_NORMAL_2027_ANOS: Number(ptIdade) || 66.92,
-              },
-            })}
+            onClick={async () => {
+              await savePreferencias({
+                ptPensionOverrides: {
+                  IAS_2026: Number(ptIas) || 537.13,
+                  FS_2026: Number(ptFs) || 0.8237,
+                  IDADE_NORMAL_2027_ANOS: Number(ptIdade) || 66.92,
+                },
+              });
+              showToast("✓ Parâmetros PT guardados", "success");
+            }}
             style={{ background: T.cyan, color: "#05070a", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}
           >
             Guardar Parâmetros
           </button>
           <button
             type="button"
-            onClick={() => {
+            onClick={async () => {
               setPtIas("537.13");
               setPtFs("0.8237");
               setPtIdade("66.92");
-              savePreferencias({ ptPensionOverrides: null });
+              await savePreferencias({ ptPensionOverrides: null });
+              showToast("Parâmetros PT repostos para defaults", "info");
             }}
             style={{ background: "transparent", color: T.textMuted, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}
           >

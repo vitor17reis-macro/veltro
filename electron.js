@@ -1052,14 +1052,24 @@ ipcMain.handle('security-status', async (event) => {
   let enabled = false;
   let encryptionEnabled = false;
   try {
-    const parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
-    if (parsed.__encrypted) {
-      enabled = !!parsed.authPinHash;
-      encryptionEnabled = true;
-    } else {
-      enabled = !!(parsed.seguranca || {}).enabled;
+    if (fs.existsSync(DATA_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
+      if (parsed.__encrypted) {
+        enabled = !!parsed.authPinHash;
+        encryptionEnabled = true;
+      } else {
+        enabled = !!(parsed.seguranca || {}).enabled;
+      }
     }
   } catch {}
+  if (!encryptionEnabled) {
+    try {
+      const dados = lerDados();
+      if (dados && dados.seguranca && typeof dados.seguranca.enabled === 'boolean') {
+        enabled = dados.seguranca.enabled;
+      }
+    } catch {}
+  }
   // Nota: Touch ID via Electron só funciona fiavelmente numa app empacotada e
   // assinada digitalmente — não no processo genérico "Electron" usado em
   // desenvolvimento. Por isso, sinalizamos sempre canTouchID=false aqui e o
@@ -1220,19 +1230,29 @@ ipcMain.handle('security-verify-pin', async (event, pin) => {
 
   let pinHash, pinSalt, encriptado = false, encKeySalt = null;
   try {
-    const parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
-    if (parsed.__encrypted) {
-      encriptado = true;
-      pinHash = parsed.authPinHash;
-      pinSalt = parsed.authPinSalt;
-      encKeySalt = parsed.salt;
-    } else {
-      const seg = parsed.seguranca || {};
-      pinHash = seg.pinHash;
-      pinSalt = seg.salt;
+    if (fs.existsSync(DATA_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
+      if (parsed.__encrypted) {
+        encriptado = true;
+        pinHash = parsed.authPinHash;
+        pinSalt = parsed.authPinSalt;
+        encKeySalt = parsed.salt;
+      } else {
+        const seg = parsed.seguranca || {};
+        pinHash = seg.pinHash;
+        pinSalt = seg.salt;
+      }
     }
-  } catch {
-    return { ok: false };
+  } catch {}
+  if (!encriptado) {
+    try {
+      const dados = lerDados();
+      const seg = dados?.seguranca || {};
+      if (seg.pinHash && seg.salt) {
+        pinHash = seg.pinHash;
+        pinSalt = seg.salt;
+      }
+    } catch {}
   }
 
   if (!pinHash || !pinSalt) return { ok: false };
@@ -1883,6 +1903,18 @@ ipcMain.handle('cashboard-save-account', async (event, acc) => {
   }
 });
 
+ipcMain.handle('cashboard-delete-account', async (event, id) => {
+  assertTrustedSender(event);
+  try {
+    if (!id) return { ok: false, error: 'ID inválido' };
+    sqliteRunTx([{ sql: 'DELETE FROM accounts WHERE id = ?', params: [id] }]);
+    notifyCashboardChange();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
 ipcMain.handle('cashboard-save-goal', async (event, g) => {
   assertTrustedSender(event);
   try {
@@ -1903,6 +1935,18 @@ ipcMain.handle('cashboard-save-goal', async (event, g) => {
     }
     notifyCashboardChange();
     return { ok: true, id };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+ipcMain.handle('cashboard-delete-goal', async (event, id) => {
+  assertTrustedSender(event);
+  try {
+    if (!id) return { ok: false, error: 'ID inválido' };
+    sqliteRunTx([{ sql: 'DELETE FROM goals WHERE id = ?', params: [id] }]);
+    notifyCashboardChange();
+    return { ok: true };
   } catch (e) {
     return { ok: false, error: e.message };
   }

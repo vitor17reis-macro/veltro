@@ -100,7 +100,9 @@ export interface ElectronAPI {
   cashboardDeleteTx?: (id: string) => Promise<{ ok: boolean; error?: string }>;
   cashboardUpdateBudget?: (payload: { id?: string; categoryId?: string; budget: number } | string, budget?: number) => Promise<{ ok: boolean; error?: string }>;
   cashboardSaveAccount?: (account: Partial<CashboardAccount>) => Promise<{ ok: boolean; error?: string }>;
+  cashboardDeleteAccount?: (id: string) => Promise<{ ok: boolean; error?: string }>;
   cashboardSaveGoal?: (goal: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
+  cashboardDeleteGoal?: (id: string) => Promise<{ ok: boolean; error?: string }>;
   cashboardSaveRule?: (rule: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
   cashboardDeleteRule?: (id: string) => Promise<{ ok: boolean; error?: string }>;
   cashboardSaveNetWorthSnapshot?: (row: NetWorthHistoryRow) => Promise<{ ok: boolean; error?: string }>;

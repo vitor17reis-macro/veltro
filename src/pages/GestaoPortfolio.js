@@ -41,6 +41,12 @@ function Campo({ label, value, onChange, type = "text", placeholder = "", option
 }
 
 export function ModalConfirmar({ ativo, onConfirm, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
       <div style={{ background: "#0d0d0d", border: "1px solid #ff005330", borderRadius: 20, padding: "36px", width: "min(400px, 90vw)" }} onClick={e => e.stopPropagation()}>
@@ -213,6 +219,12 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
   const [saving, setSaving] = useState(false);
   const quantidadeRef = useRef(null);
   const { showToast } = useToast();
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   const ordenadas = [...transacoes].sort((a, b) => (b.data || "").localeCompare(a.data || ""));
   const isTroca = novaTx.tipo === "troca";

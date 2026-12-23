@@ -8,8 +8,8 @@ const { runPlanningSuite } = require("./suites/planning");
 const { runPensoesSuite } = require("./suites/pensoes");
 const { runConfiguracoesSuite } = require("./suites/configuracoes");
 
-test("Suíte E2E unificada: 1 janela Electron, organizada aba por aba", async () => {
-  test.setTimeout(90000);
+test("Suíte E2E unificada: 1 janela Electron, cobertura estrita aba por aba", async () => {
+  test.setTimeout(180000);
   const { env, cleanup } = createIsolatedEnv("veltro-one-");
 
   const electronApp = await electron.launch({
@@ -51,65 +51,80 @@ test("Suíte E2E unificada: 1 janela Electron, organizada aba por aba", async ()
     const homeText = await win.locator("body").innerText();
     expect(homeText).toMatch(/VISÃO GERAL/i);
     expect(homeText).toContain("€");
-    // Confere que o KPI de património/metas da sharedFixture aparece sem valores zero/quebrados
     expect(homeText).toMatch(/€\s*[\d.,]+/);
     expect(await win.locator("svg").count()).toBeGreaterThan(0);
-    // Clica num card de alerta visível (se existir) e confirma que não dispara erro
-    const alertCard = win.locator('button:has-text("→"), [role="button"]:has-text("Ver")').first();
-    if (await alertCard.count() > 0 && await alertCard.isVisible()) {
-      await alertCard.click();
-      await win.waitForTimeout(200);
-      await checkRoute("Visão Geral (clique alerta)");
-      await win.evaluate(() => { window.location.hash = "#/"; });
-      await win.waitForTimeout(200);
-    }
-    // Hover sobre o gráfico principal para validar que tooltips não disparam erros
-    const chartSvg = win.locator(".recharts-wrapper svg").first();
-    if (await chartSvg.count() > 0 && await chartSvg.isVisible()) {
-      const box = await chartSvg.boundingBox();
-      if (box) {
-        await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        await win.waitForTimeout(150);
-        await checkRoute("Visão Geral (hover tooltip)");
-      }
-    }
 
-    // ── 2. MOVIMENTOS (#/movimentos) — Suite modular estrita (Fase 1) ────────
+    // Valida estritamente o gráfico principal e hover sem erros
+    const chartSvg = win.locator(".recharts-wrapper svg").first();
+    await chartSvg.waitFor({ state: "visible", timeout: 5000 });
+    const box = await chartSvg.boundingBox();
+    expect(box).not.toBeNull();
+    await win.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await win.waitForTimeout(150);
+    await checkRoute("Visão Geral (hover tooltip)");
+
+    // Clica estritamente num botão de navegação da Home (ex.: Registar Operação →)
+    const navBtn = win.locator('button:has-text("Registar Operação")').first();
+    await navBtn.waitFor({ state: "visible", timeout: 5000 });
+    await navBtn.click();
+    await win.waitForTimeout(250);
+    await checkRoute("Visão Geral (navegação CTA)");
+    await win.evaluate(() => { window.location.hash = "#/"; });
+    await win.waitForTimeout(200);
+
+    // ── 2. MOVIMENTOS (#/movimentos) ─────────────────────────────────────────
     await runMovimentosSuite(win, checkRoute);
 
-    // ── 3. AUDITORIA MENSAL (#/tracker) — Suite modular estrita (Fase 2) ─────
+    // ── 3. AUDITORIA MENSAL (#/tracker) ──────────────────────────────────────
     await runTrackerSuite(win, checkRoute);
 
-    // ── 4. PORTFÓLIO (#/portfolio) — Suite modular estrita (Fase 3) ──────────
+    // ── 4. PORTFÓLIO (#/portfolio) ───────────────────────────────────────────
     await runPortfolioSuite(win, checkRoute);
 
-    // ── 5. O MEU PLANO (#/plano) — Suite modular estrita (Fase 4) ────────────
+    // ── 5. O MEU PLANO (#/plano) ─────────────────────────────────────────────
     await runPlanningSuite(win, checkRoute);
 
-    // ── 6. PENSÕES PT (#/pensoes) — Suite modular estrita (Fase 5) ───────────
+    // ── 6. PENSÕES PT (#/pensoes) ────────────────────────────────────────────
     await runPensoesSuite(win, checkRoute);
 
-    // ── 7. CONFIGURAÇÕES (#/configuracoes) — Suite modular estrita (Fase 5) ──
+    // ── 7. CONFIGURAÇÕES & SEGURANÇA (#/configuracoes + LockScreen) ──────────
     await runConfiguracoesSuite(win, checkRoute);
+
+    await win.evaluate(() => { window.location.hash = "#/"; });
+    await win.waitForTimeout(250);
 
     // ── 8. ATALHOS GLOBAIS (Control+H, Control+K, Control+J) ─────────────────
     await win.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "h", ctrlKey: true, bubbles: true })));
     await win.waitForTimeout(120);
     expect(await win.evaluate(() => document.body.classList.contains("hide-values"))).toBe(true);
     await win.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "h", ctrlKey: true, bubbles: true })));
+    await win.waitForTimeout(120);
+    expect(await win.evaluate(() => document.body.classList.contains("hide-values"))).toBe(false);
 
+    // Command Palette (Control+K → abre → Escape fecha)
     await win.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true })));
-    await win.waitForTimeout(150);
-    await win.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    const cmdInput = win.locator('input[placeholder*="Pesquisar"], input[placeholder*="Ir para"], input[placeholder*="comando"]').first();
+    await cmdInput.waitFor({ state: "visible", timeout: 5000 });
+    await win.keyboard.press("Escape");
+    await cmdInput.waitFor({ state: "hidden", timeout: 5000 });
 
+    // Copiloto Drawer (Control+J → abre → Escape fecha)
     await win.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "j", ctrlKey: true, bubbles: true })));
+    await win.waitForTimeout(200);
+    const copInput = win.locator('input[placeholder="Escreve um comando ou pergunta em PT..."]').first();
+    await copInput.waitFor({ state: "visible", timeout: 5000 });
+    await copInput.fill("Podes-me explicar o meu plano?");
+    await copInput.press("Enter");
+    await win.waitForTimeout(400);
+    await checkRoute("Copiloto (Control+J + resposta)");
+    await win.keyboard.press("Escape");
     await win.waitForTimeout(150);
-    await win.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
 
     console.log("ALL-IN-ONE FINDINGS:", findings.length ? findings : "NONE");
     console.log("PAGE ERRORS:", pageErrors.length ? pageErrors : "NONE");
     console.log("CONSOLE ERRORS:", consoleErrors.length ? consoleErrors : "NONE");
     expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
     expect(findings).toEqual([]);
   } finally {
     await electronApp.close();

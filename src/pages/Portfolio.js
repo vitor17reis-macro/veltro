@@ -25,6 +25,22 @@ import { ScoreConcentracao, Alocacao, Rebalanceamento, FIREContributionTable, Co
 import { RiskPanel, PLDistribution, EfficientFrontierChart, BenchmarkChart, Heatmap } from "./PortfolioCharts";
 import DarkDropdown from "../components/DarkDropdown";
 
+function DraggableRow({ id, dragEnabled, dragHandleColor, children }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !dragEnabled });
+  const style = {
+    transform: CSS.Transform.toString(transform), transition,
+    opacity: isDragging ? 0.4 : 1, display: "flex", alignItems: "stretch", gap: 6,
+  };
+  return (
+    <div ref={setNodeRef} style={style}>
+      {dragEnabled && (
+        <div {...attributes} {...listeners} style={{ display: "flex", alignItems: "center", cursor: "grab", color: dragHandleColor, padding: "0 6px", userSelect: "none", fontSize: 14 }}>⠿</div>
+      )}
+      <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
+    </div>
+  );
+}
+
 export default function Portfolio() {
   const context = useApp();
   const {
@@ -265,21 +281,7 @@ export default function Portfolio() {
     <button onClick={() => setSort(k)} style={{ padding: "5px 12px", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: sort === k ? T.text : "transparent", color: sort === k ? T.bg : T.textMuted, border: `1px solid ${sort === k ? T.text : T.textFaint}`, borderRadius: 6, cursor: "pointer" }}>{label}</button>
   );
 
-  const DraggableRow = ({ id, dragEnabled, children }) => {
-    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !dragEnabled });
-    const style = {
-      transform: CSS.Transform.toString(transform), transition,
-      opacity: isDragging ? 0.4 : 1, display: "flex", alignItems: "stretch", gap: 6,
-    };
-    return (
-      <div ref={setNodeRef} style={style}>
-        {dragEnabled && (
-          <div {...attributes} {...listeners} style={{ display: "flex", alignItems: "center", cursor: "grab", color: T.textFaint, padding: "0 6px", userSelect: "none", fontSize: 14 }}>⠿</div>
-        )}
-        <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
-      </div>
-    );
-  };
+
 
   const FilterBtn = ({ k }) => (
     <button onClick={() => setFilter(k)} style={{ padding: "5px 12px", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: filter === k ? (CAT_COLORS[k] || T.text) : "transparent", color: filter === k ? T.bg : T.textMuted, border: `1px solid ${filter === k ? (CAT_COLORS[k] || T.text) : T.textFaint}`, borderRadius: 6, cursor: "pointer" }}>{k}</button>
@@ -492,7 +494,7 @@ export default function Portfolio() {
                     const cp  = pos.pl >= 0 ? T.green : T.rose;
                     const catColor = CAT_COLORS[pos.categoria] || T.textSub;
                     return (
-                      <DraggableRow key={pos.id || i} id={pos.id} dragEnabled={dragEnabled}>
+                      <DraggableRow key={pos.id || i} id={pos.id} dragEnabled={dragEnabled} dragHandleColor={T.textFaint}>
                         <TableRow index={i} onClick={() => setAtivoSel(pos)} gridTemplateColumns="2fr 1fr 1fr 1fr 1fr 1fr 0.8fr">
                           <div style={{ display: "flex", alignItems: "center", gap: 11, minWidth: 0 }}>
                             <div style={{

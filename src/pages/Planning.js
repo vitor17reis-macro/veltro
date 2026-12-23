@@ -199,6 +199,13 @@ export default function Planning() {
   const [mainTab, setMainTab] = useState(location.state?.tab === "compare" ? "compare" : "plan");
   const [chartView, setChartView] = useState("stack");
   const [showSliders, setShowSliders] = useState(false);
+
+  useEffect(() => {
+    if (!showSliders) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") setShowSliders(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showSliders]);
   const [editorTab, setEditorTab] = useState("rendimento");
   const [activePhaseEdit, setActivePhaseEdit] = useState(1);
   const [sal_novo, setSalNovo] = useState(planConfig?.sal_novo ?? 0);
