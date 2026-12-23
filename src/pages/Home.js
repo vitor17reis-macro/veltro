@@ -551,7 +551,7 @@ export default function Home() {
                           {ytdDiff >= 0 ? "+" : ""}{ff(ytdDiff)} ({ytdDiff >= 0 ? "+" : ""}{ytdPct.toFixed(1)}% YTD)
                         </span>
                       )}
-                      {loadingHist && <span style={{ fontSize: 9, color: T.textMuted }}>↻ a atualizar cotações históricas...</span>}
+                      {loadingHist && <span style={{ fontSize: 10, color: T.textMuted }}>↻ a atualizar cotações históricas...</span>}
                     </div>
                     <div style={{ fontSize: 10, color: T.textMuted, marginTop: 3 }}>
                       Fecho do último dia de cada mês · Contas SQLite (Ordem inclui SA) + Portfólio a preços históricos
@@ -672,10 +672,10 @@ export default function Home() {
                         <div className="v-num" style={{ fontSize: 17, fontWeight: 800, color: T.text, marginTop: 3 }}>
                           <span className="money-blur">{ff(item.val)}</span>
                         </div>
-                        <div style={{ fontSize: 9, color: T.textMuted, marginTop: 2 }}>
+                        <div style={{ fontSize: 10, color: T.textMuted, marginTop: 2 }}>
                           Alvo: <span className="money-blur">{ff(item.t)}</span>
                         </div>
-                        <div style={{ fontSize: 9, color: col, marginTop: 2, fontWeight: 700 }}>{sub}</div>
+                        <div style={{ fontSize: 10, color: col, marginTop: 2, fontWeight: 700 }}>{sub}</div>
                       </div>
                     </div>
                   );
@@ -750,7 +750,7 @@ export default function Home() {
                 <Area type="monotone" dataKey="SP500" name="S&P 500" stroke={K_META.sp.c} fill="url(#gradSP500)" strokeWidth={2.2} dot={false} activeDot={getActiveDot(K_META.sp.c, T)} />
                 {eventMarkers.map((ev, i) => (
                   <ReferenceLine key={i} x={ev.label} stroke={T.amber} strokeDasharray="4 4" strokeOpacity={0.65}
-                    label={{ value: ev.texto, position: "insideTopRight", fill: T.amber, fontSize: 9, fontWeight: 700 }} />
+                    label={{ value: ev.texto, position: "insideTopRight", fill: T.amber, fontSize: 10, fontWeight: 700 }} />
                 ))}
               </AreaChart>
             </ResponsiveContainer>

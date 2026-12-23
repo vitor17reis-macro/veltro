@@ -103,7 +103,7 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
       zIndex: 1000, backdropFilter: "blur(4px)"
     }} onClick={onClose}>
       <div style={{
-        background: T.bgInput, border: "1px solid #222", borderRadius: 24,
+        background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 24,
         padding: `${T.sp(40)}px`, width: "min(900px, 90vw)", maxHeight: "85vh",
         overflowY: "auto", position: "relative"
       }} onClick={e => e.stopPropagation()}>
@@ -146,7 +146,7 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
             { label: "Quantidade",      value: Number(pos.quantidade || 0).toLocaleString("pt-PT", { maximumFractionDigits: Number(pos.quantidade || 0) < 1 ? 6 : 4 }), color: T.text },
           ].map((k, i) => (
             <div key={i} style={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 12, padding: `${T.sp(16)}px ${T.sp(20)}px`, minWidth: 0 }}>
-              <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>{k.label}</div>
+              <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>{k.label}</div>
               <div className="font-syne" style={{ fontSize: "clamp(13px, 1.5vw, 17px)", fontWeight: 800, color: k.color, whiteSpace: "nowrap" }}>{k.isMoney ? <span className="money-blur">{k.value}</span> : k.value}</div>
             </div>
           ))}
@@ -155,12 +155,12 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
         {/* P&L destaque */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: T.sp(16), marginBottom: 32 }}>
           <div style={{ background: `${plColor}08`, border: `1px solid ${plColor}30`, borderRadius: 16, padding: `${T.sp(24)}px ${T.sp(28)}px` }}>
-            <div style={{ fontSize: 9, color: plColor, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 12, fontWeight: 700 }}>P&L Total</div>
+            <div style={{ fontSize: 10, color: plColor, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 12, fontWeight: 700 }}>P&L Total</div>
             <div className="font-syne" style={{ fontSize: 36, fontWeight: 800, color: plColor }}>{pl >= 0 ? "+" : ""}<span className="money-blur">{ff(pl)}</span></div>
             <div style={{ fontSize: 13, color: plColor, opacity: 0.7, marginTop: 4 }}>{plPct >= 0 ? "+" : ""}{plPct.toFixed(2)}%</div>
           </div>
           <div style={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 16, padding: `${T.sp(24)}px ${T.sp(28)}px` }}>
-            <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 12 }}>Posição</div>
+            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 12 }}>Posição</div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, paddingBottom: 6, borderBottom: `1px solid ${T.border}` }}>
               <span style={{ fontSize: 11, color: T.text, fontWeight: 700 }}>Investimento Total</span>
               <span className="font-syne" style={{ fontSize: 15, color: T.cyan, fontWeight: 800 }}><span className="money-blur">{ff(pos.invested)}</span></span>
@@ -215,7 +215,7 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
               />
               {[["linha","Linha"],["candela","VELAS"]].map(([v,l]) => (
                 <button key={v} onClick={() => hasOHLC && setChartType(v)} disabled={!hasOHLC && v === "candela"} title={!hasOHLC && v === "candela" ? "OHLC indisponível para este ativo/período" : undefined} style={{
-                  padding: `${T.sp(4)}px ${T.sp(10)}px`, fontSize: 9, fontWeight: 700, textTransform: "uppercase",
+                  padding: `${T.sp(4)}px ${T.sp(10)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase",
                   background: chartType === v ? T.text : "transparent", color: chartType === v ? T.bg : (!hasOHLC && v === "candela" ? T.textFaint : T.textMuted),
                   border: `1px solid ${chartType === v ? T.text : T.textFaint}`, borderRadius: 6, cursor: (!hasOHLC && v === "candela") ? "not-allowed" : "pointer", opacity: (!hasOHLC && v === "candela") ? 0.4 : 1
                 }}>{l}</button>
@@ -260,7 +260,7 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
                   </div>
                 )}
                 <div style={{ background: T.bgInput, borderRadius: 8, padding: "6px 10px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: T.textSub, marginBottom: 4 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: T.textSub, marginBottom: 4 }}>
                     <span>Mín: <strong style={{ color: T.text }}>€{posAnalytics.minP.toFixed(2)}</strong></span>
                     <span>Posição no intervalo: <strong style={{ color: T.cyan }}>{posAnalytics.rangePosPct.toFixed(0)}%</strong> ({posAnalytics.distFromHighPct.toFixed(1)}% do topo)</span>
                     <span>Máx: <strong style={{ color: T.text }}>€{posAnalytics.maxP.toFixed(2)}</strong></span>
@@ -280,9 +280,9 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
           ) : chartType === "candela" && hasOHLC ? (
             <ResponsiveContainer width="100%" height={200}>
               <ComposedChart data={priceHistoryChart}>
-                <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} interval={Math.floor(priceHistoryChart.length/6)} />
-                <YAxis domain={["auto","auto"]} tickFormatter={v => `€${v.toLocaleString("pt-PT", { maximumFractionDigits: v<10?4:0 })}`} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} width={54} />
-                <Tooltip contentStyle={{ background: T.bgHover, border: "1px solid #333", borderRadius: 8, color: T.text }} formatter={(v, n, props) => {
+                <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} interval={Math.floor(priceHistoryChart.length/6)} />
+                <YAxis domain={["auto","auto"]} tickFormatter={v => `€${v.toLocaleString("pt-PT", { maximumFractionDigits: v<10?4:0 })}`} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} width={54} />
+                <Tooltip contentStyle={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 8, color: T.text }} formatter={(v, n, props) => {
                   const d = props.payload;
                   return [`O:${d.open?.toFixed(4)} A:${d.high?.toFixed(4)} B:${d.low?.toFixed(4)} F:${d.close?.toFixed(4)}`, ""];
                 }} />
@@ -306,7 +306,7 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
                   );
                 }} />
                 {pos.precoMedio > 0 && (
-                  <ReferenceLine y={pos.precoMedio} stroke={T.amber} strokeDasharray="4 4" label={{ value: "Teu preço médio", position: "insideTopRight", fill: T.amber, fontSize: 9 }} />
+                  <ReferenceLine y={pos.precoMedio} stroke={T.amber} strokeDasharray="4 4" label={{ value: "Teu preço médio", position: "insideTopRight", fill: T.amber, fontSize: 10 }} />
                 )}
               </ComposedChart>
             </ResponsiveContainer>
@@ -319,12 +319,12 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
                     <stop offset="100%" stopColor={priceHistoryChange >= 0 ? T.green : T.rose} stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} interval={Math.floor(priceHistoryChart.length/6)} />
-                <YAxis domain={["auto","auto"]} tickFormatter={v => `€${v.toLocaleString("pt-PT", { maximumFractionDigits: v<10?4:0 })}`} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} width={54} />
-                <Tooltip contentStyle={{ background: T.bgHover, border: "1px solid #333", borderRadius: 8, color: T.text }} formatter={(v) => [`€${v.toLocaleString("pt-PT", { maximumFractionDigits: 4 })}`, "Preço"]} />
+                <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} interval={Math.floor(priceHistoryChart.length/6)} />
+                <YAxis domain={["auto","auto"]} tickFormatter={v => `€${v.toLocaleString("pt-PT", { maximumFractionDigits: v<10?4:0 })}`} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} width={54} />
+                <Tooltip contentStyle={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 8, color: T.text }} formatter={(v) => [`€${v.toLocaleString("pt-PT", { maximumFractionDigits: 4 })}`, "Preço"]} />
                 <Area type="monotone" dataKey="price" stroke={priceHistoryChange >= 0 ? T.green : T.rose} fill="url(#gPriceHist)" strokeWidth={2} dot={false} />
                 {pos.precoMedio > 0 && (
-                  <ReferenceLine y={pos.precoMedio} stroke={T.amber} strokeDasharray="4 4" label={{ value: "Teu preço médio", position: "insideTopRight", fill: T.amber, fontSize: 9 }} />
+                  <ReferenceLine y={pos.precoMedio} stroke={T.amber} strokeDasharray="4 4" label={{ value: "Teu preço médio", position: "insideTopRight", fill: T.amber, fontSize: 10 }} />
                 )}
               </AreaChart>
             </ResponsiveContainer>
@@ -342,10 +342,10 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
                   <stop offset="100%" stopColor={T.green} stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <XAxis dataKey="pct" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} interval={2} />
-              <YAxis tickFormatter={fmt} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} width={38} />
+              <XAxis dataKey="pct" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} interval={2} />
+              <YAxis tickFormatter={fmt} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} width={38} />
               <Tooltip
-                contentStyle={{ background: T.bgHover, border: "1px solid #333", borderRadius: 8, color: T.text }}
+                contentStyle={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 8, color: T.text }}
                 formatter={(v) => [ff(v), "P&L"]}
               />
               <ReferenceLine y={0} stroke={T.textFaint} strokeDasharray="4 4" />
@@ -370,9 +370,9 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
                   border: `1px solid ${isAtual ? `${T.text}30` : T.border}`,
                   borderRadius: 10, padding: `${T.sp(14)}px ${T.sp(10)}px`, textAlign: "center"
                 }}>
-                  <div style={{ fontSize: 9, color: isAtual ? T.text : T.textMuted, textTransform: "uppercase", marginBottom: 8, fontWeight: 700 }}>{c.label}</div>
+                  <div style={{ fontSize: 10, color: isAtual ? T.text : T.textMuted, textTransform: "uppercase", marginBottom: 8, fontWeight: 700 }}>{c.label}</div>
                   <div className="font-syne" style={{ fontSize: 12, fontWeight: 800, color: col }}><span className="money-blur">{ff(c.valor)}</span></div>
-                  <div style={{ fontSize: 9, color: col, opacity: 0.7, marginTop: 4 }}>{c.pl >= 0 ? "+" : ""}<span className="money-blur">{ff(c.pl)}</span></div>
+                  <div style={{ fontSize: 10, color: col, opacity: 0.7, marginTop: 4 }}>{c.pl >= 0 ? "+" : ""}<span className="money-blur">{ff(c.pl)}</span></div>
                 </div>
               );
             })}
@@ -418,19 +418,19 @@ export function DCAModal({ pos, onClose }) {
 
   return (
     <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.9)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:3000, backdropFilter:"blur(6px)" }} onClick={onClose}>
-      <div style={{ background:T.bgCardAlt, border:"1px solid #222", borderRadius:20, padding: `${T.sp(36)}px`, width:"min(520px,92vw)" }} onClick={e => e.stopPropagation()}>
+      <div style={{ background:T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius:20, padding: `${T.sp(36)}px`, width:"min(520px,92vw)" }} onClick={e => e.stopPropagation()}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
           <div>
-            <div style={{ fontSize:9, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.2em", marginBottom:6 }}>Simulador de Compra & Preço Médio</div>
+            <div style={{ fontSize: 10, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.2em", marginBottom:6 }}>Simulador de Compra & Preço Médio</div>
             <div className="font-syne" style={{ fontSize:20, fontWeight:800, color:T.text }}>{pos.nome}</div>
           </div>
-          <button onClick={onClose} style={{ background:"transparent", border:"1px solid #222", color:T.textMuted, borderRadius:8, width:36, height:36, cursor:"pointer", fontSize:16 }}>✕</button>
+          <button onClick={onClose} style={{ background:"transparent", border: `1px solid ${T.border}`, color:T.textMuted, borderRadius:8, width:36, height:36, cursor:"pointer", fontSize:16 }}>✕</button>
         </div>
         <div style={{ background:T.bgHover, borderRadius:12, padding: `${T.sp(16)}px ${T.sp(20)}px`, marginBottom:20 }}>
           <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap: T.sp(12) }}>
             {[["Qtd Atual", pos.quantidade, false],["P. Médio", `€${pos.precoMedio.toLocaleString("pt-PT",{maximumFractionDigits:4})}`, true],["P. Atual",`€${pos.precoActual.toLocaleString("pt-PT",{maximumFractionDigits:4})}`, true]].map(([l,v,isMoney])=>(
               <div key={l}>
-                <div style={{ fontSize:9, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>{l}</div>
+                <div style={{ fontSize: 10, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>{l}</div>
                 <div className="font-syne" style={{ fontSize:13, fontWeight:700, color:T.textSub }}>{isMoney ? <span className="money-blur">{v}</span> : v}</div>
               </div>
             ))}
@@ -439,21 +439,21 @@ export function DCAModal({ pos, onClose }) {
 
         <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 14, marginBottom: 20 }}>
           <div>
-            <label style={{ fontSize:9, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, display:"block", marginBottom:8 }}>Montante a Investir (€)</label>
+            <label style={{ fontSize: 10, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, display:"block", marginBottom:8 }}>Montante a Investir (€)</label>
             <input type="number" max={100000000} value={extra} placeholder="ex: 300" onChange={e => {
               const raw = e.target.value;
               if (raw === "") { setExtra(""); return; }
               const num = Number(raw);
               setExtra(num > 100000000 ? "100000000" : raw);
             }}
-              style={{ width:"100%", background:T.bgInput, border:"1px solid #2a2a2a", borderRadius:8, padding: `${T.sp(12)}px ${T.sp(16)}px`, fontSize:16, color:T.text, outline:"none", boxSizing:"border-box", fontFamily:"inherit" }}
-              onFocus={e => e.target.style.borderColor=T.cyan} onBlur={e => e.target.style.borderColor="#2a2a2a"} />
+              style={{ width:"100%", background:T.bgInput, border: `1px solid ${T.border}`, borderRadius:8, padding: `${T.sp(12)}px ${T.sp(16)}px`, fontSize:16, color:T.text, outline:"none", boxSizing:"border-box", fontFamily:"inherit" }}
+              onFocus={e => e.target.style.borderColor=T.cyan} onBlur={e => e.target.style.borderColor=T.border} />
           </div>
           <div>
-            <label style={{ fontSize:9, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, display:"block", marginBottom:8 }}>Preço de Compra (€)</label>
+            <label style={{ fontSize: 10, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.1em", fontWeight:700, display:"block", marginBottom:8 }}>Preço de Compra (€)</label>
             <input type="number" value={precoSimulado} placeholder={pos.precoActual ? `Atual: ${pos.precoActual}` : "Preço"} onChange={e => setPrecoSimulado(e.target.value)}
-              style={{ width:"100%", background:T.bgInput, border:"1px solid #2a2a2a", borderRadius:8, padding: `${T.sp(12)}px ${T.sp(16)}px`, fontSize:14, color:T.textSub, outline:"none", boxSizing:"border-box", fontFamily:"inherit" }}
-              onFocus={e => e.target.style.borderColor=T.cyan} onBlur={e => e.target.style.borderColor="#2a2a2a"} />
+              style={{ width:"100%", background:T.bgInput, border: `1px solid ${T.border}`, borderRadius:8, padding: `${T.sp(12)}px ${T.sp(16)}px`, fontSize:14, color:T.textSub, outline:"none", boxSizing:"border-box", fontFamily:"inherit" }}
+              onFocus={e => e.target.style.borderColor=T.cyan} onBlur={e => e.target.style.borderColor=T.border} />
           </div>
         </div>
 
@@ -481,9 +481,9 @@ export function DCAModal({ pos, onClose }) {
                 ["Peso no Portfólio", `${result.novoPeso.toFixed(1)}%`, T.cyan, false, `era ${result.pesoAtual.toFixed(1)}%`]
               ].map(([l,v,c,isMoney, sub])=>(
                 <div key={l} style={{ background:T.bgHover, border:`1px solid ${T.border}`, borderRadius:10, padding: `${T.sp(14)}px ${T.sp(16)}px`, minWidth: 0, overflow: "hidden" }}>
-                  <div style={{ fontSize:9, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}>{l}</div>
+                  <div style={{ fontSize: 10, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:6 }}>{l}</div>
                   <div className="font-syne" style={{ fontSize:14, fontWeight:800, color:c, overflow: "hidden", textOverflow: "ellipsis", wordBreak: "break-word" }}>{isMoney ? <span className="money-blur">{v}</span> : v}</div>
-                  {sub && <div style={{ fontSize:9, color:c, opacity:0.8, marginTop:2, overflow: "hidden", textOverflow: "ellipsis", wordBreak: "break-word" }}>{sub}</div>}
+                  {sub && <div style={{ fontSize: 10, color:c, opacity:0.8, marginTop:2, overflow: "hidden", textOverflow: "ellipsis", wordBreak: "break-word" }}>{sub}</div>}
                 </div>
               ))}
             </div>
@@ -533,11 +533,11 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
       <div style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: "22px 26px", width: "min(760px, 94vw)", maxHeight: "90vh", overflowY: "auto", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
           <div>
-            <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 6 }}>{ativo.categoria}</div>
+            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 6 }}>{ativo.categoria}</div>
             <div className="font-syne" style={{ fontSize: 24, fontWeight: 800, color: T.text }}>{ativo.nome}</div>
             <div style={{ fontSize: 11, color: T.textMuted, marginTop: 2 }}>{ativo.ticker}</div>
           </div>
-          <button onClick={onClose} style={{ background: "transparent", border: "1px solid #222", color: T.textMuted, borderRadius: 8, width: 36, height: 36, cursor: "pointer", fontSize: 16, flexShrink: 0 }}>✕</button>
+          <button onClick={onClose} style={{ background: "transparent", border: `1px solid ${T.border}`, color: T.textMuted, borderRadius: 8, width: 36, height: 36, cursor: "pointer", fontSize: 16, flexShrink: 0 }}>✕</button>
         </div>
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
@@ -600,7 +600,7 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
                     type="button"
                     onClick={() => setter(v => !v)}
                     style={{
-                      fontSize: 9, fontWeight: 700, padding: "4px 8px", borderRadius: 6, cursor: "pointer",
+                      fontSize: 10, fontWeight: 700, padding: "4px 8px", borderRadius: 6, cursor: "pointer",
                       background: active ? `${col}20` : T.bgInput,
                       color: active ? col : T.textSub,
                       border: `1px solid ${active ? `${col}60` : T.border}`,
@@ -623,7 +623,7 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
                 ["Resist.", formatarPreco(analytics.resistance, unidade), T.rose],
               ].map(([k, v, col]) => (
                 <div key={k} style={{ background: T.bgInput, borderRadius: 8, padding: "7px 8px" }}>
-                  <div style={{ fontSize: 8, color: T.textSub, textTransform: "uppercase" }}>{k}</div>
+                  <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase" }}>{k}</div>
                   <div className="font-syne" style={{ fontSize: 11, fontWeight: 800, color: col, marginTop: 2, whiteSpace: "nowrap" }}>{v}</div>
                 </div>
               ))}
@@ -631,7 +631,7 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
 
             {/* Linha 3: Barra de Posição no Intervalo (Low–High) */}
             <div style={{ background: T.bgInput, borderRadius: 8, padding: "7px 10px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9, color: T.textSub, marginBottom: 5 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: T.textSub, marginBottom: 5 }}>
                 <span>Mín: <strong style={{ color: T.text }}>{formatarPreco(analytics.minP, unidade)}</strong></span>
                 <span>Posição no intervalo: <strong style={{ color: T.cyan }}>{analytics.rangePosPct.toFixed(0)}%</strong> ({analytics.distFromHighPct.toFixed(1)}% do topo)</span>
                 <span>Máx: <strong style={{ color: T.text }}>{formatarPreco(analytics.maxP, unidade)}</strong></span>
@@ -656,18 +656,18 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
                     <stop offset="100%" stopColor={changeColor} stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} dy={8} minTickGap={30} />
-                <YAxis domain={["auto", "auto"]} scale={escalaLog ? "log" : "linear"} allowDataOverflow tickFormatter={v => formatarPreco(v, unidade)} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} width={64} />
+                <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} dy={8} minTickGap={30} />
+                <YAxis domain={["auto", "auto"]} scale={escalaLog ? "log" : "linear"} allowDataOverflow tickFormatter={v => formatarPreco(v, unidade)} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} width={64} />
                 <Tooltip contentStyle={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 10, color: T.text }} labelStyle={{ color: T.cyan, fontWeight: 700 }} labelFormatter={(_, payload) => payload?.[0]?.payload?.fullDate || ""} formatter={(v, name) => [formatarPreco(v, unidade), name === "price" ? "Preço" : name.toUpperCase()]} />
                 <Area type="monotone" dataKey="price" stroke={changeColor} fill="url(#gradMercadoDetalhe)" strokeWidth={2} />
                 {showSma && <Line type="monotone" dataKey="sma20" stroke={T.amber} strokeWidth={1.5} dot={false} />}
                 {showEma && <Line type="monotone" dataKey="ema50" stroke={T.violet} strokeWidth={1.5} dot={false} />}
                 {showBB && <Line type="monotone" dataKey="bbUpper" stroke={T.cyan} strokeWidth={1} strokeDasharray="3 3" dot={false} />}
                 {showBB && <Line type="monotone" dataKey="bbLower" stroke={T.cyan} strokeWidth={1} strokeDasharray="3 3" dot={false} />}
-                {showSR && <ReferenceLine y={analytics.support} stroke={T.green} strokeDasharray="3 3" label={{ value: "Suporte", position: "insideBottomLeft", fill: T.green, fontSize: 9 }} />}
-                {showSR && <ReferenceLine y={analytics.resistance} stroke={T.rose} strokeDasharray="3 3" label={{ value: "Resistência", position: "insideTopLeft", fill: T.rose, fontSize: 9 }} />}
+                {showSR && <ReferenceLine y={analytics.support} stroke={T.green} strokeDasharray="3 3" label={{ value: "Suporte", position: "insideBottomLeft", fill: T.green, fontSize: 10 }} />}
+                {showSR && <ReferenceLine y={analytics.resistance} stroke={T.rose} strokeDasharray="3 3" label={{ value: "Resistência", position: "insideTopLeft", fill: T.rose, fontSize: 10 }} />}
                 {minhaPosicao?.precoMedio > 0 && (
-                  <ReferenceLine y={minhaPosicao.precoMedio} stroke={T.amber} strokeDasharray="4 4" label={{ value: "Teu preço médio", position: "insideTopRight", fill: T.amber, fontSize: 9 }} />
+                  <ReferenceLine y={minhaPosicao.precoMedio} stroke={T.amber} strokeDasharray="4 4" label={{ value: "Teu preço médio", position: "insideTopRight", fill: T.amber, fontSize: 10 }} />
                 )}
               </ComposedChart>
             </ResponsiveContainer>
@@ -755,11 +755,11 @@ export function TrocaDiretaModal({ ativoDestino, precoDestinoAtual, minhasPosico
   })();
 
   const inputStyle = {
-    width: "100%", background: T.bgInput, border: "1px solid #2a2a2a", borderRadius: 8,
+    width: "100%", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8,
     padding: `${T.sp(10)}px ${T.sp(12)}px`, fontSize: 12, color: T.text, outline: "none", boxSizing: "border-box",
     fontFamily: "inherit", height: 38,
   };
-  const labelStyle = { fontSize: 8, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", display: "block", marginBottom: 6, fontWeight: 700 };
+  const labelStyle = { fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", display: "block", marginBottom: 6, fontWeight: 700 };
 
   const handleConfirmar = () => {
     if (!origem) { setErro("Escolhe o ativo a vender"); return; }
@@ -780,7 +780,7 @@ export function TrocaDiretaModal({ ativoDestino, precoDestinoAtual, minhasPosico
   if (!minhasPosicoes.length) {
     return (
       <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3100, backdropFilter: "blur(6px)" }} onClick={onClose}>
-        <div style={{ background: T.bgCardAlt, border: "1px solid #222", borderRadius: 20, padding: `${T.sp(32)}px`, width: "min(420px, 90vw)" }} onClick={e => e.stopPropagation()}>
+        <div style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: `${T.sp(32)}px`, width: "min(420px, 90vw)" }} onClick={e => e.stopPropagation()}>
           <div style={{ fontSize: 13, color: T.textSub, marginBottom: 20 }}>Ainda não tens nenhum ativo para trocar. Adiciona primeiro uma posição ao portfólio.</div>
           <button onClick={onClose} style={{ width: "100%", padding: `${T.sp(12)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", background: T.text, color: T.bg, border: "none", borderRadius: 10, cursor: "pointer" }}>Fechar</button>
         </div>
@@ -790,13 +790,13 @@ export function TrocaDiretaModal({ ativoDestino, precoDestinoAtual, minhasPosico
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3100, backdropFilter: "blur(6px)" }} onClick={onClose}>
-      <div style={{ background: T.bgCardAlt, border: "1px solid #222", borderRadius: 20, padding: `${T.sp(32)}px`, width: "min(520px, 92vw)", maxHeight: "88vh", overflowY: "auto", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
+      <div style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: `${T.sp(32)}px`, width: "min(520px, 92vw)", maxHeight: "88vh", overflowY: "auto", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
           <div>
-            <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 6 }}>Trocar por</div>
+            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 6 }}>Trocar por</div>
             <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: T.text }}>{ativoDestino.nome}</div>
           </div>
-          <button onClick={onClose} style={{ background: "transparent", border: "1px solid #222", color: T.textMuted, borderRadius: 8, width: 36, height: 36, cursor: "pointer", fontSize: 16, flexShrink: 0 }}>✕</button>
+          <button onClick={onClose} style={{ background: "transparent", border: `1px solid ${T.border}`, color: T.textMuted, borderRadius: 8, width: 36, height: 36, cursor: "pointer", fontSize: 16, flexShrink: 0 }}>✕</button>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: T.sp(12), marginBottom: 20 }}>
@@ -832,7 +832,7 @@ export function TrocaDiretaModal({ ativoDestino, precoDestinoAtual, minhasPosico
         {erro && <div style={{ marginBottom: 16, padding: `${T.sp(10)}px ${T.sp(16)}px`, background: `${T.rose}10`, border: "1px solid #ff005330", borderRadius: 8, fontSize: 11, color: T.rose }}>{erro}</div>}
 
         <div style={{ display: "flex", gap: T.sp(10) }}>
-          <button onClick={onClose} style={{ flex: 1, padding: `${T.sp(12)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: T.textMuted, border: "1px solid #222", borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
+          <button onClick={onClose} style={{ flex: 1, padding: `${T.sp(12)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: T.textMuted, border: `1px solid ${T.border}`, borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
           <button onClick={handleConfirmar} disabled={saving} style={{ flex: 2, padding: `${T.sp(12)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: saving ? T.textFaint : T.text, color: saving ? T.textSub : T.bg, border: "none", borderRadius: 10, cursor: saving ? "default" : "pointer" }}>
             {saving ? "A trocar..." : "Confirmar Troca"}
           </button>
@@ -908,14 +908,14 @@ export function CompareModal({ compareTickers, onChangeTickers, onClose }) {
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3200, backdropFilter: "blur(6px)" }} onClick={onClose}>
-      <div style={{ background: T.bgCardAlt, border: "1px solid #222", borderRadius: 20, padding: `${T.sp(32)}px`, width: "min(640px, 92vw)", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
+      <div style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: `${T.sp(32)}px`, width: "min(640px, 92vw)", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
           <div className="font-syne" style={{ fontSize: 18, fontWeight: 800, color: T.text }}>Comparação</div>
           <div style={{ display: "flex", gap: T.sp(4), alignItems: "center" }}>
             {["1mo", "3mo", "1y"].map(r => (
-              <button key={r} onClick={() => setRange(r)} style={{ padding: `${T.sp(6)}px ${T.sp(12)}px`, fontSize: 9, fontWeight: 700, textTransform: "uppercase", background: range === r ? T.text : "transparent", color: range === r ? T.bg : T.textMuted, border: `1px solid ${range === r ? T.text : T.textFaint}`, borderRadius: 6, cursor: "pointer" }}>{r}</button>
+              <button key={r} onClick={() => setRange(r)} style={{ padding: `${T.sp(6)}px ${T.sp(12)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", background: range === r ? T.text : "transparent", color: range === r ? T.bg : T.textMuted, border: `1px solid ${range === r ? T.text : T.textFaint}`, borderRadius: 6, cursor: "pointer" }}>{r}</button>
             ))}
-            <button onClick={onClose} style={{ background: "transparent", border: "1px solid #222", color: T.textMuted, borderRadius: 8, width: 30, height: 30, cursor: "pointer", fontSize: 14, marginLeft: 6 }}>✕</button>
+            <button onClick={onClose} style={{ background: "transparent", border: `1px solid ${T.border}`, color: T.textMuted, borderRadius: 8, width: 30, height: 30, cursor: "pointer", fontSize: 14, marginLeft: 6 }}>✕</button>
           </div>
         </div>
 
@@ -932,9 +932,9 @@ export function CompareModal({ compareTickers, onChangeTickers, onClose }) {
           ))}
           {compareTickers.length < 3 && (
             <div style={{ position: "relative" }}>
-              <input type="text" value={busca} onChange={e => setBusca(e.target.value)} placeholder="+ Adicionar ativo..." style={{ background: T.bgInput, border: "1px solid #2a2a2a", borderRadius: 8, padding: `${T.sp(8)}px ${T.sp(12)}px`, fontSize: 11, color: T.text, outline: "none", width: 160, boxSizing: "border-box" }} />
+              <input type="text" value={busca} onChange={e => setBusca(e.target.value)} placeholder="+ Adicionar ativo..." style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: `${T.sp(8)}px ${T.sp(12)}px`, fontSize: 11, color: T.text, outline: "none", width: 160, boxSizing: "border-box" }} />
               {sugestoes.length > 0 && (
-                <div style={{ position: "absolute", top: "110%", left: 0, background: T.bgHover, border: "1px solid #333", borderRadius: 8, overflow: "hidden", zIndex: 10, width: 200 }}>
+                <div style={{ position: "absolute", top: "110%", left: 0, background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 8, overflow: "hidden", zIndex: 10, width: 200 }}>
                   {sugestoes.map(s => (
                     <div key={s.ticker} onClick={() => adicionar(s.ticker)} style={{ padding: `${T.sp(8)}px ${T.sp(12)}px`, fontSize: 11, color: "#ccc", cursor: "pointer" }}>{s.nome}</div>
                   ))}
@@ -954,8 +954,8 @@ export function CompareModal({ compareTickers, onChangeTickers, onClose }) {
                 const parts = iso.split("-");
                 return { ...m, label: parts.length === 3 ? `${parts[2]}/${parts[1]}` : (parts.length === 2 ? `${parts[1].slice(0, 2)}/${parts[0]}` : iso) };
               })}>
-                <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} minTickGap={30} />
-                <YAxis tickFormatter={v => `${v.toFixed(0)}%`} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 9 }} tickLine={false} axisLine={false} width={44} />
+                <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} minTickGap={30} />
+                <YAxis tickFormatter={v => `${v.toFixed(0)}%`} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} width={44} />
                 <Tooltip contentStyle={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 10, color: T.text }} labelStyle={{ color: T.cyan, fontWeight: 700 }} formatter={(v, name) => [`${v.toFixed(2)}%`, tickers.find(t => t.ticker === name)?.nome || name]} />
                 <ReferenceLine y={0} stroke={T.textMuted} strokeDasharray="3 3" />
                 {tickers.map((t, i) => (

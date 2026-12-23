@@ -22,9 +22,9 @@ export const THEME_PRESETS = {
     },
     text: {
       text: "#ffffff",
-      textSub: "#9ca3af",
-      textMuted: "#71717a",
-      textFaint: "#4b5563",
+      textSub: "#a1a8b3",
+      textMuted: "#868d99",
+      textFaint: "#6b7280",
     },
   },
   midnight: {
@@ -46,9 +46,9 @@ export const THEME_PRESETS = {
     },
     text: {
       text: "#f8fafc",
-      textSub: "#94a3b8",
-      textMuted: "#64748b",
-      textFaint: "#475569",
+      textSub: "#9fb0c7",
+      textMuted: "#8395ae",
+      textFaint: "#64748b",
     },
   },
   emerald: {
@@ -70,9 +70,9 @@ export const THEME_PRESETS = {
     },
     text: {
       text: "#f4faf7",
-      textSub: "#9cb0a7",
-      textMuted: "#6b7f76",
-      textFaint: "#465850",
+      textSub: "#a4b8af",
+      textMuted: "#829d92",
+      textFaint: "#627870",
     },
   },
   nordic: {
@@ -95,25 +95,25 @@ export const THEME_PRESETS = {
     text: {
       text: "#0f172a",
       textSub: "#475569",
-      textMuted: "#64748b",
-      textFaint: "#94a3b8",
+      textMuted: "#526075",
+      textFaint: "#64748b",
     },
   },
 };
 
 const ACCENT_LIGHT = {
-  cyan: "#0e7d92",
+  cyan: "#0b6e80",
   violet: "#6d28d9",
-  green: "#0a8f68",
-  rose: "#c22a5f",
-  amber: "#a8660a",
-  orange: "#c2410c",
-  teal: "#0d7d6e",
+  green: "#047857",
+  rose: "#be123c",
+  amber: "#92400e",
+  orange: "#b4390a",
+  teal: "#0f766e",
 };
 
 const ACCENT_DARK = {
   cyan: "#22d3ee",
-  violet: "#8b5cf6",
+  violet: "#a78bfa",
   green: "#34d399",
   rose: "#fb7185",
   amber: "#fbbf24",
@@ -162,7 +162,7 @@ export const FONT_FAMILIES = {
   didot:       { id: "didot",       ui: "'Inter', -apple-system, sans-serif", display: "'Didot', 'Bodoni MT', Georgia, serif" },
   baskerville: { id: "baskerville", ui: "'Inter', -apple-system, sans-serif", display: "'Baskerville', 'Hoefler Text', Georgia, serif" },
   optima:      { id: "optima",      ui: "'Optima', 'Candara', 'Inter', sans-serif", display: "'Optima', 'Candara', 'Inter', sans-serif" },
-  fintech:     { id: "fintech",     ui: "ui-monospace, 'SF Mono', Menlo, Monaco, monospace", display: "'Syne', 'Inter', sans-serif" },
+  fintech:     { id: "fintech",     ui: "ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace", display: "'Syne', 'Inter', sans-serif" },
 };
 
 export const FONT_PRESETS = {
@@ -366,6 +366,8 @@ export function applyThemeCssVars(theme) {
   root.setProperty("--v-text-sub", theme.textSub);
   root.setProperty("--v-text-muted", theme.textMuted);
   root.setProperty("--v-accent", theme.accent);
+  root.setProperty("--v-rose", theme.rose);
+  root.setProperty("--v-on-accent", theme.isDark ? "#001014" : "#ffffff");
   root.setProperty("--v-accent-soft", theme.accentSoft);
   root.setProperty("--v-accent-border", theme.accentBorder);
   root.setProperty("--v-radius", `${theme.radius}px`);

@@ -269,7 +269,7 @@ export default function Sidebar() {
             {activeCount > 0 && (
               <span style={{
                 position: "absolute", top: expanded ? 12 : 4, left: expanded ? 26 : 26,
-                background: T.rose, color: "#fff", fontSize: 9, fontWeight: 800, borderRadius: 10,
+                background: T.rose, color: "#fff", fontSize: 10, fontWeight: 800, borderRadius: 10,
                 minWidth: 16, height: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 4px",
                 pointerEvents: "none", boxShadow: `0 0 8px ${T.rose}80`,
               }}>{activeCount}</span>
@@ -320,7 +320,7 @@ export default function Sidebar() {
                     <span style={{ fontSize: 14 }}>{a.icon}</span>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 12, color: T.text, lineHeight: 1.4 }}>{a.msg}</div>
-                      {a.route && <div style={{ fontSize: 9, color: T.accent || T.cyan, marginTop: 3, fontWeight: 600 }}>Abrir secção →</div>}
+                      {a.route && <div style={{ fontSize: 10, color: T.accent || T.cyan, marginTop: 3, fontWeight: 600 }}>Abrir secção →</div>}
                     </div>
                     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, flexShrink: 0 }}>
                       <span style={{ width: 6, height: 6, borderRadius: "50%", background: color, marginTop: 4 }} />

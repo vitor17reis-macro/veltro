@@ -74,6 +74,7 @@ async function runMovimentosSuite(win, checkRoute) {
   await win.locator('button:text-is("Tudo")').first().click();
   await win.waitForSelector("text=Despesa Fase1 Editada", { timeout: 5000 });
   await win.locator('button[title="Reverter movimento"]').first().click();
+  await win.locator('[data-testid="confirm-modal-submit"]').click();
   await win.waitForTimeout(400);
   expect(await win.locator("text=Despesa Fase1 Editada").count()).toBe(0);
 
@@ -113,6 +114,7 @@ async function runMovimentosSuite(win, checkRoute) {
 
   // Apagar Meta E2E Editada
   await win.locator('div:has-text("Meta E2E Editada") button[title="Apagar meta"]').first().click();
+  await win.locator('[data-testid="confirm-modal-submit"]').click();
   await win.waitForTimeout(350);
   expect(await win.locator("text=Meta E2E Editada").count()).toBe(0);
 
@@ -124,6 +126,7 @@ async function runMovimentosSuite(win, checkRoute) {
   await win.waitForSelector("text=Conta E2E Editada", { timeout: 5000 });
 
   await win.locator('div:has-text("Conta E2E Editada") button[title="Apagar conta"]').first().click();
+  await win.locator('[data-testid="confirm-modal-submit"]').click();
   await win.waitForTimeout(350);
   expect(await win.locator("text=Conta E2E Editada").count()).toBe(0);
 
@@ -163,6 +166,7 @@ async function runMovimentosSuite(win, checkRoute) {
   await win.locator("text=/Recorrentes & Regras/i").first().click();
   await win.waitForSelector('text=PingoDoceE2E', { timeout: 5000 });
   await win.locator('span:has-text("PingoDoceE2E")').locator('..').locator('button:text-is("✕")').first().click();
+  await win.locator('[data-testid="confirm-modal-submit"]').click();
   await win.waitForTimeout(350);
   expect(await win.locator('text=PingoDoceE2E').count()).toBe(0);
 

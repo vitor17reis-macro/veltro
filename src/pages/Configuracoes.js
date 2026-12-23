@@ -5,6 +5,7 @@ import { useToast } from "../context/ToastContext";
 import { Card, Btn, PageHeader, Slicer } from "../components/ui";
 import VeltroTabs from "../components/VeltroTabs";
 import DarkDropdown from "../components/DarkDropdown";
+import useModalA11y from "../hooks/useModalA11y";
 import { ff, mLabel } from "../engine";
 
 const CAMPOS_OPERACIONAIS = [
@@ -19,11 +20,7 @@ function ModalResetSistema({ onConfirm, onClose }) {
   const [resetting, setResetting] = useState(false);
   const podeConfirmar = texto.trim().toUpperCase() === "RESETAR";
 
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const { dialogProps } = useModalA11y(true, onClose, { disabled: resetting, autoFocus: false });
 
   const handleConfirm = async () => {
     if (!podeConfirmar || resetting) return;
@@ -33,13 +30,13 @@ function ModalResetSistema({ onConfirm, onClose }) {
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
-      <div style={{ background: "#0d0d0d", border: `1px solid ${T.rose}30`, borderRadius: 20, padding: "36px", width: "min(440px, 90vw)" }} onClick={e => e.stopPropagation()}>
-        <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: "#fff", marginBottom: 10 }}>Reset do Sistema</div>
-        <div style={{ fontSize: 13, color: "#888", marginBottom: 20, lineHeight: 1.6 }}>
+    <div style={{ position: "fixed", inset: 0, background: T.isDark ? "rgba(0,0,0,0.84)" : "rgba(15,23,42,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
+      <div {...dialogProps} aria-label="Reset do Sistema" style={{ background: T.bgCard, border: `1px solid ${T.rose}44`, borderRadius: T.radius, padding: "32px", width: "min(440px, 90vw)", outline: "none" }} onClick={e => e.stopPropagation()}>
+        <div className="v-display" style={{ fontSize: 20, fontWeight: 800, color: T.text, marginBottom: 10 }}>Reset do Sistema</div>
+        <div style={{ fontSize: 13, color: T.textSub, marginBottom: 20, lineHeight: 1.6 }}>
           Isto vai apagar permanentemente: posições e histórico do portfólio, dados reais mensais, metas, transferências e favoritos do mercado. Os parâmetros de planeamento (salário, crescimento, etc.) são mantidos.
         </div>
-        <div style={{ fontSize: 13, color: "#888", marginBottom: 10, lineHeight: 1.6 }}>
+        <div style={{ fontSize: 13, color: T.textSub, marginBottom: 10, lineHeight: 1.6 }}>
           Escreve <span style={{ color: T.rose, fontWeight: 700, fontFamily: "monospace" }}>RESETAR</span> para confirmar:
         </div>
         <input
@@ -49,22 +46,23 @@ function ModalResetSistema({ onConfirm, onClose }) {
           placeholder="RESETAR"
           autoFocus
           style={{
-            width: "100%", background: "#0a0a0a", border: `1px solid ${podeConfirmar ? T.rose + "60" : "#2a2a2a"}`,
-            borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#fff",
+            width: "100%", background: T.bgInput, border: `1px solid ${podeConfirmar ? T.rose : T.border}`,
+            borderRadius: 8, padding: "10px 14px", fontSize: 13, color: T.text,
             outline: "none", boxSizing: "border-box", fontFamily: "monospace", marginBottom: 24,
           }}
         />
         <div style={{ display: "flex", gap: 10 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: "#555", border: "1px solid #222", borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
+          <button type="button" onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: T.bgElevated, color: T.textSub, border: `1px solid ${T.border}`, borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
           <button
+            type="button"
             onClick={handleConfirm}
             disabled={!podeConfirmar || resetting}
             style={{
-              flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em",
-              background: podeConfirmar ? `${T.rose}15` : "transparent",
-              color: podeConfirmar ? T.rose : "#444",
-              border: `1px solid ${podeConfirmar ? T.rose + "30" : "#222"}`,
-              borderRadius: 10, cursor: podeConfirmar && !resetting ? "pointer" : "default",
+              flex: 1, padding: "12px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em",
+              background: podeConfirmar ? `${T.rose}1a` : "transparent",
+              color: podeConfirmar ? T.rose : T.textMuted,
+              border: `1px solid ${podeConfirmar ? `${T.rose}55` : T.border}`,
+              borderRadius: 10, cursor: podeConfirmar && !resetting ? "pointer" : "not-allowed",
               opacity: resetting ? 0.5 : 1,
             }}
           >{resetting ? "A resetar..." : "Confirmar Reset"}</button>
@@ -86,11 +84,7 @@ function ModalDefinirPin({ onConfirm, onClose, requireCurrentPin = false }) {
   const [erro, setErro] = useState("");
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const { dialogProps } = useModalA11y(true, onClose, { disabled: saving, autoFocus: false });
 
   const handleConfirm = async () => {
     if (requireCurrentPin && !currentPin) { setErro("Insere o PIN atual"); return; }
@@ -111,9 +105,9 @@ function ModalDefinirPin({ onConfirm, onClose, requireCurrentPin = false }) {
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 4000, backdropFilter: "blur(4px)" }} onClick={onClose}>
-      <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 20, padding: "32px", width: "min(360px, 90vw)" }} onClick={e => e.stopPropagation()}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: T.text, marginBottom: 20, fontFamily: "var(--app-font-heading, 'Syne', sans-serif)" }}>{requireCurrentPin ? "Alterar PIN" : "Definir PIN"}</div>
+    <div style={{ position: "fixed", inset: 0, background: T.isDark ? "rgba(0,0,0,0.85)" : "rgba(15,23,42,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 4000, backdropFilter: "blur(4px)" }} onClick={onClose}>
+      <div {...dialogProps} aria-label={requireCurrentPin ? "Alterar PIN" : "Definir PIN"} style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 20, padding: "32px", width: "min(360px, 90vw)", outline: "none" }} onClick={e => e.stopPropagation()}>
+        <div style={{ fontSize: 16, fontWeight: 800, color: T.text, marginBottom: 20, fontFamily: "var(--v-font-display, 'Syne', sans-serif)" }}>{requireCurrentPin ? "Alterar PIN" : "Definir PIN"}</div>
         {requireCurrentPin && (
           <>
             <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>PIN Atual</div>
@@ -124,7 +118,7 @@ function ModalDefinirPin({ onConfirm, onClose, requireCurrentPin = false }) {
         <input type="password" value={pin} onChange={e => setPin(e.target.value)} style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, color: T.text, fontSize: 14, marginBottom: 14, outline: "none" }} />
         <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>Confirmar PIN</div>
         <input type="password" value={confirmPin} onChange={e => setConfirmPin(e.target.value)} onKeyDown={e => e.key === "Enter" && handleConfirm()} style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, color: T.text, fontSize: 14, marginBottom: 14, outline: "none" }} />
-        {erro && <div style={{ color: T.rose, fontSize: 11, marginBottom: 12 }}>{erro}</div>}
+        {erro && <div role="alert" style={{ color: T.rose, fontSize: 11, marginBottom: 12 }}>{erro}</div>}
         <div style={{ display: "flex", gap: 10 }}>
           <Btn variant="secondary" onClick={onClose} style={{ flex: 1 }}>Cancelar</Btn>
           <Btn variant="primary" onClick={handleConfirm} disabled={saving} style={{ flex: 1 }}>{saving ? "A guardar..." : "Confirmar"}</Btn>
@@ -140,11 +134,7 @@ function ModalConfirmarPin({ titulo, aviso, onConfirm, onClose }) {
   const [erro, setErro] = useState("");
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const { dialogProps } = useModalA11y(true, onClose, { disabled: saving, autoFocus: false });
 
   const handleConfirm = async () => {
     if (!pin) { setErro("Introduz o teu PIN"); return; }
@@ -156,13 +146,13 @@ function ModalConfirmarPin({ titulo, aviso, onConfirm, onClose }) {
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 4000, backdropFilter: "blur(4px)" }} onClick={onClose}>
-      <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 20, padding: "32px", width: "min(360px, 90vw)" }} onClick={e => e.stopPropagation()}>
-        <div style={{ fontSize: 16, fontWeight: 800, color: T.text, marginBottom: 8, fontFamily: "var(--app-font-heading, 'Syne', sans-serif)" }}>{titulo}</div>
+    <div style={{ position: "fixed", inset: 0, background: T.isDark ? "rgba(0,0,0,0.85)" : "rgba(15,23,42,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 4000, backdropFilter: "blur(4px)" }} onClick={onClose}>
+      <div {...dialogProps} aria-label={titulo} style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 20, padding: "32px", width: "min(360px, 90vw)", outline: "none" }} onClick={e => e.stopPropagation()}>
+        <div style={{ fontSize: 16, fontWeight: 800, color: T.text, marginBottom: 8, fontFamily: "var(--v-font-display, 'Syne', sans-serif)" }}>{titulo}</div>
         {aviso && <div style={{ fontSize: 11, color: T.rose, marginBottom: 16, lineHeight: 1.5 }}>{aviso}</div>}
         <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>PIN</div>
         <input type="password" value={pin} onChange={e => setPin(e.target.value)} onKeyDown={e => e.key === "Enter" && handleConfirm()} style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, color: T.text, fontSize: 14, marginBottom: 14, outline: "none" }} autoFocus />
-        {erro && <div style={{ color: T.rose, fontSize: 11, marginBottom: 12 }}>{erro}</div>}
+        {erro && <div role="alert" style={{ color: T.rose, fontSize: 11, marginBottom: 12 }}>{erro}</div>}
         <div style={{ display: "flex", gap: 10 }}>
           <Btn variant="secondary" onClick={onClose} style={{ flex: 1 }}>Cancelar</Btn>
           <Btn variant="primary" onClick={handleConfirm} disabled={saving} style={{ flex: 1 }}>{saving ? "A verificar..." : "Confirmar"}</Btn>
@@ -404,7 +394,7 @@ export default function Configuracoes() {
                   <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
                     <span style={{ width: 16, height: 16, borderRadius: 5, background: pr.surface.bg, border: `1px solid ${pr.surface.border}` }} />
                     <span style={{ width: 16, height: 16, borderRadius: 5, background: pr.surface.bgCard, border: `1px solid ${pr.surface.border}` }} />
-                    <span style={{ width: 10, height: 10, borderRadius: "50%", background: pr.dark ? (ACCENT_PRESETS.find(a => a.id === pr.defaultAccent)?.dark || "#22d3ee") : (ACCENT_PRESETS.find(a => a.id === pr.defaultAccent)?.light || "#0e7d92") }} />
+                    <span style={{ width: 10, height: 10, borderRadius: "50%", background: pr.dark ? (ACCENT_PRESETS.find(a => a.id === pr.defaultAccent)?.dark || "#22d3ee") : (ACCENT_PRESETS.find(a => a.id === pr.defaultAccent)?.light || "#0b6e80") }} />
                   </div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: T.text }}>{pr.label}</div>
                   <div style={{ fontSize: 10, color: T.textMuted, marginTop: 2, lineHeight: 1.3 }}>{pr.desc}</div>
@@ -599,7 +589,7 @@ export default function Configuracoes() {
             <ToggleGroup
               T={T}
               value={autoLockMin}
-              onChange={v => { setAutoLockMin(v); localStorage.setItem("veltro_autolock_min", v); showToast("✓ Auto-Lock atualizado (aplica-se no próximo desbloqueio)", "success"); }}
+              onChange={v => { setAutoLockMin(v); localStorage.setItem("veltro_autolock_min", v); window.dispatchEvent(new Event("veltro:autolock-changed")); showToast("✓ Auto-Lock atualizado", "success"); }}
               options={[{ value: "0", label: "Off" }, { value: "5", label: "5 min" }, { value: "15", label: "15 min" }, { value: "30", label: "30 min" }]}
             />
           </div>
@@ -632,10 +622,10 @@ export default function Configuracoes() {
             {auditLog.slice(0, 50).map((e, i) => (
               <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: i < auditLog.length - 1 ? `1px solid ${T.border}` : "none", gap: 16 }}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{e.campo}</div>
+                  <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{e.campo}</div>
                   <div style={{ fontSize: 12, color: T.text, marginTop: 2 }}>{e.resumo}</div>
                 </div>
-                <div style={{ fontSize: 10, color: T.textFaint, whiteSpace: "nowrap", flexShrink: 0 }}>
+                <div style={{ fontSize: 10, color: T.textMuted, whiteSpace: "nowrap", flexShrink: 0 }}>
                   {new Date(e.ts).toLocaleString("pt-PT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
                 </div>
               </div>
@@ -685,17 +675,17 @@ export default function Configuracoes() {
             <span style={{ fontSize: 11, fontWeight: 800, color: T.cyan, textTransform: "uppercase", letterSpacing: "0.06em" }}>● Versão Atual em Vigor</span>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, fontSize: 12, color: T.text }}>
-            <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Salário Base: <strong>{ff(appCtx.planConfig?.sal ?? appCtx.sal)}</strong></span>
+            <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Salário Base: <strong className="money-blur">{ff(appCtx.planConfig?.sal ?? appCtx.sal)}</strong></span>
             {Number(appCtx.planConfig?.sal_novo || 0) > 0 && (
-              <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Novo Salário: <strong>{ff(appCtx.planConfig.sal_novo)}</strong> ({appCtx.planConfig.sal_novo_inicio || "—"})</span>
+              <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Novo Salário: <strong className="money-blur">{ff(appCtx.planConfig.sal_novo)}</strong> ({appCtx.planConfig.sal_novo_inicio || "—"})</span>
             )}
             {Number(appCtx.planConfig?.sub_val || 0) > 0 && (
-              <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Subsídios: <strong>{ff(appCtx.planConfig.sub_val)}</strong></span>
+              <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Subsídios: <strong className="money-blur">{ff(appCtx.planConfig.sub_val)}</strong></span>
             )}
-            <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Despesas: <strong>{ff(appCtx.desp)}</strong></span>
-            <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Meta FM: <strong>{ff(appCtx.fm_t)}</strong></span>
-            <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Meta Carro: <strong>{ff(appCtx.car_t)}</strong></span>
-            <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Meta Casa: <strong>{ff(appCtx.casa_v)}</strong></span>
+            <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Despesas: <strong className="money-blur">{ff(appCtx.desp)}</strong></span>
+            <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Meta FM: <strong className="money-blur">{ff(appCtx.fm_t)}</strong></span>
+            <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Meta Carro: <strong className="money-blur">{ff(appCtx.car_t)}</strong></span>
+            <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Meta Casa: <strong className="money-blur">{ff(appCtx.casa_v)}</strong></span>
           </div>
         </div>
 
@@ -721,18 +711,18 @@ export default function Configuracoes() {
                         {item.date} — <span style={{ color: T.textMuted, fontWeight: 500 }}>antes de "{item.title}"</span>
                       </div>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, fontSize: 11, color: T.textMuted }}>
-                        <span>Salário: <strong style={{ color: T.text }}>{ff(prev.sal ?? 0)}</strong></span>
+                        <span>Salário: <strong className="money-blur" style={{ color: T.text }}>{ff(prev.sal ?? 0)}</strong></span>
                         {Number(prev.sal_novo || 0) > 0 && (
-                          <span>· Novo Salário: <strong style={{ color: T.text }}>{ff(prev.sal_novo)}</strong> ({prev.sal_novo_inicio || "—"})</span>
+                          <span>· Novo Salário: <strong className="money-blur" style={{ color: T.text }}>{ff(prev.sal_novo)}</strong> ({prev.sal_novo_inicio || "—"})</span>
                         )}
                         {Number(prev.sub_val || 0) > 0 && (
-                          <span>· Subsídios: <strong style={{ color: T.text }}>{ff(prev.sub_val)}</strong></span>
+                          <span>· Subsídios: <strong className="money-blur" style={{ color: T.text }}>{ff(prev.sub_val)}</strong></span>
                         )}
-                        <span>· Despesas: <strong style={{ color: T.text }}>{ff(prev.desp ?? 0)}</strong></span>
-                        <span>· FM: <strong style={{ color: T.text }}>{ff(prev.fm_t ?? 0)}</strong></span>
-                        <span>· Carro: <strong style={{ color: T.text }}>{ff(prev.car_t ?? 0)}</strong></span>
+                        <span>· Despesas: <strong className="money-blur" style={{ color: T.text }}>{ff(prev.desp ?? 0)}</strong></span>
+                        <span>· FM: <strong className="money-blur" style={{ color: T.text }}>{ff(prev.fm_t ?? 0)}</strong></span>
+                        <span>· Carro: <strong className="money-blur" style={{ color: T.text }}>{ff(prev.car_t ?? 0)}</strong></span>
                         {Number(prev.cas_t || 0) > 0 && (
-                          <span>· Casa: <strong style={{ color: T.text }}>{ff(prev.cas_t)}</strong></span>
+                          <span>· Casa: <strong className="money-blur" style={{ color: T.text }}>{ff(prev.cas_t)}</strong></span>
                         )}
                       </div>
                     </div>
@@ -879,7 +869,7 @@ export default function Configuracoes() {
               });
               showToast("✓ Parâmetros PT guardados", "success");
             }}
-            style={{ background: T.cyan, color: "#05070a", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}
+            style={{ background: T.cyan, color: T.isDark ? "#05070a" : "#ffffff", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}
           >
             Guardar Parâmetros
           </button>

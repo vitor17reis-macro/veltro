@@ -76,15 +76,15 @@ export default function AmortizationEvolutionCard({
         </div>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <div style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 10, padding: "8px 14px" }}>
-            <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Ativas em {activeYm}</div>
+            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Ativas em {activeYm}</div>
             <div className="font-syne" style={{ fontSize: 15, fontWeight: 800, color: T.amber }}>{activeInYm.length} / {amortTxs.length}</div>
           </div>
           <div style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 10, padding: "8px 14px" }}>
-            <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Fatia Mensal Diluída</div>
+            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Fatia Mensal Diluída</div>
             <div className="font-syne money-blur" style={{ fontSize: 15, fontWeight: 800, color: T.violet }}>{ff(totalMensalDiluido)}/mês</div>
           </div>
           <div style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 10, padding: "8px 14px" }}>
-            <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Bruto vs. Amortizado</div>
+            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Bruto vs. Amortizado</div>
             <div className="font-syne money-blur" style={{ fontSize: 13, fontWeight: 800, color: diffBrutoAmort >= 0 ? T.green : T.cyan }}>
               {ff(monthStats.expRaw)} vs {ff(monthStats.expAmort)} ({diffBrutoAmort >= 0 ? `−${ff(diffBrutoAmort)}` : `+${ff(Math.abs(diffBrutoAmort))}`})
             </div>
@@ -180,7 +180,7 @@ export default function AmortizationEvolutionCard({
                     <div className="font-syne money-blur" style={{ fontSize: 13, fontWeight: 800, color: sliceYm > 0 ? T.violet : T.textMuted }}>
                       {ff(mensal)}/mês
                     </div>
-                    <div style={{ fontSize: 9, color: sliceYm > 0 ? T.green : T.textMuted, fontWeight: 700 }}>
+                    <div style={{ fontSize: 10, color: sliceYm > 0 ? T.green : T.textMuted, fontWeight: 700 }}>
                       {sliceYm > 0 ? `Ativa em ${activeYm}` : "Inativa neste mês"}
                     </div>
                   </div>

@@ -671,7 +671,7 @@ export default function Planning() {
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(195px, 1fr))", gap: 14 }}>
                 {topCards.map((k, i) => (
                   <Card key={i} style={{ padding: 18 }}>
-                    <div style={{ fontSize: 9, color: cSub, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>{k.l}</div>
+                    <div style={{ fontSize: 10, color: cSub, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>{k.l}</div>
                     <div className="v-num" style={{ fontSize: 21, fontWeight: 900, color: k.c, marginTop: 6 }}><span className="money-blur">{k.v}</span></div>
                     <div style={{ fontSize: 10, color: cSub, marginTop: 4 }}>{k.sub}</div>
                   </Card>
@@ -726,7 +726,7 @@ export default function Planning() {
                   >
                     <div>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                        <span style={{ fontSize: 9, fontWeight: 800, color: ph.color, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                        <span style={{ fontSize: 10, fontWeight: 800, color: ph.color, textTransform: "uppercase", letterSpacing: "0.06em" }}>
                           {ph.badge}
                         </span>
                         <span style={{ fontSize: 10, fontWeight: 900, color: cSub }}>#{idx + 1}</span>
@@ -755,7 +755,7 @@ export default function Planning() {
                               {s.l}
                             </span>
                             <span className="v-num" style={{ fontWeight: 800, color: s.pct > 0 ? s.c : cSub }}>
-                              {pp(s.pct)} <span style={{ fontSize: 9, fontWeight: 600, color: cSub }}>({ff(s.eur)})</span>
+                              {pp(s.pct)} <span style={{ fontSize: 10, fontWeight: 600, color: cSub }}>({ff(s.eur)})</span>
                             </span>
                           </div>
                         ))}
@@ -767,7 +767,7 @@ export default function Planning() {
                         <span style={{ color: cSub, fontWeight: 700 }}>Taxa Alocada:</span>
                         <span className="v-num" style={{ fontWeight: 900, color: ph.color }}>{pp(totalPct)} do salário</span>
                       </div>
-                      <div style={{ fontSize: 9, color: cSub, lineHeight: 1.4 }}>{ph.note}</div>
+                      <div style={{ fontSize: 10, color: cSub, lineHeight: 1.4 }}>{ph.note}</div>
                       <div style={{ fontSize: 10, fontWeight: 800, color: ph.color, marginTop: 6 }}>🏁 {ph.endMilestone}</div>
                     </div>
                   </div>
@@ -943,23 +943,23 @@ export default function Planning() {
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
                   <div>
-                    <div style={{ fontSize: 9, color: THEME.textMuted, marginBottom: 4 }}>Novo Salário Líquido (€)</div>
+                    <div style={{ fontSize: 10, color: THEME.textMuted, marginBottom: 4 }}>Novo Salário Líquido (€)</div>
                     <input type="number" min={0} step={10} placeholder="ex: 1380" value={sal_novo || ""} onChange={e => setSalNovo(Number(e.target.value) || 0)} style={{ width: "100%", padding: "6px 8px", borderRadius: 6, border: `1px solid ${THEME.border}`, background: THEME.bgInput, color: THEME.text, fontSize: 12 }} />
                   </div>
                   <div>
-                    <div style={{ fontSize: 9, color: THEME.textMuted, marginBottom: 4 }}>Início (AAAA-MM)</div>
+                    <div style={{ fontSize: 10, color: THEME.textMuted, marginBottom: 4 }}>Início (AAAA-MM)</div>
                     <input type="text" placeholder="ex: 2027-01" value={sal_novo_inicio} onChange={e => setSalNovoInicio(e.target.value.trim())} style={{ width: "100%", padding: "6px 8px", borderRadius: 6, border: `1px solid ${THEME.border}`, background: THEME.bgInput, color: THEME.text, fontSize: 12 }} />
                   </div>
                   <div>
-                    <div style={{ fontSize: 9, color: THEME.textMuted, marginBottom: 4 }}>Valor Líquido Subsídio (€)</div>
+                    <div style={{ fontSize: 10, color: THEME.textMuted, marginBottom: 4 }}>Valor Líquido Subsídio (€)</div>
                     <input type="number" min={0} step={10} placeholder="0 = igual ao salário" value={sub_val || ""} onChange={e => setSubVal(Number(e.target.value) || 0)} style={{ width: "100%", padding: "6px 8px", borderRadius: 6, border: `1px solid ${THEME.border}`, background: THEME.bgInput, color: THEME.text, fontSize: 12 }} />
                   </div>
                   <div>
-                    <div style={{ fontSize: 9, color: THEME.textMuted, marginBottom: 4 }}>Mês Subsídio 1 (1–12)</div>
+                    <div style={{ fontSize: 10, color: THEME.textMuted, marginBottom: 4 }}>Mês Subsídio 1 (1–12)</div>
                     <input type="number" min={1} max={12} value={sub_mes_1} onChange={e => setSubMes1(Math.min(12, Math.max(1, Number(e.target.value) || 7)))} style={{ width: "100%", padding: "6px 8px", borderRadius: 6, border: `1px solid ${THEME.border}`, background: THEME.bgInput, color: THEME.text, fontSize: 12 }} />
                   </div>
                   <div>
-                    <div style={{ fontSize: 9, color: THEME.textMuted, marginBottom: 4 }}>Mês Subsídio 2 (1–12)</div>
+                    <div style={{ fontSize: 10, color: THEME.textMuted, marginBottom: 4 }}>Mês Subsídio 2 (1–12)</div>
                     <input type="number" min={1} max={12} value={sub_mes_2} onChange={e => setSubMes2(Math.min(12, Math.max(1, Number(e.target.value) || 12)))} style={{ width: "100%", padding: "6px 8px", borderRadius: 6, border: `1px solid ${THEME.border}`, background: THEME.bgInput, color: THEME.text, fontSize: 12 }} />
                   </div>
                 </div>
@@ -998,7 +998,7 @@ export default function Planning() {
                           />
                           <button
                             onClick={() => setExtraGoals(prev => prev.filter(x => x.id !== g.id))}
-                            style={{ background: "transparent", border: `1px solid ${cRose}`, color: cRose, borderRadius: 6, padding: "2px 6px", fontSize: 9, fontWeight: 800, cursor: "pointer" }}
+                            style={{ background: "transparent", border: `1px solid ${cRose}`, color: cRose, borderRadius: 6, padding: "2px 6px", fontSize: 10, fontWeight: 800, cursor: "pointer" }}
                           >✕</button>
                         </div>
                         <Slider label="Valor Alvo (€)" value={g.alvo} min={500} max={50000} step={250} onChange={v => setExtraGoals(prev => prev.map(x => x.id === g.id ? { ...x, alvo: v } : x))} fmtFn={ff} color={cCyan} />
@@ -1415,7 +1415,7 @@ export default function Planning() {
                         title={`Saldo residual a manter em ${lbl} (€)`}
                         value={cgDraftResidual[k] || ""}
                         onChange={e => setCgDraftResidual(prev => ({ ...prev, [k]: Math.max(0, Number(e.target.value) || 0) }))}
-                        style={{ width: 62, background: "rgba(255,255,255,0.06)", color: cText, border: `1px solid ${T.border}`, borderRadius: 5, padding: "2px 4px", fontSize: 9, textAlign: "right" }}
+                        style={{ width: 62, background: "rgba(255,255,255,0.06)", color: cText, border: `1px solid ${T.border}`, borderRadius: 5, padding: "2px 4px", fontSize: 10, textAlign: "right" }}
                       />
                     )}
                   </span>
@@ -1539,8 +1539,8 @@ export default function Planning() {
                     return (
                       <Card key={idx} style={{ padding: 18, border: `1px solid ${isAhead ? THEME.teal : THEME.rose}35` }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                          <span style={{ fontSize: 9, color: cSub, fontWeight: 800, textTransform: "uppercase" }}>{item.l}</span>
-                          <span style={{ fontSize: 9, fontWeight: 800, color: isAhead ? THEME.teal : THEME.rose }}>
+                          <span style={{ fontSize: 10, color: cSub, fontWeight: 800, textTransform: "uppercase" }}>{item.l}</span>
+                          <span style={{ fontSize: 10, fontWeight: 800, color: isAhead ? THEME.teal : THEME.rose }}>
                             {isAhead ? "▲ ADIANTADO" : "▼ ATRASADO"}
                           </span>
                         </div>
@@ -1595,7 +1595,7 @@ export default function Planning() {
                 <div className="sec-title" style={{ marginBottom: 16 }}>🔍 Desvio Acumulado Mês a Mês Face ao Plano</div>
                 <div style={{ display: "grid", gridTemplateColumns: "120px repeat(5, 1fr)", gap: 16, marginBottom: 10, paddingBottom: 8, borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
                   {["Período", "S&P 500", "Fundo Maneio", "Meta Carro", "Fundo Casa", "Cashflow Livre"].map(h => (
-                    <div key={h} style={{ fontSize: 9, color: cSub, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>{h}</div>
+                    <div key={h} style={{ fontSize: 10, color: cSub, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>{h}</div>
                   ))}
                 </div>
                 {compareData.map((d, i) => {
@@ -1618,7 +1618,7 @@ export default function Planning() {
                               {diff !== null ? `${diff >= 0 ? "+" : ""}${f3(diff)}` : "—"}
                             </span>
                             {status && (
-                              <span style={{ fontSize: 9, fontWeight: 800, color: STATUS_COLOR[status] }}>
+                              <span style={{ fontSize: 10, fontWeight: 800, color: STATUS_COLOR[status] }}>
                                 {STATUS_LABEL[status]}
                               </span>
                             )}
@@ -1688,7 +1688,7 @@ export default function Planning() {
                   <div style={{ display: "grid", gridTemplateColumns: `120px repeat(${categoryHeatmap.months.length}, 70px)`, gap: 4 }}>
                     <div />
                     {categoryHeatmap.months.map((mo, i) => (
-                      <div key={i} style={{ fontSize: 9, color: cSub, textAlign: "center", fontWeight: 700, textTransform: "uppercase" }}>{mo.label.split(" ")[0]}</div>
+                      <div key={i} style={{ fontSize: 10, color: cSub, textAlign: "center", fontWeight: 700, textTransform: "uppercase" }}>{mo.label.split(" ")[0]}</div>
                     ))}
                     {categoryHeatmap.rows.map((row, ri) => (
                       <Fragment key={ri}>
@@ -1698,7 +1698,7 @@ export default function Planning() {
                           const color = pct == null ? "rgba(255,255,255,0.03)" : pct >= 0 ? `rgba(0,245,212,${Math.min(Math.abs(pct) * 3, 0.5) + 0.1})` : `rgba(244,63,94,${Math.min(Math.abs(pct) * 3, 0.5) + 0.1})`;
                           const textColor = pct == null ? cSub : pct >= 0 ? THEME.teal : THEME.rose;
                           return (
-                            <div key={ci} style={{ background: color, borderRadius: 6, height: 30, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9, fontWeight: 800, color: textColor }}>
+                            <div key={ci} style={{ background: color, borderRadius: 6, height: 30, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 800, color: textColor }}>
                               {pct != null ? `${pct >= 0 ? "+" : ""}${(pct * 100).toFixed(0)}%` : "—"}
                             </div>
                           );
@@ -1742,10 +1742,18 @@ export default function Planning() {
             </div>
           </div>
 
-          <div style={{ overflowX: "auto", maxHeight: "65vh", overflowY: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", fontSize: 10, color: cSub, marginBottom: 10, padding: "7px 12px", borderRadius: 8, background: T.bgElevated, border: `1px solid ${T.border}` }}>
+            <span><strong style={{ color: cCyan }}>● REAL</strong> mês auditado</span>
+            <span><strong style={{ color: cViolet }}>F1*…F4*</strong> fase reconfigurada pós-conclusão</span>
+            <span><strong style={{ color: cCyan }}>✓</strong> meta concluída</span>
+            <span><strong style={{ color: cOrange }}>↺</strong> recuo de fase</span>
+            <span><strong>—</strong> balde já concluído ou sem saldo</span>
+          </div>
+
+          <div className="table-scroll" style={{ maxHeight: "65vh", overflowY: "auto" }}>
+            <table style={{ width: "100%", minWidth: 760, borderCollapse: "collapse", fontSize: 11 }}>
               <thead style={{ position: "sticky", top: 0, zIndex: 2, background: T.bgCard || "#0e1218" }}>
-                <tr style={{ borderBottom: `1px solid ${T.border}`, textAlign: "right", color: cSub, fontSize: 9, textTransform: "uppercase" }}>
+                <tr style={{ borderBottom: `1px solid ${T.border}`, textAlign: "right", color: cSub, fontSize: 10, textTransform: "uppercase" }}>
                   <th style={{ padding: "10px 8px", textAlign: "left" }}>Mês</th>
                   <th style={{ padding: "10px 8px", textAlign: "left" }}>Data</th>
                   <th style={{ padding: "10px 8px", textAlign: "center" }}>Fase</th>
@@ -1773,18 +1781,18 @@ export default function Planning() {
                   const displayCas = isReal ? (accumRealData?.[r.m]?.cas ?? r.cas) : r.cas;
                   const displayRich = isReal ? (displaySp + displayFm + displayCar + displayCas) : r.rich;
                   return (
-                    <tr key={r.m} style={{ borderBottom: "1px solid rgba(255,255,255,0.04)", textAlign: "right", background: isReal ? "rgba(0,245,212,0.04)" : "transparent" }}>
+                    <tr key={r.m} style={{ borderBottom: `1px solid ${T.borderSubtle}`, textAlign: "right", background: isReal ? "rgba(0,245,212,0.04)" : "transparent" }}>
                       <td style={{ padding: "9px 8px", textAlign: "left", fontWeight: 700, color: cSub }}>#{r.m}</td>
                       <td style={{ padding: "9px 8px", textAlign: "left", fontWeight: 800, color: cText }}>
                         {mLabel(r.m, planStartYear, planStartMonth)}
-                        {isReal && <span style={{ fontSize: 8, color: cCyan, marginLeft: 4 }}>● REAL</span>}
+                        {isReal && <span style={{ fontSize: 10, color: cCyan, marginLeft: 4 }}>● REAL</span>}
                         {Array.isArray(r.completedEvents) && r.completedEvents.map((ev, idx) => (
-                          <span key={idx} style={{ fontSize: 8, color: "#00f5d4", background: "rgba(0,245,212,0.14)", border: "1px solid rgba(0,245,212,0.35)", borderRadius: 4, padding: "1px 4px", marginLeft: 5, fontWeight: 800 }}>
+                          <span key={idx} style={{ fontSize: 10, color: cCyan, background: `${cCyan}1a`, border: `1px solid ${cCyan}55`, borderRadius: 4, padding: "1px 4px", marginLeft: 5, fontWeight: 800 }}>
                             ✓ {(goalLabels[ev.key]?.nome || ev.key).toUpperCase()}
                           </span>
                         ))}
                         {r.faseDrop && (
-                          <span style={{ fontSize: 8, color: cOrange, background: "rgba(255,159,67,0.14)", border: "1px solid rgba(255,159,67,0.35)", borderRadius: 4, padding: "1px 4px", marginLeft: 5, fontWeight: 800 }}>
+                          <span style={{ fontSize: 10, color: cOrange, background: "rgba(255,159,67,0.14)", border: "1px solid rgba(255,159,67,0.35)", borderRadius: 4, padding: "1px 4px", marginLeft: 5, fontWeight: 800 }}>
                             ↺ F{r.faseDrop.from}→F{r.faseDrop.to}
                           </span>
                         )}

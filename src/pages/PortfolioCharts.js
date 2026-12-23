@@ -131,13 +131,13 @@ export function Heatmap({ posicoes }) {
   if (!posicoes.length) return null;
 
   const getColor = (pct) => {
-    if (pct >= 50)  return { bg: `${T.green}20`, border: `${T.green}60`, text: T.green };
-    if (pct >= 20)  return { bg: `${T.green}12`, border: `${T.green}40`, text: "#00dd55" };
-    if (pct >= 5)   return { bg: `${T.green}08`, border: `${T.green}25`, text: "#00bb44" };
-    if (pct >= 0)   return { bg: `${T.green}04`, border: `${T.green}15`, text: "#009933" };
-    if (pct >= -10) return { bg: `${T.rose}08`, border: `${T.rose}25`, text: "#cc0033" };
-    if (pct >= -30) return { bg: `${T.rose}14`, border: `${T.rose}40`, text: "#ff0044" };
-    return          { bg: `${T.rose}22`, border: `${T.rose}60`, text: T.rose };
+    if (pct >= 50)  return { bg: `${T.green}24`, border: `${T.green}66`, text: T.green };
+    if (pct >= 20)  return { bg: `${T.green}18`, border: `${T.green}4d`, text: T.green };
+    if (pct >= 5)   return { bg: `${T.green}10`, border: `${T.green}35`, text: T.green };
+    if (pct >= 0)   return { bg: `${T.green}08`, border: `${T.green}24`, text: T.green };
+    if (pct >= -10) return { bg: `${T.rose}10`, border: `${T.rose}35`, text: T.rose };
+    if (pct >= -30) return { bg: `${T.rose}1a`, border: `${T.rose}50`, text: T.rose };
+    return          { bg: `${T.rose}26`, border: `${T.rose}66`, text: T.rose };
   };
 
   const sorted = [...posicoes].sort((a, b) => b.current - a.current).filter(p => p.current > 0);
@@ -154,10 +154,10 @@ export function Heatmap({ posicoes }) {
           Mapa de Performance
         </div>
         <div style={{ display: "flex", gap: T.sp(16), alignItems: "center" }}>
-          {[["≥+50%",T.green],["0%","#009933"],["<0%",T.rose]].map(([l,c]) => (
+          {[["≥+50%",T.green],["0%",T.teal || T.green],["<0%",T.rose]].map(([l,c]) => (
             <div key={l} style={{ display: "flex", alignItems: "center", gap: T.sp(5) }}>
               <div style={{ width: 8, height: 8, borderRadius: 2, background: c, opacity: 0.6 }} />
-              <span style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{l}</span>
+              <span style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.05em" }}>{l}</span>
             </div>
           ))}
         </div>
@@ -241,7 +241,7 @@ export function PLPeriodo({ pos, portfolio_historico }) {
         const c = pl >= 0 ? T.green : T.rose;
         return (
           <div key={label} style={{ background:`${c}08`, border:`1px solid ${c}20`, borderRadius:8, padding: `${T.sp(8)}px ${T.sp(14)}px` }}>
-            <div style={{ fontSize:9, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>{label}</div>
+            <div style={{ fontSize:10, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:4 }}>{label}</div>
             <div className="v-num" style={{ fontSize:13, fontWeight:800, color:c }}>{pl>=0?"+":""}<span className="money-blur">{Math.round(pl).toLocaleString("pt-PT")}€</span></div>
           </div>
         );
@@ -262,25 +262,25 @@ export function PLDistribution({ portfolio_posicoes }) {
       <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 20 }}>{data.nWinners} ativos no verde · {data.nLosers} no vermelho</div>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: T.sp(16), marginBottom: 20 }}>
-        <div style={{ background: `${T.green}08`, border: "1px solid #00ff6625", borderRadius: 14, padding: `${T.sp(16)}px ${T.sp(20)}px` }}>
-          <div style={{ fontSize: 9, color: T.green, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>Total Ganho</div>
+        <div style={{ background: `${T.green}08`, border: `1px solid ${T.green}38`, borderRadius: 14, padding: `${T.sp(16)}px ${T.sp(20)}px` }}>
+          <div style={{ fontSize: 10, color: T.green, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>Total Ganho</div>
           <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.green }}>+<span className="money-blur">{ff(data.totalWinnersPL)}</span></div>
         </div>
-        <div style={{ background: `${T.rose}08`, border: "1px solid #ff005525", borderRadius: 14, padding: `${T.sp(16)}px ${T.sp(20)}px` }}>
-          <div style={{ fontSize: 9, color: T.rose, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>Total Perdido</div>
+        <div style={{ background: `${T.rose}08`, border: `1px solid ${T.rose}38`, borderRadius: 14, padding: `${T.sp(16)}px ${T.sp(20)}px` }}>
+          <div style={{ fontSize: 10, color: T.rose, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>Total Perdido</div>
           <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.rose }}><span className="money-blur">{ff(data.totalLosersPL)}</span></div>
         </div>
       </div>
 
       {data.worstOutweighsBest && data.worstLoser && (
-        <div style={{ background: `${T.rose}08`, border: "1px solid #ff005525", borderRadius: 10, padding: `${T.sp(14)}px ${T.sp(18)}px`, fontSize: 11, color: T.orange, lineHeight: 1.6, marginBottom: 16 }}>
+        <div style={{ background: `${T.rose}08`, border: `1px solid ${T.rose}38`, borderRadius: 10, padding: `${T.sp(14)}px ${T.sp(18)}px`, fontSize: 11, color: T.orange, lineHeight: 1.6, marginBottom: 16 }}>
           ⚠️ A maior posição perdedora (<strong>{data.worstLoser.nome}</strong>, <span className="money-blur">{ff(data.worstLoser.pl)}</span>) pesa mais que os 3 maiores ganhadores juntos.
         </div>
       )}
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: T.sp(16) }}>
         <div>
-          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>Top Ganhadores</div>
+          <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>Top Ganhadores</div>
           {data.topWinners.map((w,i)=>(
             <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", fontSize: 11 }}>
               <span style={{ color: T.textSub }}>{w.nome}</span>
@@ -289,7 +289,7 @@ export function PLDistribution({ portfolio_posicoes }) {
           ))}
         </div>
         <div>
-          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>Top Perdedores</div>
+          <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>Top Perdedores</div>
           {data.topLosers.map((l,i)=>(
             <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", fontSize: 11 }}>
               <span style={{ color: T.textSub }}>{l.nome}</span>
@@ -318,23 +318,23 @@ export function RiskPanel({ portfolio_historico, portfolio_posicoes, totalCurren
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: T.sp(16), marginBottom: 20 }}>
         {varData && (
           <div style={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 14, padding: `${T.sp(18)}px ${T.sp(20)}px` }}>
-            <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>VaR {varData.confidence}% · 30 dias</div>
+            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>VaR {varData.confidence}% · 30 dias</div>
             <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.orange, marginBottom: 4 }}>-<span className="money-blur">{ff(varData.var30dEur)}</span></div>
-            <div style={{ fontSize: 10, color: "#666" }}>{varData.var30dPct}% · vol. diária {varData.dailyVol}%</div>
+            <div style={{ fontSize: 10, color: T.textMuted }}>{varData.var30dPct}% · vol. diária {varData.dailyVol}%</div>
           </div>
         )}
         {recovery && (
           <div style={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 14, padding: `${T.sp(18)}px ${T.sp(20)}px` }}>
-            <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>Recuperação do Maior Drawdown</div>
+            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>Recuperação do Maior Drawdown</div>
             {recovery.stillRecovering ? (
               <>
                 <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.amber, marginBottom: 4 }}>{recovery.daysSinceTrough}d</div>
-                <div style={{ fontSize: 10, color: "#666" }}>ainda em recuperação ({recovery.maxDDPct}%)</div>
+                <div style={{ fontSize: 10, color: T.textMuted }}>ainda em recuperação ({recovery.maxDDPct}%)</div>
               </>
             ) : (
               <>
                 <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.green, marginBottom: 4 }}>{recovery.daysToRecover}d</div>
-                <div style={{ fontSize: 10, color: "#666" }}>até recuperar ({recovery.maxDDPct}%)</div>
+                <div style={{ fontSize: 10, color: T.textMuted }}>até recuperar ({recovery.maxDDPct}%)</div>
               </>
             )}
           </div>
@@ -348,7 +348,7 @@ export function RiskPanel({ portfolio_historico, portfolio_posicoes, totalCurren
             <span className="v-num" style={{ fontSize: 14, fontWeight: 800, color: corr.diversificationIllusion ? T.orange : T.green }}>{corr.avgCorrelation}</span>
           </div>
           {corr.diversificationIllusion && (
-            <div style={{ background: `${T.rose}08`, border: "1px solid #ff005525", borderRadius: 10, padding: `${T.sp(12)}px ${T.sp(16)}px`, fontSize: 11, color: T.orange, lineHeight: 1.6 }}>
+            <div style={{ background: `${T.rose}08`, border: `1px solid ${T.rose}38`, borderRadius: 10, padding: `${T.sp(12)}px ${T.sp(16)}px`, fontSize: 11, color: T.orange, lineHeight: 1.6 }}>
               ⚠️ Correlação média alta — os teus criptoativos tendem a mover-se juntos. Tens menos diversificação do que o número de posições sugere.
             </div>
           )}
@@ -364,31 +364,46 @@ export function EfficientFrontierChart({ portfolio_posicoes, portfolio_historico
   const data = React.useMemo(() => calcEfficientFrontier(portfolio_posicoes, portfolio_historico, sp_ret), [portfolio_posicoes, portfolio_historico, sp_ret]);
   if (!data) return null;
 
-  const maxRisk = Math.max(...data.points.map(p=>p.risk), 0.1);
-  const maxReturn = Math.max(...data.points.map(p=>p.return), 0.1);
-  const W = 100, H = 100, PAD = 12;
+  const maxRisk = Math.max(...data.points.map(p => Number.isFinite(p.risk) ? p.risk : 0), 0.1) * 1.12;
+  const minReturn = Math.min(0, ...data.points.map(p => Number.isFinite(p.return) ? p.return : 0));
+  const maxReturn = Math.max(...data.points.map(p => Number.isFinite(p.return) ? p.return : 0), 0.1) * 1.15;
+  const returnSpan = Math.max(0.05, maxReturn - minReturn);
+  const W = 520, H = 220, PAD_L = 44, PAD_R = 26, PAD_T = 22, PAD_B = 34;
+
+  const plotted = data.points.map((p) => {
+    const safeRisk = Number.isFinite(p.risk) ? Math.max(0, p.risk) : 0;
+    const safeRet = Number.isFinite(p.return) ? p.return : 0;
+    const x = PAD_L + (safeRisk / maxRisk) * (W - PAD_L - PAD_R);
+    const y = (H - PAD_B) - ((safeRet - minReturn) / returnSpan) * (H - PAD_T - PAD_B);
+    return { ...p, x, y };
+  });
 
   return (
     <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: T.radiusCard || T.radius, padding: `${T.sp(24)}px` }}>
       <div style={{ fontSize: 11, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>📈 Risco vs Retorno</div>
-      <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 24 }}>Onde estás vs alocações alternativas (aproximação)</div>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={220} style={{ overflow: "visible" }}>
-        <line x1={PAD} y1={H-PAD} x2={W-PAD} y2={H-PAD} stroke={T.textFaint} strokeWidth="0.5" />
-        <line x1={PAD} y1={PAD} x2={PAD} y2={H-PAD} stroke={T.textFaint} strokeWidth="0.5" />
-        <text x={W/2} y={H-2} fill={T.textMuted} fontSize="3" textAnchor="middle">Risco (volatilidade anualizada) →</text>
-        <text x={3} y={H/2} fill={T.textMuted} fontSize="3" textAnchor="middle" transform={`rotate(-90 3 ${H/2})`}>Retorno esperado →</text>
-        {data.points.map((p,i) => {
-          const x = PAD + (p.risk/maxRisk) * (W-2*PAD);
-          const y = (H-PAD) - (p.return/maxReturn) * (H-2*PAD);
+      <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 16 }}>Onde estás vs alocações alternativas (aproximação)</div>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={220} role="img" aria-label="Gráfico de risco versus retorno esperado" style={{ display: "block", overflow: "visible" }}>
+        {[0.25, 0.5, 0.75, 1].map((f) => {
+          const gy = (H - PAD_B) - f * (H - PAD_T - PAD_B);
+          return <line key={f} x1={PAD_L} y1={gy} x2={W - PAD_R} y2={gy} stroke={T.gridStroke} strokeDasharray="3 3" />;
+        })}
+        <line x1={PAD_L} y1={H - PAD_B} x2={W - PAD_R} y2={H - PAD_B} stroke={T.borderHover} strokeWidth="1" />
+        <line x1={PAD_L} y1={PAD_T} x2={PAD_L} y2={H - PAD_B} stroke={T.borderHover} strokeWidth="1" />
+        <text x={(PAD_L + W - PAD_R) / 2} y={H - 8} fill={T.textMuted} fontSize="11" textAnchor="middle">Risco (volatilidade anualizada) →</text>
+        <text x={14} y={(PAD_T + H - PAD_B) / 2} fill={T.textMuted} fontSize="11" textAnchor="middle" transform={`rotate(-90 14 ${(PAD_T + H - PAD_B) / 2})`}>Retorno esperado →</text>
+        {plotted.map((p, i) => {
+          const hasCloseSibling = plotted.some((o, j) => j !== i && Math.abs(o.x - p.x) < 48 && Math.abs(o.y - p.y) < 18);
+          const labelY = hasCloseSibling && p.isCurrent ? Math.min(H - PAD_B - 4, p.y + 18) : Math.max(PAD_T + 8, p.y - 11);
+          const anchor = p.x > W - PAD_R - 45 ? "end" : p.x < PAD_L + 45 ? "start" : "middle";
           return (
             <g key={i}>
-              <circle cx={x} cy={y} r={p.isCurrent?3:2} fill={p.color} opacity={p.isCurrent?1:0.7} style={{ filter: `drop-shadow(0 0 3px ${p.color})` }} />
-              <text x={x} y={y-4} fill={p.color} fontSize="3" textAnchor="middle" fontWeight={p.isCurrent?700:400}>{p.label}</text>
+              <circle cx={p.x} cy={p.y} r={p.isCurrent ? 7 : 5} fill={p.color} opacity={p.isCurrent ? 1 : 0.78} stroke={p.isCurrent ? T.bgCard : "none"} strokeWidth={p.isCurrent ? 2 : 0} />
+              <text x={p.x} y={labelY} fill={p.isCurrent ? T.text : T.textSub} fontSize="11" textAnchor={anchor} fontWeight={p.isCurrent ? 800 : 600}>{p.label}</text>
             </g>
           );
         })}
       </svg>
-      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: 10, color: "#666" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: 11, color: T.textMuted }}>
         <span>Exposição atual: Crypto {data.cryptoPct.toFixed(0)}% · ETF {data.etfPct.toFixed(0)}%</span>
       </div>
     </div>
@@ -434,8 +449,8 @@ export function CardSkeleton() {
         <div style={{ width: 100, height: 14, background: T.border, borderRadius: 4, animation: "pulse 1.4s ease-in-out infinite" }} />
         <div style={{ width: 60, height: 14, background: T.border, borderRadius: 4, animation: "pulse 1.4s ease-in-out infinite" }} />
       </div>
-      <div style={{ width: "100%", height: 10, background: "#131313", borderRadius: 4, animation: "pulse 1.4s ease-in-out infinite" }} />
-      <div style={{ width: "70%", height: 10, background: "#131313", borderRadius: 4, animation: "pulse 1.4s ease-in-out infinite" }} />
+      <div style={{ width: "100%", height: 10, background: T.bgElevated, borderRadius: 4, animation: "pulse 1.4s ease-in-out infinite" }} />
+      <div style={{ width: "70%", height: 10, background: T.bgElevated, borderRadius: 4, animation: "pulse 1.4s ease-in-out infinite" }} />
       <div style={{ width: "100%", height: 32, background: T.bgHover, borderRadius: 8, animation: "pulse 1.4s ease-in-out infinite" }} />
     </div>
   );

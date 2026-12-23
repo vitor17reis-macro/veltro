@@ -78,7 +78,7 @@ export default function PeriodSelector({ value, onChange, activeYm, ymOptions = 
     <div ref={rootRef} style={{ position: "relative", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
         {quickPills.map((pill) => (
-          <button key={pill.key} type="button" onClick={() => onChange(pill.key)} style={pillStyle(value === pill.key)}>
+          <button key={pill.key} type="button" aria-pressed={value === pill.key} onClick={() => onChange(pill.key)} style={pillStyle(value === pill.key)}>
             {pill.label}
           </button>
         ))}
@@ -94,9 +94,12 @@ export default function PeriodSelector({ value, onChange, activeYm, ymOptions = 
           padding: "1px 2px",
         }}
       >
-        <button type="button" onClick={() => stepMonth(-1)} title="Mês anterior" style={navBtnStyle}>‹</button>
+        <button type="button" onClick={() => stepMonth(-1)} title="Mês anterior" aria-label="Mês anterior" style={navBtnStyle}>‹</button>
         <button
           type="button"
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          aria-label={`Selecionar mês e ano (${curLabel})`}
           onClick={() => setOpen((o) => !o)}
           style={{
             background: "transparent",
@@ -109,13 +112,15 @@ export default function PeriodSelector({ value, onChange, activeYm, ymOptions = 
             whiteSpace: "nowrap",
           }}
         >
-          {curLabel} {curCount > 0 && <span style={{ opacity: 0.65, fontSize: 10 }}>({curCount})</span>}
+          {curLabel} {curCount > 0 && <span style={{ opacity: 0.75, fontSize: 10 }}>({curCount})</span>}
         </button>
-        <button type="button" onClick={() => stepMonth(1)} title="Mês seguinte" style={navBtnStyle}>›</button>
+        <button type="button" onClick={() => stepMonth(1)} title="Mês seguinte" aria-label="Mês seguinte" style={navBtnStyle}>›</button>
       </div>
 
       {open && (
         <div
+          role="dialog"
+          aria-label="Seletor de mês e ano"
           style={{
             position: "absolute",
             top: "calc(100% + 8px)",
@@ -126,11 +131,11 @@ export default function PeriodSelector({ value, onChange, activeYm, ymOptions = 
             borderRadius: 12,
             background: T.bgCard,
             border: `1px solid ${T.border}`,
-            boxShadow: T.shadowLg || "0 16px 40px rgba(0,0,0,0.45)",
+            boxShadow: T.shadowHover || "0 16px 40px rgba(0,0,0,0.45)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-            <button type="button" onClick={() => setPickerYear((y) => y - 1)} style={navBtnStyle}>‹</button>
+            <button type="button" onClick={() => setPickerYear((y) => y - 1)} aria-label="Ano anterior" style={navBtnStyle}>‹</button>
             <button
               type="button"
               onClick={() => { onChange(`year:${pickerYear}`); setOpen(false); }}
@@ -146,7 +151,7 @@ export default function PeriodSelector({ value, onChange, activeYm, ymOptions = 
             >
               {pickerYear}
             </button>
-            <button type="button" onClick={() => setPickerYear((y) => y + 1)} style={navBtnStyle}>›</button>
+            <button type="button" onClick={() => setPickerYear((y) => y + 1)} aria-label="Ano seguinte" style={navBtnStyle}>›</button>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
@@ -158,6 +163,7 @@ export default function PeriodSelector({ value, onChange, activeYm, ymOptions = 
                 <button
                   key={ym}
                   type="button"
+                  aria-pressed={selected}
                   onClick={() => { onChange(ym); setOpen(false); }}
                   style={{
                     padding: "8px 4px",
@@ -175,7 +181,7 @@ export default function PeriodSelector({ value, onChange, activeYm, ymOptions = 
                   }}
                 >
                   <span>{label}</span>
-                  <span style={{ fontSize: 9, opacity: count > 0 ? 0.65 : 0.25 }}>{count}</span>
+                  <span style={{ fontSize: 10, opacity: count > 0 ? 0.85 : 0.78 }}>{count}</span>
                 </button>
               );
             })}

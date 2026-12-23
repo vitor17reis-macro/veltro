@@ -1,9 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 
 const COLORS = {
-  bg: "#0a0b0d", card: "#131417", border: "#2a2c30",
-  text: "#ffffff", textSub: "#888888", textMuted: "#555555",
-  accent: "#22d3ee", danger: "#fb7185",
+  bg: "var(--v-bg, #0a0b0d)",
+  card: "var(--v-bg-card, #131417)",
+  border: "var(--v-border, #26282e)",
+  text: "var(--v-text, #ffffff)",
+  textSub: "var(--v-text-sub, #a1a8b3)",
+  textMuted: "var(--v-text-muted, #868d99)",
+  accent: "var(--v-accent, #22d3ee)",
+  danger: "var(--v-rose, #fb7185)",
 };
 
 export default function LockScreen({ onUnlock, canTouchID }) {
@@ -38,6 +43,7 @@ export default function LockScreen({ onUnlock, canTouchID }) {
     } else {
       setErro("PIN incorreto.");
       setPin("");
+      inputRef.current?.focus();
     }
   };
 
@@ -47,13 +53,13 @@ export default function LockScreen({ onUnlock, canTouchID }) {
       display: "flex", alignItems: "center", justifyContent: "center",
       zIndex: 9999, flexDirection: "column", gap: 24,
     }}>
-      <div style={{ fontSize: 48 }}>🔒</div>
-      <div style={{ color: COLORS.text, fontSize: 20, fontWeight: 800, fontFamily: "var(--app-font-heading, 'Syne', sans-serif)" }}>Veltro PRO Bloqueado</div>
+      <div aria-hidden="true" style={{ fontSize: 48 }}>🔒</div>
+      <div style={{ color: COLORS.text, fontSize: 20, fontWeight: 800, fontFamily: "var(--v-font-display, 'Syne', sans-serif)" }}>Veltro PRO Bloqueado</div>
 
       {canTouchID && (
-        <button onClick={tentarTouchID} disabled={tentandoTouchID} style={{
+        <button type="button" onClick={tentarTouchID} disabled={tentandoTouchID} style={{
           padding: "12px 28px", fontSize: 12, fontWeight: 700, textTransform: "uppercase",
-          background: COLORS.accent, color: "#001014", border: "none", borderRadius: 10,
+          background: COLORS.accent, color: "var(--v-on-accent, #001014)", border: "none", borderRadius: 10,
           cursor: tentandoTouchID ? "default" : "pointer", opacity: tentandoTouchID ? 0.6 : 1,
         }}>{tentandoTouchID ? "A verificar..." : "Desbloquear com Touch ID"}</button>
       )}
@@ -63,6 +69,7 @@ export default function LockScreen({ onUnlock, canTouchID }) {
           ref={inputRef}
           type="password"
           inputMode="numeric"
+          aria-label="Introduza o PIN de desbloqueio"
           value={pin}
           onChange={e => setPin(e.target.value)}
           onKeyDown={e => e.key === "Enter" && handleVerificar()}
@@ -73,14 +80,16 @@ export default function LockScreen({ onUnlock, canTouchID }) {
             borderRadius: 10, color: COLORS.text, outline: "none",
           }}
         />
-        <button onClick={handleVerificar} style={{
+        <button type="button" onClick={handleVerificar} style={{
           padding: "10px 24px", fontSize: 11, fontWeight: 700, textTransform: "uppercase",
           background: "transparent", color: COLORS.textSub, border: `1px solid ${COLORS.border}`,
           borderRadius: 10, cursor: "pointer",
         }}>Desbloquear</button>
       </div>
 
-      {erro && <div style={{ color: COLORS.danger, fontSize: 12 }}>{erro}</div>}
+      <div role="status" aria-live="polite" style={{ color: COLORS.danger, fontSize: 12, minHeight: 18 }}>
+        {erro}
+      </div>
     </div>
   );
 }

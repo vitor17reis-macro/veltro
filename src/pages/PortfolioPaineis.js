@@ -39,7 +39,7 @@ export function ScoreConcentracao({ posicoes, totais }) {
         </div>
         <div style={{ textAlign: "right" }}>
           <div className="font-syne" style={{ fontSize: 40, fontWeight: 800, color: scoreColor, lineHeight: 1 }}>{score}</div>
-          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginTop: 4 }}>/100</div>
+          <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginTop: 4 }}>/100</div>
         </div>
       </div>
       <div style={{ height: 4, background: T.bgHover, borderRadius: 4, marginBottom: 20 }}>
@@ -47,7 +47,7 @@ export function ScoreConcentracao({ posicoes, totais }) {
       </div>
       {alertas.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: T.sp(8) }}>
-          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em" }}>Concentração elevada (&gt;30%)</div>
+          <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em" }}>Concentração elevada (&gt;30%)</div>
           {alertas.map((p,i) => (
             <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: `${T.rose}08`, border: "1px solid #ff005520", borderRadius: 8, padding: `${T.sp(8)}px ${T.sp(14)}px` }}>
               <span className="font-syne" style={{ fontSize: 12, fontWeight: 700, color: T.text }}>{p.nome}</span>
@@ -61,17 +61,17 @@ export function ScoreConcentracao({ posicoes, totais }) {
       )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginTop: 18, paddingTop: 14, borderTop: `1px solid ${T.border}` }}>
         <div>
-          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Ativos / Classes</div>
+          <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Ativos / Classes</div>
           <div className="font-syne" style={{ fontSize: 14, fontWeight: 800, color: T.text, marginTop: 2 }}>{posicoes.length} · {Object.keys(catMap).length}</div>
         </div>
         <div>
-          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>HHI / Top 3</div>
+          <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>HHI / Top 3</div>
           <div className="font-syne" style={{ fontSize: 14, fontWeight: 800, color: T.text, marginTop: 2 }}>
             {hhiCombinado.toFixed(2)} · {totais.current > 0 ? ((top.slice(0, 3).reduce((s, p) => s + p.current, 0) / totais.current) * 100).toFixed(0) : 0}%
           </div>
         </div>
         <div>
-          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Maior Posição</div>
+          <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Maior Posição</div>
           <div className="font-syne" style={{ fontSize: 13, fontWeight: 800, color: T.cyan, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {top[0] ? `${top[0].ticker || top[0].nome} (${totais.current > 0 ? ((top[0].current / totais.current) * 100).toFixed(0) : 0}%)` : "—"}
           </div>
@@ -124,7 +124,7 @@ export function Alocacao({ posicoes, porCategoria, totais }) {
         <div style={{ display: "flex", gap: T.sp(4) }}>
           {["categoria","ativo"].map(v => (
             <button key={v} onClick={() => setVista(v)} style={{
-              padding: `${T.sp(4)}px ${T.sp(12)}px`, fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em",
+              padding: `${T.sp(4)}px ${T.sp(12)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em",
               background: vista === v ? T.text : "transparent", color: vista === v ? T.bg : T.textMuted,
               border: `1px solid ${vista === v ? T.text : T.textFaint}`, borderRadius: 6, cursor: "pointer"
             }}>{v}</button>
@@ -229,7 +229,7 @@ export function Rebalanceamento({ posicoes, alvos, onSaveAlvos, onFiltrarCategor
     <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 24, padding: `${T.sp(32)}px` }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
         <div style={{ fontSize: 11, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em" }}>Rebalanceamento</div>
-        <button onClick={() => setEditando(e => !e)} style={{ padding: `${T.sp(4)}px ${T.sp(12)}px`, fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: editando ? T.text : "transparent", color: editando ? T.bg : T.textMuted, border: `1px solid ${editando ? T.text : T.textFaint}`, borderRadius: 6, cursor: "pointer" }}>
+        <button onClick={() => setEditando(e => !e)} style={{ padding: `${T.sp(4)}px ${T.sp(12)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: editando ? T.text : "transparent", color: editando ? T.bg : T.textMuted, border: `1px solid ${editando ? T.text : T.textFaint}`, borderRadius: 6, cursor: "pointer" }}>
           {editando ? "Cancelar" : "Editar Alvos"}
         </button>
       </div>
@@ -245,7 +245,7 @@ export function Rebalanceamento({ posicoes, alvos, onSaveAlvos, onFiltrarCategor
                     type="number"
                     value={form[l.categoria] ?? 0}
                     onChange={e => setForm(f => ({ ...f, [l.categoria]: e.target.value }))}
-                    style={{ width: 56, background: T.bgInput, border: "1px solid #2a2a2a", borderRadius: 6, padding: `${T.sp(4)}px ${T.sp(8)}px`, fontSize: 11, color: T.text, textAlign: "right", boxSizing: "border-box" }}
+                    style={{ width: 56, background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 6, padding: `${T.sp(4)}px ${T.sp(8)}px`, fontSize: 11, color: T.text, textAlign: "right", boxSizing: "border-box" }}
                   />
                   <span style={{ fontSize: 10, color: T.textMuted }}>%</span>
                 </div>
@@ -268,7 +268,7 @@ export function Rebalanceamento({ posicoes, alvos, onSaveAlvos, onFiltrarCategor
                   {Math.abs(l.delta) >= 50 && onFiltrarCategoria && (
                     <button
                       onClick={() => onFiltrarCategoria(l.categoria)}
-                      style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", background: "transparent", border: "none", color: T.cyan, cursor: "pointer", padding: 0 }}
+                      style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", background: "transparent", border: "none", color: T.cyan, cursor: "pointer", padding: 0 }}
                     >Ver ativos →</button>
                   )}
                 </div>
@@ -290,7 +290,7 @@ export function Rebalanceamento({ posicoes, alvos, onSaveAlvos, onFiltrarCategor
                 type="number"
                 value={sugestaoAporte}
                 onChange={e => setSugestaoAporte(e.target.value)}
-                style={{ width: 64, background: T.bgInput, border: "1px solid #333", borderRadius: 6, padding: "3px 6px", fontSize: 11, color: T.text, textAlign: "right" }}
+                style={{ width: 64, background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 6, padding: "3px 6px", fontSize: 11, color: T.text, textAlign: "right" }}
               />
               <span style={{ fontSize: 10, color: T.textMuted }}>€</span>
             </div>
@@ -301,11 +301,11 @@ export function Rebalanceamento({ posicoes, alvos, onSaveAlvos, onFiltrarCategor
           <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(1, alocacaoAportes.length)}, 1fr)`, gap: 8 }}>
             {alocacaoAportes.map(a => (
               <div key={a.categoria} style={{ background: T.bgHover, border: `1px solid ${CAT_COLORS[a.categoria] || T.border}40`, borderRadius: 10, padding: "8px 10px" }}>
-                <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>{a.categoria}</div>
+                <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>{a.categoria}</div>
                 <div className="font-syne" style={{ fontSize: 13, fontWeight: 800, color: T.green, marginTop: 2 }}>
                   +€{Math.round(a.valor)}
                 </div>
-                <div style={{ fontSize: 9, color: T.textSub, marginTop: 1 }}>{a.pct.toFixed(0)}% do aporte</div>
+                <div style={{ fontSize: 10, color: T.textSub, marginTop: 1 }}>{a.pct.toFixed(0)}% do aporte</div>
               </div>
             ))}
           </div>
@@ -316,7 +316,7 @@ export function Rebalanceamento({ posicoes, alvos, onSaveAlvos, onFiltrarCategor
         <div style={{ marginTop: 20 }}>
           <div style={{ display: "flex", gap: T.sp(6), flexWrap: "wrap", marginBottom: 14 }}>
             {Object.entries(PRESETS_ALOCACAO).map(([nome, preset]) => (
-              <button key={nome} onClick={() => setForm(preset)} style={{ padding: `${T.sp(6)}px ${T.sp(12)}px`, fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", background: "transparent", color: T.cyan, border: "1px solid #00f0ff30", borderRadius: 6, cursor: "pointer" }}>{nome}</button>
+              <button key={nome} onClick={() => setForm(preset)} style={{ padding: `${T.sp(6)}px ${T.sp(12)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", background: "transparent", color: T.cyan, border: "1px solid #00f0ff30", borderRadius: 6, cursor: "pointer" }}>{nome}</button>
             ))}
           </div>
           <div style={{ fontSize: 10, color: Math.abs(somaForm - 100) <= 0.05 ? T.green : T.rose, marginBottom: 12 }}>
@@ -351,7 +351,7 @@ export function FIREContributionTable({ portfolio_posicoes, sp_ret, fire_n1 }) {
             <div key={i} style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr 1fr 1.2fr", gap: T.sp(12), alignItems: "center", padding: `${T.sp(10)}px ${T.sp(16)}px`, background: i%2===0 ? T.bgInput : "transparent", borderRadius: 10 }}>
               <div>
                 <span className="font-syne" style={{ fontSize: 12, fontWeight: 700, color: T.text }}>{d.nome}</span>
-                <span style={{ fontSize: 9, color: T.textMuted, marginLeft: 8 }}>{d.ticker}</span>
+                <span style={{ fontSize: 10, color: T.textMuted, marginLeft: 8 }}>{d.ticker}</span>
               </div>
               <div style={{ fontSize: 11, color: T.textSub }}>vs ETF: <span className="money-blur">{ff(d.etfHypothetical)}</span></div>
               <div className="font-syne" style={{ fontSize: 12, fontWeight: 800, color }}>{d.fireContribution>=0?"+":""}<span className="money-blur">{ff(d.fireContribution)}</span></div>
@@ -633,7 +633,7 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
 
             <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr 1fr", gap: 12, marginBottom: 16 }}>
               <div>
-                <div style={{ fontSize: 9, color: T.textSub, textTransform: "uppercase", marginBottom: 4 }}>Ativo da Carteira</div>
+                <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", marginBottom: 4 }}>Ativo da Carteira</div>
                 <DarkDropdown
                   value={posSimulada?.id || ""}
                   onChange={val => { setDcaPosId(val); setDcaPrecoExec(""); }}
@@ -644,7 +644,7 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
                 />
               </div>
               <div>
-                <div style={{ fontSize: 9, color: T.textSub, textTransform: "uppercase", marginBottom: 4 }}>Montante a Investir (€)</div>
+                <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", marginBottom: 4 }}>Montante a Investir (€)</div>
                 <input
                   type="number"
                   value={dcaMontante}
@@ -653,7 +653,7 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
                 />
               </div>
               <div>
-                <div style={{ fontSize: 9, color: T.textSub, textTransform: "uppercase", marginBottom: 4 }}>Preço de Execução (€)</div>
+                <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", marginBottom: 4 }}>Preço de Execução (€)</div>
                 <input
                   type="number"
                   step="any"
@@ -668,34 +668,34 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
             {dcaSim && (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, background: T.bgInput, borderRadius: 12, padding: 14 }}>
                 <div>
-                  <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Preço Médio Atual</div>
+                  <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Preço Médio Atual</div>
                   <div className="font-syne" style={{ fontSize: 15, fontWeight: 800, color: T.text, marginTop: 3 }}>
                     €{dcaSim.pmAtual.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
                   </div>
-                  <div style={{ fontSize: 9, color: T.textSub }}>Mercado: €{dcaSim.precoMkt.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</div>
+                  <div style={{ fontSize: 10, color: T.textSub }}>Mercado: €{dcaSim.precoMkt.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Novo Preço Médio</div>
+                  <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Novo Preço Médio</div>
                   <div className="font-syne" style={{ fontSize: 15, fontWeight: 800, color: dcaSim.diffPM <= 0 ? T.green : T.amber, marginTop: 3 }}>
                     €{dcaSim.novoPM.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}
                   </div>
-                  <div style={{ fontSize: 9, fontWeight: 700, color: dcaSim.diffPM <= 0 ? T.green : T.amber }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: dcaSim.diffPM <= 0 ? T.green : T.amber }}>
                     {dcaSim.diffPM >= 0 ? "+" : ""}{dcaSim.diffPM.toFixed(2)}% vs PM antigo
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Unidades Adquiridas</div>
+                  <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Unidades Adquiridas</div>
                   <div className="font-syne" style={{ fontSize: 15, fontWeight: 800, color: T.cyan, marginTop: 3 }}>
                     +{dcaSim.novasUnidades.toFixed(4)}
                   </div>
-                  <div style={{ fontSize: 9, color: T.textSub }}>Total: {dcaSim.novaQtd.toFixed(4)} un.</div>
+                  <div style={{ fontSize: 10, color: T.textSub }}>Total: {dcaSim.novaQtd.toFixed(4)} un.</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Subida p/ Breakeven</div>
+                  <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Subida p/ Breakeven</div>
                   <div className="font-syne" style={{ fontSize: 15, fontWeight: 800, color: dcaSim.breakevenGainNeeded === 0 ? T.green : T.text, marginTop: 3 }}>
                     {dcaSim.breakevenGainNeeded === 0 ? "✓ Em Lucro" : `+${dcaSim.breakevenGainNeeded.toFixed(1)}%`}
                   </div>
-                  <div style={{ fontSize: 9, color: T.textSub }}>desde a cotação atual</div>
+                  <div style={{ fontSize: 10, color: T.textSub }}>desde a cotação atual</div>
                 </div>
               </div>
             )}
@@ -708,7 +708,7 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 <div>
-                  <div style={{ fontSize: 9, color: T.green, fontWeight: 800, textTransform: "uppercase", marginBottom: 6 }}>▲ Melhores 24h</div>
+                  <div style={{ fontSize: 10, color: T.green, fontWeight: 800, textTransform: "uppercase", marginBottom: 6 }}>▲ Melhores 24h</div>
                   {moversCarteira.gainers.map(p => (
                     <div key={p.id} onClick={() => onVerPosicao(p.ticker)} style={{ display: "flex", justifyContent: "space-between", padding: "6px 8px", background: T.bgInput, borderRadius: 8, marginBottom: 6, cursor: "pointer", fontSize: 11 }}>
                       <span style={{ fontWeight: 700, color: T.text }}>{p.nome}</span>
@@ -719,7 +719,7 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
                   ))}
                 </div>
                 <div>
-                  <div style={{ fontSize: 9, color: T.rose, fontWeight: 800, textTransform: "uppercase", marginBottom: 6 }}>▼ Maiores Quedas 24h</div>
+                  <div style={{ fontSize: 10, color: T.rose, fontWeight: 800, textTransform: "uppercase", marginBottom: 6 }}>▼ Maiores Quedas 24h</div>
                   {moversCarteira.losers.map(p => (
                     <div key={p.id} onClick={() => onVerPosicao(p.ticker)} style={{ display: "flex", justifyContent: "space-between", padding: "6px 8px", background: T.bgInput, borderRadius: 8, marginBottom: 6, cursor: "pointer", fontSize: 11 }}>
                       <span style={{ fontWeight: 700, color: T.text }}>{p.nome}</span>
@@ -741,22 +741,22 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
         <input
           type="text" value={busca} onChange={e => setBusca(e.target.value)}
           placeholder="Pesquisar ativo ou ticker..."
-          style={{ flex: "1 1 200px", background: T.bgInput, border: "1px solid #2a2a2a", borderRadius: 8, padding: `${T.sp(10)}px ${T.sp(14)}px`, fontSize: 12, color: T.text, outline: "none", boxSizing: "border-box", fontFamily: "inherit" }}
+          style={{ flex: "1 1 200px", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: `${T.sp(10)}px ${T.sp(14)}px`, fontSize: 12, color: T.text, outline: "none", boxSizing: "border-box", fontFamily: "inherit" }}
         />
         <div style={{ display: "flex", gap: T.sp(4) }}>
           {[["nome", "Nome"], ["variacao", "Variação 24h"]].map(([k, l]) => (
-            <button key={k} onClick={() => setOrdem(k)} style={{ padding: `${T.sp(8)}px ${T.sp(14)}px`, fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", background: ordem === k ? T.text : "transparent", color: ordem === k ? T.bg : T.textMuted, border: `1px solid ${ordem === k ? T.text : T.textFaint}`, borderRadius: 6, cursor: "pointer" }}>{l}</button>
+            <button key={k} onClick={() => setOrdem(k)} style={{ padding: `${T.sp(8)}px ${T.sp(14)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", background: ordem === k ? T.text : "transparent", color: ordem === k ? T.bg : T.textMuted, border: `1px solid ${ordem === k ? T.text : T.textFaint}`, borderRadius: 6, cursor: "pointer" }}>{l}</button>
           ))}
         </div>
         <div style={{ display: "flex", gap: T.sp(4) }}>
           {[["todos", "Todos"], ["tenho", "Já tenho"], ["nao_tenho", "Não tenho"]].map(([k, l]) => (
-            <button key={k} onClick={() => setFiltroPosse(k)} style={{ padding: `${T.sp(8)}px ${T.sp(14)}px`, fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", background: filtroPosse === k ? T.text : "transparent", color: filtroPosse === k ? T.bg : T.textMuted, border: `1px solid ${filtroPosse === k ? T.text : T.textFaint}`, borderRadius: 6, cursor: "pointer" }}>{l}</button>
+            <button key={k} onClick={() => setFiltroPosse(k)} style={{ padding: `${T.sp(8)}px ${T.sp(14)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", background: filtroPosse === k ? T.text : "transparent", color: filtroPosse === k ? T.bg : T.textMuted, border: `1px solid ${filtroPosse === k ? T.text : T.textFaint}`, borderRadius: 6, cursor: "pointer" }}>{l}</button>
           ))}
         </div>
         {!busca.trim() && (
           <div style={{ display: "flex", gap: T.sp(6), flexWrap: "wrap" }}>
             {categoriasComFavoritos.map(c => (
-              <button key={c} onClick={() => setCatAtiva(c)} style={{ padding: `${T.sp(8)}px ${T.sp(16)}px`, fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: catAtiva === c ? T.text : "transparent", color: catAtiva === c ? T.bg : c === "Favoritos" ? T.amber : T.textMuted, border: `1px solid ${catAtiva === c ? T.text : c === "Favoritos" ? `${T.amber}40` : T.textFaint}`, borderRadius: 6, cursor: "pointer", display: "flex", alignItems: "center", gap: T.sp(6) }}>
+              <button key={c} onClick={() => setCatAtiva(c)} style={{ padding: `${T.sp(8)}px ${T.sp(16)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: catAtiva === c ? T.text : "transparent", color: catAtiva === c ? T.bg : c === "Favoritos" ? T.amber : T.textMuted, border: `1px solid ${catAtiva === c ? T.text : c === "Favoritos" ? `${T.amber}40` : T.textFaint}`, borderRadius: 6, cursor: "pointer", display: "flex", alignItems: "center", gap: T.sp(6) }}>
                 {c === "Favoritos" ? "★ Favoritos" : c}<span style={{ opacity: 0.5, fontWeight: 400 }}>{c === "Favoritos" ? favoritos.length : contagemPorCategoria[c]}</span>
               </button>
             ))}
@@ -767,7 +767,7 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
           setPrecos(prev => { const n = { ...prev }; tickersAtual.forEach(t => delete n[t]); return n; });
           setFalhas(prev => { const n = { ...prev }; tickersAtual.forEach(t => delete n[t]); return n; });
           setHistoricos(prev => { const n = { ...prev }; tickersAtual.forEach(t => delete n[t]); return n; });
-        }} style={{ padding: `${T.sp(8)}px ${T.sp(14)}px`, fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", background: "transparent", color: T.textMuted, border: "1px solid #222", borderRadius: 6, cursor: "pointer" }}>↻ Atualizar</button>
+        }} style={{ padding: `${T.sp(8)}px ${T.sp(14)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", background: "transparent", color: T.textMuted, border: `1px solid ${T.border}`, borderRadius: 6, cursor: "pointer" }}>↻ Atualizar</button>
       </div>
 
       {!busca.trim() && ativosFiltrados.length > 0 && (() => {
@@ -890,9 +890,9 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
         />
       )}
       {compareList.length > 0 && (
-        <div style={{ position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", background: T.bgCardAlt, border: "1px solid #333", borderRadius: 12, padding: `${T.sp(12)}px ${T.sp(16)}px`, display: "flex", alignItems: "center", gap: T.sp(12), zIndex: 2500, boxShadow: "0 8px 24px rgba(0,0,0,0.5)" }}>
+        <div style={{ position: "fixed", bottom: 24, left: "50%", transform: "translateX(-50%)", background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 12, padding: `${T.sp(12)}px ${T.sp(16)}px`, display: "flex", alignItems: "center", gap: T.sp(12), zIndex: 2500, boxShadow: "0 8px 24px rgba(0,0,0,0.5)" }}>
           <span style={{ fontSize: 10, color: T.textSub }}>{compareList.length} selecionado{compareList.length > 1 ? "s" : ""}</span>
-          <button onClick={() => setCompareOpen(true)} disabled={compareList.length < 2} style={{ padding: `${T.sp(8)}px ${T.sp(16)}px`, fontSize: 9, fontWeight: 700, textTransform: "uppercase", background: compareList.length < 2 ? T.textFaint : T.text, color: compareList.length < 2 ? T.textSub : T.bg, border: "none", borderRadius: 8, cursor: compareList.length < 2 ? "default" : "pointer" }}>Comparar</button>
+          <button onClick={() => setCompareOpen(true)} disabled={compareList.length < 2} style={{ padding: `${T.sp(8)}px ${T.sp(16)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", background: compareList.length < 2 ? T.textFaint : T.text, color: compareList.length < 2 ? T.textSub : T.bg, border: "none", borderRadius: 8, cursor: compareList.length < 2 ? "default" : "pointer" }}>Comparar</button>
           <button onClick={() => setCompareList([])} style={{ background: "transparent", border: "none", color: T.textMuted, cursor: "pointer", fontSize: 13 }}>✕</button>
         </div>
       )}

@@ -2,11 +2,11 @@ import { useApp } from "../context/AppContext";
 import { ff, mLabel, simularPensaoPortugal } from "../engine";
 
 const K_META = {
-  fm:     { l: "Fundo Maneio", c: "#0ea5b5" },
-  sp:     { l: "S&P 500", c: "#7c3aed" },
-  crypto: { l: "Cripto", c: "#ea580c" },
-  car:    { l: "Veículo", c: "#c2740a" },
-  cas:    { l: "Imóvel", c: "#0a8f5a" },
+  fm:     { l: "Fundo Maneio", c: "#0b6e80" },
+  sp:     { l: "S&P 500", c: "#6d28d9" },
+  crypto: { l: "Cripto", c: "#c2410c" },
+  car:    { l: "Veículo", c: "#92400e" },
+  cas:    { l: "Imóvel", c: "#047857" },
 };
 
 export default function Relatorio() {
@@ -32,96 +32,124 @@ export default function Relatorio() {
 
   const hoje = new Date().toLocaleDateString("pt-PT", { day: "2-digit", month: "long", year: "numeric" });
 
-  const page = { background: "#ffffff", color: "#111111", fontFamily: "'Syne', Helvetica, Arial, sans-serif", padding: "48px", maxWidth: 800, margin: "0 auto" };
-  const h1 = { fontSize: 26, fontWeight: 800, marginBottom: 4 };
-  const sub = { fontSize: 12, color: "#666", marginBottom: 32 };
-  const sectionTitle = { fontSize: 14, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", marginTop: 36, marginBottom: 14, borderBottom: "2px solid #111", paddingBottom: 6 };
-  const table = { width: "100%", borderCollapse: "collapse", fontSize: 11 };
-  const th = { textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #ccc", color: "#555", fontWeight: 700, textTransform: "uppercase", fontSize: 9, letterSpacing: "0.05em" };
-  const td = { padding: "6px 8px", borderBottom: "1px solid #eee" };
+  const page = {
+    background: "#ffffff",
+    color: "#111827",
+    fontFamily: "var(--v-font-ui, 'Inter', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif)",
+    padding: "40px 44px",
+    maxWidth: 820,
+    margin: "0 auto",
+    lineHeight: 1.45,
+  };
+  const h1 = { fontSize: 26, fontWeight: 800, marginBottom: 4, fontFamily: "var(--v-font-display, 'Syne', 'Inter', sans-serif)", letterSpacing: "-0.02em" };
+  const sub = { fontSize: 12, color: "#4b5563", marginBottom: 28 };
+  const sectionTitle = { fontSize: 13, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", marginTop: 32, marginBottom: 12, borderBottom: "2px solid #111827", paddingBottom: 6, breakAfter: "avoid", pageBreakAfter: "avoid" };
+  const table = { width: "100%", borderCollapse: "collapse", fontSize: 11, fontVariantNumeric: "tabular-nums" };
+  const th = { textAlign: "left", padding: "7px 8px", borderBottom: "1px solid #cbd5e1", color: "#374151", fontWeight: 700, textTransform: "uppercase", fontSize: 10, letterSpacing: "0.05em" };
+  const thNum = { ...th, textAlign: "right" };
+  const td = { padding: "7px 8px", borderBottom: "1px solid #e5e7eb" };
+  const tdNum = { ...td, textAlign: "right", fontVariantNumeric: "tabular-nums" };
 
   return (
-    <div style={page}>
+    <div className="veltro-print-report" style={page}>
+      <style>{`
+        @page { size: A4; margin: 14mm; }
+        @media print {
+          body, html { background: #ffffff !important; color: #111827 !important; overflow: visible !important; height: auto !important; }
+          .veltro-print-report { padding: 0 !important; max-width: none !important; }
+          .veltro-print-section { break-inside: avoid; page-break-inside: avoid; }
+          .veltro-print-report tr { break-inside: avoid; page-break-inside: avoid; }
+          .veltro-print-report thead { display: table-header-group; }
+        }
+      `}</style>
       <div style={h1}>Veltro Pro — Relatório Mensal</div>
       <div style={sub}>Gerado em {hoje}</div>
 
       {/* Património */}
-      <div style={sectionTitle}>Património Líquido</div>
-      <div style={{ fontSize: 40, fontWeight: 800, marginBottom: 8 }}>{ff(nw)}</div>
-      {mom != null && (
-        <div style={{ fontSize: 13, color: mom >= 0 ? "#0a8f5a" : "#c2455a", fontWeight: 700 }}>
-          {mom >= 0 ? "▲" : "▼"} {Math.abs(mom).toFixed(1)}% face ao mês anterior
-        </div>
-      )}
+      <div className="veltro-print-section">
+        <div style={sectionTitle}>Património Líquido</div>
+        <div className="tabular-nums" style={{ fontSize: 38, fontWeight: 800, marginBottom: 6 }}>{ff(nw)}</div>
+        {mom != null && (
+          <div style={{ fontSize: 13, color: mom >= 0 ? "#047857" : "#be123c", fontWeight: 700 }}>
+            {mom >= 0 ? "▲" : "▼"} {Math.abs(mom).toFixed(1)}% face ao mês anterior
+          </div>
+        )}
+      </div>
 
       {/* Alocação */}
-      <div style={sectionTitle}>Alocação por Categoria</div>
-      <table style={table}>
-        <thead>
-          <tr><th style={th}>Categoria</th><th style={th}>Valor</th><th style={th}>% do Total</th></tr>
-        </thead>
-        <tbody>
-          {alocacao.map(d => (
-            <tr key={d.key}>
-              <td style={{ ...td, fontWeight: 700 }}><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 999, background: d.c, marginRight: 8 }} />{d.l}</td>
-              <td style={td}>{ff(d.v)}</td>
-              <td style={td}>{nw > 0 ? ((d.v / nw) * 100).toFixed(1) : 0}%</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="veltro-print-section">
+        <div style={sectionTitle}>Alocação por Categoria</div>
+        <table style={table}>
+          <thead>
+            <tr><th style={th}>Categoria</th><th style={thNum}>Valor</th><th style={thNum}>% do Total</th></tr>
+          </thead>
+          <tbody>
+            {alocacao.map(d => (
+              <tr key={d.key}>
+                <td style={{ ...td, fontWeight: 700 }}><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: 999, background: d.c, marginRight: 8 }} />{d.l}</td>
+                <td style={tdNum}>{ff(d.v)}</td>
+                <td style={tdNum}>{nw > 0 ? ((d.v / nw) * 100).toFixed(1) : 0}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {/* Histórico Mensal */}
-      <div style={sectionTitle}>Histórico Mensal</div>
-      <table style={table}>
-        <thead>
-          <tr>
-            <th style={th}>Mês</th><th style={th}>Fundo Maneio</th><th style={th}>S&P 500</th>
-            <th style={th}>Cripto</th><th style={th}>Veículo</th><th style={th}>Imóvel</th><th style={th}>Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {realKeys.map(k => {
-            const r = accumRealData[k] || {};
-            const total = (r.fm ?? 0) + (r.sp ?? 0) + (r.crypto ?? 0) + (r.car ?? 0) + (r.cas ?? 0);
-            return (
-              <tr key={k}>
-                <td style={td}>{mLabel ? mLabel(k) : `Mês ${k}`}</td>
-                <td style={td}>{ff(r.fm ?? 0)}</td>
-                <td style={td}>{ff(r.sp ?? 0)}</td>
-                <td style={td}>{ff(r.crypto ?? 0)}</td>
-                <td style={td}>{ff(r.car ?? 0)}</td>
-                <td style={td}>{ff(r.cas ?? 0)}</td>
-                <td style={{ ...td, fontWeight: 700 }}>{ff(total)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div>
+        <div style={sectionTitle}>Histórico Mensal</div>
+        <table style={table}>
+          <thead>
+            <tr>
+              <th style={th}>Mês</th><th style={thNum}>Fundo Maneio</th><th style={thNum}>S&P 500</th>
+              <th style={thNum}>Cripto</th><th style={thNum}>Veículo</th><th style={thNum}>Imóvel</th><th style={thNum}>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {realKeys.map(k => {
+              const r = accumRealData[k] || {};
+              const total = (r.fm ?? 0) + (r.sp ?? 0) + (r.crypto ?? 0) + (r.car ?? 0) + (r.cas ?? 0);
+              return (
+                <tr key={k}>
+                  <td style={td}>{mLabel ? mLabel(k) : `Mês ${k}`}</td>
+                  <td style={tdNum}>{ff(r.fm ?? 0)}</td>
+                  <td style={tdNum}>{ff(r.sp ?? 0)}</td>
+                  <td style={tdNum}>{ff(r.crypto ?? 0)}</td>
+                  <td style={tdNum}>{ff(r.car ?? 0)}</td>
+                  <td style={tdNum}>{ff(r.cas ?? 0)}</td>
+                  <td style={{ ...tdNum, fontWeight: 700 }}>{ff(total)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
       {/* Métricas FIRE */}
-      <div style={sectionTitle}>Métricas FIRE</div>
-      <table style={table}>
-        <tbody>
-          {resilience && (
-            <tr><td style={{ ...td, fontWeight: 700 }}>Resilience Index</td><td style={td}>{resilience.score} — {resilience.grade?.label}</td></tr>
-          )}
-          {fireMetrics?.fireProgress != null && (
-            <tr><td style={{ ...td, fontWeight: 700 }}>Progresso FIRE (S&P)</td><td style={td}>{(fireMetrics.fireProgress * 100).toFixed(1)}%</td></tr>
-          )}
-          {fireMetrics?.avgSavingsRate != null && (
-            <tr><td style={{ ...td, fontWeight: 700 }}>Taxa de Poupança Média</td><td style={td}>{(fireMetrics.avgSavingsRate * 100).toFixed(1)}%</td></tr>
-          )}
-          {crossover?.crossoverAge != null && (
-            <tr><td style={{ ...td, fontWeight: 700 }}>Crossover Point (idade)</td><td style={td}>{crossover.crossoverAge} anos</td></tr>
-          )}
-          {plan?.ms?.fnc?.date && (
-            <tr><td style={{ ...td, fontWeight: 700 }}>FIRE Number (s/ casa) — plano</td><td style={td}>{plan.ms.fnc.date}</td></tr>
-          )}
-          <tr><td style={{ ...td, fontWeight: 700 }}>Salário Base</td><td style={td}>{ff(sal)}</td></tr>
-          <tr><td style={{ ...td, fontWeight: 700 }}>Despesas Fixas</td><td style={td}>{ff(desp)}</td></tr>
-        </tbody>
-      </table>
+      <div className="veltro-print-section">
+        <div style={sectionTitle}>Métricas FIRE</div>
+        <table style={table}>
+          <tbody>
+            {resilience && (
+              <tr><td style={{ ...td, fontWeight: 700 }}>Resilience Index</td><td style={tdNum}>{resilience.score} — {resilience.grade?.label}</td></tr>
+            )}
+            {fireMetrics?.fireProgress != null && (
+              <tr><td style={{ ...td, fontWeight: 700 }}>Progresso FIRE (S&P)</td><td style={tdNum}>{(fireMetrics.fireProgress * 100).toFixed(1)}%</td></tr>
+            )}
+            {fireMetrics?.avgSavingsRate != null && (
+              <tr><td style={{ ...td, fontWeight: 700 }}>Taxa de Poupança Média</td><td style={tdNum}>{(fireMetrics.avgSavingsRate * 100).toFixed(1)}%</td></tr>
+            )}
+            {crossover?.crossoverAge != null && (
+              <tr><td style={{ ...td, fontWeight: 700 }}>Crossover Point (idade)</td><td style={tdNum}>{crossover.crossoverAge} anos</td></tr>
+            )}
+            {plan?.ms?.fnc?.date && (
+              <tr><td style={{ ...td, fontWeight: 700 }}>FIRE Number (s/ casa) — plano</td><td style={tdNum}>{plan.ms.fnc.date}</td></tr>
+            )}
+            <tr><td style={{ ...td, fontWeight: 700 }}>Salário Base</td><td style={tdNum}>{ff(sal)}</td></tr>
+            <tr><td style={{ ...td, fontWeight: 700 }}>Despesas Fixas</td><td style={tdNum}>{ff(desp)}</td></tr>
+          </tbody>
+        </table>
+      </div>
 
       {/* Pensões Portugal (DL 187/2007) */}
       {(() => {
@@ -143,21 +171,21 @@ export default function Relatorio() {
           anosNaReforma: pCfg.anosNaReforma ?? 20,
         });
         return (
-          <>
+          <div className="veltro-print-section">
             <div style={sectionTitle}>Pensões Portugal (DL n.º 187/2007)</div>
             <table style={table}>
               <tbody>
-                <tr><td style={{ ...td, fontWeight: 700 }}>Pensão Pública Estimada (×14m)</td><td style={td}>{ff(sim.pensaoEfetivaBruta14)} (equiv. 12m: {ff(sim.pensaoEfetiva12)})</td></tr>
-                <tr><td style={{ ...td, fontWeight: 700 }}>Taxa de Substituição</td><td style={td}>{(sim.taxaSubstituicaoBruta * 100).toFixed(1)}% bruta · {(sim.taxaSubstituicaoLiquida * 100).toFixed(1)}% líquida</td></tr>
-                <tr><td style={{ ...td, fontWeight: 700 }}>Fosso Mensal / Esforço ETF·PPR</td><td style={td}>{ff(sim.fossoMensal12)}/mês · +{ff(sim.esforcoAdicionalMes)}/mês</td></tr>
-                <tr><td style={{ ...td, fontWeight: 700 }}>TIR Real Implícita PAYG (34,75%)</td><td style={td}>{sim.tirTotalPAYG != null ? `${(sim.tirTotalPAYG * 100).toFixed(2)}%/ano` : "—"}</td></tr>
+                <tr><td style={{ ...td, fontWeight: 700 }}>Pensão Pública Estimada (×14m)</td><td style={tdNum}>{ff(sim.pensaoEfetivaBruta14)} (equiv. 12m: {ff(sim.pensaoEfetiva12)})</td></tr>
+                <tr><td style={{ ...td, fontWeight: 700 }}>Taxa de Substituição</td><td style={tdNum}>{(sim.taxaSubstituicaoBruta * 100).toFixed(1)}% bruta · {(sim.taxaSubstituicaoLiquida * 100).toFixed(1)}% líquida</td></tr>
+                <tr><td style={{ ...td, fontWeight: 700 }}>Fosso Mensal / Esforço ETF·PPR</td><td style={tdNum}>{ff(sim.fossoMensal12)}/mês · +{ff(sim.esforcoAdicionalMes)}/mês</td></tr>
+                <tr><td style={{ ...td, fontWeight: 700 }}>TIR Real Implícita PAYG (34,75%)</td><td style={tdNum}>{sim.tirTotalPAYG != null ? `${(sim.tirTotalPAYG * 100).toFixed(2)}%/ano` : "—"}</td></tr>
               </tbody>
             </table>
-          </>
+          </div>
         );
       })()}
 
-      <div style={{ marginTop: 48, fontSize: 9, color: "#999", textAlign: "center" }}>Relatório gerado automaticamente pelo Veltro Pro.</div>
+      <div style={{ marginTop: 40, fontSize: 10, color: "#555555", textAlign: "center" }}>Relatório gerado automaticamente pelo Veltro Pro.</div>
     </div>
   );
 }

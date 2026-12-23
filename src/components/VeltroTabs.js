@@ -139,7 +139,7 @@ export default function VeltroTabs({ tabs = [], active, onChange, size = "md", s
             {tab.badge != null && (
               <span
                 style={{
-                  fontSize: 9,
+                  fontSize: 10,
                   fontWeight: 700,
                   padding: "1px 6px",
                   borderRadius: 999,

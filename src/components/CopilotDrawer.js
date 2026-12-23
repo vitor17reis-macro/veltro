@@ -238,6 +238,9 @@ export default function CopilotDrawer({ open, onClose }) {
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", justifyContent: "flex-end", background: "rgba(0,0,0,0.45)", backdropFilter: "blur(4px)" }} onClick={onClose}>
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Copiloto Veltro"
         onClick={e => e.stopPropagation()}
         style={{
           width: 440,
@@ -254,7 +257,7 @@ export default function CopilotDrawer({ open, onClose }) {
         <div style={{
           padding: "14px 18px",
           borderBottom: `1px solid ${T.border}`,
-          background: "linear-gradient(135deg, rgba(34,211,238,0.08) 0%, rgba(15,23,42,0.4) 100%)",
+          background: T.isDark ? "linear-gradient(135deg, rgba(34,211,238,0.08) 0%, rgba(15,23,42,0.4) 100%)" : `linear-gradient(135deg, ${T.cyan}12 0%, ${T.bgElevated} 100%)`,
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
@@ -281,13 +284,13 @@ export default function CopilotDrawer({ open, onClose }) {
                   Copiloto Veltro
                 </span>
                 <span style={{
-                  fontSize: 9,
+                  fontSize: 10,
                   fontWeight: 700,
                   padding: "2px 6px",
                   borderRadius: 999,
                   background: "rgba(16,185,129,0.14)",
-                  color: "#34d399",
-                  border: "1px solid rgba(16,185,129,0.3)",
+                  color: T.green,
+                  border: `1px solid ${T.green}4d`,
                 }}>
                   100% Offline
                 </span>
@@ -302,19 +305,22 @@ export default function CopilotDrawer({ open, onClose }) {
               <button
                 type="button"
                 title="Nova conversa"
+                aria-label="Nova conversa"
                 onClick={() => {
                   setMessages([messages[0]]);
                   setPendingAction(null);
                   setMemory({ lastTopic: null, lastCreatedTx: null, lastAction: null, pendingSlot: null });
                 }}
-                style={{ background: "rgba(255,255,255,0.04)", border: `1px solid ${T.border}`, color: T.textSub, borderRadius: 8, width: 28, height: 28, cursor: "pointer", fontSize: 12 }}
+                style={{ background: T.bgElevated, border: `1px solid ${T.border}`, color: T.textSub, borderRadius: 8, width: 28, height: 28, cursor: "pointer", fontSize: 12 }}
               >
                 ↺
               </button>
             )}
             <button
+              type="button"
+              aria-label="Fechar Copiloto"
               onClick={onClose}
-              style={{ background: "rgba(255,255,255,0.04)", border: `1px solid ${T.border}`, color: T.textSub, borderRadius: 8, width: 28, height: 28, cursor: "pointer", fontSize: 12 }}
+              style={{ background: T.bgElevated, border: `1px solid ${T.border}`, color: T.textSub, borderRadius: 8, width: 28, height: 28, cursor: "pointer", fontSize: 12 }}
             >
               ✕
             </button>
@@ -322,7 +328,7 @@ export default function CopilotDrawer({ open, onClose }) {
         </div>
 
         {/* Mensagens */}
-        <div style={{ flex: 1, overflowY: "auto", padding: "16px 18px", display: "flex", flexDirection: "column", gap: 12 }}>
+        <div role="log" aria-live="polite" style={{ flex: 1, overflowY: "auto", padding: "16px 18px", display: "flex", flexDirection: "column", gap: 12 }}>
           {messages.length <= 1 && !pendingAction ? (
             <div style={{ margin: "auto 0", display: "flex", flexDirection: "column", gap: 14, padding: "8px 4px" }}>
               <div style={{ textAlign: "center", paddingBottom: 4 }}>
@@ -342,7 +348,7 @@ export default function CopilotDrawer({ open, onClose }) {
                       textAlign: "left",
                       padding: "11px 12px",
                       borderRadius: 12,
-                      background: "linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.01) 100%)",
+                      background: T.bgElevated,
                       border: `1px solid ${T.border}`,
                       cursor: "pointer",
                       display: "flex",
@@ -365,7 +371,7 @@ export default function CopilotDrawer({ open, onClose }) {
                   maxWidth: "88%",
                   background: m.role === "user"
                     ? "linear-gradient(135deg, rgba(34,211,238,0.18) 0%, rgba(2,132,199,0.18) 100%)"
-                    : "rgba(255,255,255,0.03)",
+                    : T.bgElevated,
                   border: `1px solid ${m.role === "user" ? "rgba(34,211,238,0.35)" : T.border}`,
                   borderRadius: m.role === "user" ? "14px 14px 4px 14px" : "14px 14px 14px 4px",
                   padding: "10px 14px",
@@ -396,7 +402,7 @@ export default function CopilotDrawer({ open, onClose }) {
                 <span style={{ fontSize: 11, fontWeight: 800, color: pendingAction.danger ? T.rose : T.cyan, textTransform: "uppercase" }}>
                   {pendingAction.title}
                 </span>
-                <span style={{ fontSize: 9, padding: "2px 8px", borderRadius: 6, background: T.bgInput, color: T.textSub, fontWeight: 700 }}>
+                <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 6, background: T.bgInput, color: T.textSub, fontWeight: 700 }}>
                   {pendingAction.badge}
                 </span>
               </div>
@@ -438,7 +444,7 @@ export default function CopilotDrawer({ open, onClose }) {
                     borderRadius: 8,
                     border: "none",
                     background: pendingAction.danger ? T.rose : T.green,
-                    color: "#000",
+                    color: T.isDark ? "#000" : "#ffffff",
                     fontWeight: 800,
                     fontSize: 12,
                     cursor: "pointer",
@@ -463,7 +469,7 @@ export default function CopilotDrawer({ open, onClose }) {
           <div style={{
             padding: "12px 14px",
             borderTop: `1px solid ${T.border}`,
-            background: "linear-gradient(180deg, rgba(15,23,42,0.98) 0%, rgba(10,15,26,0.98) 100%)",
+            background: T.bgCardAlt || T.bgElevated,
           }}>
             <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 8, marginBottom: 8, borderBottom: `1px solid ${T.border}` }}>
               {FLOW_GROUPS.map(g => {
@@ -479,9 +485,9 @@ export default function CopilotDrawer({ open, onClose }) {
                       padding: "5px 10px",
                       borderRadius: 999,
                       whiteSpace: "nowrap",
-                      background: active ? "rgba(34,211,238,0.16)" : "transparent",
-                      color: active ? "#22d3ee" : T.textSub,
-                      border: `1px solid ${active ? "rgba(34,211,238,0.45)" : "transparent"}`,
+                      background: active ? `${T.cyan}24` : "transparent",
+                      color: active ? T.cyan : T.textSub,
+                      border: `1px solid ${active ? `${T.cyan}66` : "transparent"}`,
                       cursor: "pointer",
                       transition: "all 0.15s ease",
                     }}
@@ -515,14 +521,14 @@ export default function CopilotDrawer({ open, onClose }) {
                     fontWeight: 500,
                     padding: "7px 10px",
                     borderRadius: 8,
-                    background: "rgba(255,255,255,0.03)",
+                    background: T.bgElevated,
                     border: `1px solid ${T.border}`,
                     color: T.text,
                     cursor: "pointer",
                   }}
                 >
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.label}</span>
-                  <span style={{ fontSize: 9, color: item.mode === "fill" ? "#94a3b8" : "#22d3ee", flexShrink: 0 }}>
+                  <span style={{ fontSize: 10, color: item.mode === "fill" ? T.textMuted : T.cyan, flexShrink: 0 }}>
                     {item.mode === "fill" ? "Editar" : "Abrir"}
                   </span>
                 </button>
@@ -542,6 +548,7 @@ export default function CopilotDrawer({ open, onClose }) {
         }}>
           <button
             type="button"
+            aria-expanded={showFlows}
             onClick={() => setShowFlows(v => !v)}
             style={{
               fontSize: 11,
@@ -549,9 +556,9 @@ export default function CopilotDrawer({ open, onClose }) {
               padding: "5px 10px",
               borderRadius: 999,
               whiteSpace: "nowrap",
-              background: showFlows ? "#22d3ee" : "rgba(34,211,238,0.14)",
-              border: "1px solid rgba(34,211,238,0.45)",
-              color: showFlows ? "#04131c" : "#22d3ee",
+              background: showFlows ? T.cyan : `${T.cyan}20`,
+              border: `1px solid ${T.cyan}66`,
+              color: showFlows ? (T.isDark ? "#04131c" : "#ffffff") : T.cyan,
               cursor: "pointer",
               flexShrink: 0,
             }}
@@ -570,7 +577,7 @@ export default function CopilotDrawer({ open, onClose }) {
                 overflow: "hidden",
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
-                background: "rgba(255,255,255,0.03)",
+                background: T.bgElevated,
                 border: `1px solid ${T.border}`,
                 color: T.textSub,
                 cursor: "pointer",
@@ -609,7 +616,7 @@ export default function CopilotDrawer({ open, onClose }) {
               borderRadius: 10,
               border: "none",
               background: T.cyan,
-              color: "#000",
+              color: T.isDark ? "#000" : "#ffffff",
               fontWeight: 800,
               fontSize: 12,
               cursor: "pointer",

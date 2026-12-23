@@ -278,13 +278,13 @@ export default function Portfolio() {
     : "—";
 
   const SortBtn = ({ k, label }) => (
-    <button onClick={() => setSort(k)} style={{ padding: "5px 12px", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: sort === k ? T.text : "transparent", color: sort === k ? T.bg : T.textMuted, border: `1px solid ${sort === k ? T.text : T.textFaint}`, borderRadius: 6, cursor: "pointer" }}>{label}</button>
+    <button onClick={() => setSort(k)} style={{ padding: "5px 12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: sort === k ? T.text : "transparent", color: sort === k ? T.bg : T.textMuted, border: `1px solid ${sort === k ? T.text : T.textFaint}`, borderRadius: 6, cursor: "pointer" }}>{label}</button>
   );
 
 
 
   const FilterBtn = ({ k }) => (
-    <button onClick={() => setFilter(k)} style={{ padding: "5px 12px", fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: filter === k ? (CAT_COLORS[k] || T.text) : "transparent", color: filter === k ? T.bg : T.textMuted, border: `1px solid ${filter === k ? (CAT_COLORS[k] || T.text) : T.textFaint}`, borderRadius: 6, cursor: "pointer" }}>{k}</button>
+    <button onClick={() => setFilter(k)} style={{ padding: "5px 12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: filter === k ? (CAT_COLORS[k] || T.text) : "transparent", color: filter === k ? T.bg : T.textMuted, border: `1px solid ${filter === k ? (CAT_COLORS[k] || T.text) : T.textFaint}`, borderRadius: 6, cursor: "pointer" }}>{k}</button>
   );
 
   return (
@@ -607,7 +607,7 @@ export default function Portfolio() {
                         stroke={T.amber}
                         strokeDasharray="4 4"
                         strokeOpacity={0.55}
-                        label={{ value: "Investido", position: "insideTopRight", fill: T.amber, fontSize: 9, fontWeight: 700 }}
+                        label={{ value: "Investido", position: "insideTopRight", fill: T.amber, fontSize: 10, fontWeight: 700 }}
                       />
                     )}
                     <Area type="monotone" dataKey="Valor" name="Valor de Mercado" stroke={T.accent || T.cyan} fill="url(#gradPortV3)" strokeWidth={2.3} dot={false} activeDot={getActiveDot(T.accent || T.cyan, T)} />
@@ -735,11 +735,11 @@ export default function Portfolio() {
                         return (
                           <div key={i} style={{ background: T.bgHover, border: `1px solid ${T.rose}25`, borderRadius: 12, padding: "12px 14px" }}>
                             <div style={{ fontSize: 10, fontWeight: 800, color: T.text }}>{st.cenario}</div>
-                            <div style={{ fontSize: 9, color: T.rose, marginTop: 2 }}>{st.desc}</div>
+                            <div style={{ fontSize: 10, color: T.rose, marginTop: 2 }}>{st.desc}</div>
                             <div className="v-num" style={{ fontSize: 16, fontWeight: 900, color: T.rose, margin: "8px 0 2px" }}>
                               -<span className="money-blur">{ff2(st.perda)}</span> <span style={{ fontSize: 10, fontWeight: 700 }}>(-{quedaPct.toFixed(1)}%)</span>
                             </div>
-                            <div style={{ fontSize: 9, color: T.textSub }}>
+                            <div style={{ fontSize: 10, color: T.textSub }}>
                               Património pós-queda: <strong className="money-blur" style={{ color: T.text }}>{ff2(restante)}</strong>
                             </div>
                           </div>
@@ -767,7 +767,7 @@ export default function Portfolio() {
                       </div>
                     </div>
                     <div style={{ marginTop: 12, padding: "10px 14px", background: "rgba(0,245,212,0.06)", border: `1px solid ${T.cyan}30`, borderRadius: 10 }}>
-                      <div style={{ fontSize: 9, fontWeight: 800, color: T.cyan, textTransform: "uppercase" }}>Estratégia Recomendada pelo Ciclo</div>
+                      <div style={{ fontSize: 10, fontWeight: 800, color: T.cyan, textTransform: "uppercase" }}>Estratégia Recomendada pelo Ciclo</div>
                       <div style={{ fontSize: 10, color: T.text, marginTop: 4, lineHeight: 1.45 }}>
                         {dicas.map((d, idx) => (
                           <div key={idx}>• {d}</div>
@@ -952,7 +952,7 @@ export default function Portfolio() {
                           }}
                         >
                           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", minWidth: 0 }}>
-                            <span style={{ fontSize: 9, fontWeight: 800, color: cor, background: `${cor}15`, border: `1px solid ${cor}30`, borderRadius: 4, padding: "3px 7px", textTransform: "uppercase" }}>
+                            <span style={{ fontSize: 10, fontWeight: 800, color: cor, background: `${cor}15`, border: `1px solid ${cor}30`, borderRadius: 4, padding: "3px 7px", textTransform: "uppercase" }}>
                               {tipoLabel}
                             </span>
                             <span style={{ fontSize: 12, color: T.textSub, minWidth: 82 }}>{tx.data ? tx.data.split("-").reverse().join("/") : "—"}</span>
@@ -1238,7 +1238,7 @@ export default function Portfolio() {
                     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
                         <div style={{ background: T.bg, border: `1px solid ${T.border}`, borderRadius: 12, padding: "12px 16px" }}>
-                          <div style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", color: T.textSub }}>Imposto Latente Estimado</div>
+                          <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: T.textSub }}>Imposto Latente Estimado</div>
                           <div className="v-num" style={{ fontSize: 18, fontWeight: 800, color: totalImpostoEst > 0 ? "#f59e0b" : "#00ff66", marginTop: 4 }}>
                             €{totalImpostoEst.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </div>
@@ -1248,7 +1248,7 @@ export default function Portfolio() {
                       <div style={{ overflowX: "auto" }}>
                         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
                           <thead>
-                            <tr style={{ color: T.textSub, textAlign: "left", fontSize: 9, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                            <tr style={{ color: T.textSub, textAlign: "left", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.06em" }}>
                               <th style={{ padding: "8px 6px", borderBottom: `1px solid ${T.border}` }}>Ativo</th>
                               <th style={{ padding: "8px 6px", borderBottom: `1px solid ${T.border}` }}>Qtd Total</th>
                               <th style={{ padding: "8px 6px", borderBottom: `1px solid ${T.border}` }}>Isento (0%)</th>
@@ -1282,7 +1282,7 @@ export default function Portfolio() {
                                   {a.isCrypto && a.lotesCountdown?.length > 0 && (
                                     <div style={{ marginTop: 4, display: "flex", flexDirection: "column", gap: 2 }}>
                                       {a.lotesCountdown.map((lc, lidx) => (
-                                        <div key={lidx} style={{ fontSize: 9, color: T.amber, display: "flex", alignItems: "center", gap: 6 }}>
+                                        <div key={lidx} style={{ fontSize: 10, color: T.amber, display: "flex", alignItems: "center", gap: 6 }}>
                                           <span>⏱ Lote {+lc.qtd.toFixed(4)}: faltam <strong>{lc.diasRestantes}d</strong> ({lc.data || "data N/D"})</span>
                                           <div style={{ width: 45, height: 4, background: "rgba(255,255,255,0.1)", borderRadius: 2, overflow: "hidden" }}>
                                             <div style={{ width: `${lc.pctConcluido}%`, height: "100%", background: lc.pctConcluido >= 80 ? "#00ff66" : T.amber }} />
@@ -1313,21 +1313,21 @@ export default function Portfolio() {
                           <div style={{ padding: "12px 14px", borderRadius: 10, background: T.bgHover, border: `1px solid ${T.border}` }}>
                             <div style={{ fontSize: 10, fontWeight: 800, color: T.text }}>1. Isenção Prioritária (≥365d)</div>
                             <div style={{ fontSize: 10, color: T.green, marginTop: 4, fontWeight: 700 }}>Taxa Efetiva: 0,0% IRS</div>
-                            <div style={{ fontSize: 9, color: T.textSub, marginTop: 4, lineHeight: 1.4 }}>
+                            <div style={{ fontSize: 10, color: T.textSub, marginTop: 4, lineHeight: 1.4 }}>
                               Vende exclusivamente lotes cripto com mais de 1 ano de antiguidade. Isenção total e sem retenção na fonte.
                             </div>
                           </div>
                           <div style={{ padding: "12px 14px", borderRadius: 10, background: T.bgHover, border: `1px solid ${T.border}` }}>
                             <div style={{ fontSize: 10, fontWeight: 800, color: T.text }}>2. Regra FIFO (Legal PT)</div>
                             <div style={{ fontSize: 10, color: T.amber, marginTop: 4, fontWeight: 700 }}>First In, First Out</div>
-                            <div style={{ fontSize: 9, color: T.textSub, marginTop: 4, lineHeight: 1.4 }}>
+                            <div style={{ fontSize: 10, color: T.textSub, marginTop: 4, lineHeight: 1.4 }}>
                               Regra padrão da AT: abate primeiro os lotes mais antigos. Se foram comprados a preços mais baixos, a mais-valia é maior.
                             </div>
                           </div>
                           <div style={{ padding: "12px 14px", borderRadius: 10, background: T.bgHover, border: `1px solid ${T.border}` }}>
                             <div style={{ fontSize: 10, fontWeight: 800, color: T.text }}>3. HIFO (Highest In, First Out)</div>
                             <div style={{ fontSize: 10, color: T.cyan, marginTop: 4, fontWeight: 700 }}>Minimização de Ganho</div>
-                            <div style={{ fontSize: 9, color: T.textSub, marginTop: 4, lineHeight: 1.4 }}>
+                            <div style={{ fontSize: 10, color: T.textSub, marginTop: 4, lineHeight: 1.4 }}>
                               Selecionar lotes adquiridos no topo de mercado para minimizar ou gerar menos-valias dedutíveis aos 5 anos seguintes.
                             </div>
                           </div>

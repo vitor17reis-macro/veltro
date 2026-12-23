@@ -1858,9 +1858,12 @@ export function calcEfficientFrontier(portfolio_posicoes, portfolio_historico, s
     const vals = portfolio_historico.map(h=>h.valor);
     const returns = [];
     for (let i=1;i<vals.length;i++) if(vals[i-1]>0) returns.push((vals[i]-vals[i-1])/vals[i-1]);
-    const mean = returns.reduce((a,b)=>a+b,0)/returns.length;
-    const variance = returns.reduce((s,r)=>s+Math.pow(r-mean,2),0)/returns.length;
-    cryptoVol = Math.sqrt(variance) * Math.sqrt(252); // anualizada
+    if (returns.length > 0) {
+      const mean = returns.reduce((a,b)=>a+b,0)/returns.length;
+      const variance = returns.reduce((s,r)=>s+Math.pow(r-mean,2),0)/returns.length;
+      const calcVol = Math.sqrt(variance) * Math.sqrt(252); // anualizada
+      if (Number.isFinite(calcVol) && calcVol > 0) cryptoVol = calcVol;
+    }
   }
   const etfVol = 0.15; // volatilidade histórica típica do S&P500
 

@@ -503,8 +503,8 @@ export function Badge({ children, color, filled = false, size = "md" }) {
   const { T } = useApp();
   const c = color || T.textSub;
   const sizes = {
-    sm: { padding: "2px 6px", fontSize: 8, borderRadius: 4 },
-    md: { padding: "4px 10px", fontSize: 9, borderRadius: 6 },
+    sm: { padding: "2px 6px", fontSize: 10, borderRadius: 4 },
+    md: { padding: "4px 10px", fontSize: 10, borderRadius: 6 },
   };
   return (
     <span style={{
@@ -525,7 +525,7 @@ export function Slider({ label, value, min, max, step = 1, onChange, fmtFn, colo
         <span style={{ fontSize: 11, color: T.textSub, textTransform: "uppercase", letterSpacing: "0.05em" }}>{label}</span>
         <span className="font-syne tabular-nums" style={{ fontSize: 12, fontWeight: 700, color: color || T.text }}>{fmtFn ? fmtFn(value) : value}</span>
       </div>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(Number(e.target.value))} style={{ width: "100%", accentColor: color || T.accent || T.text }} />
+      <input type="range" aria-label={label} aria-valuetext={fmtFn ? fmtFn(value) : String(value)} min={min} max={max} step={step} value={value} onChange={e => onChange(Number(e.target.value))} style={{ width: "100%", accentColor: color || T.accent || T.text }} />
     </div>
   );
 }
@@ -610,7 +610,7 @@ export function InfoTip({ text, color }) {
         onClick={() => (open ? setOpen(false) : abrir())}
         style={{
           width: 14, height: 14, borderRadius: "50%", border: `1px solid ${c}80`, color: c,
-          fontSize: 9, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center",
+          fontSize: 10, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center",
           cursor: "pointer", lineHeight: 1, userSelect: "none",
         }}
       >?</span>
@@ -688,7 +688,7 @@ export function TableHeader({ columns, gridTemplateColumns, style = {} }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns, gap: 8, padding: "8px 16px", marginBottom: 6, borderBottom: `1px solid ${T.borderSubtle || T.border}`, ...style }}>
       {columns.map(h => (
-        <div key={h} style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700 }}>{h}</div>
+        <div key={h} style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700 }}>{h}</div>
       ))}
     </div>
   );
@@ -885,7 +885,7 @@ export function Slicer({ options = [], value, onChange, size = "sm", style = {} 
             {opt.badge != null && (
               <span
                 style={{
-                  fontSize: 9,
+                  fontSize: 10,
                   fontWeight: 700,
                   padding: "1px 5px",
                   borderRadius: 999,

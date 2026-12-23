@@ -4,6 +4,7 @@ import VeltroTabs from "../components/VeltroTabs";
 import DarkDropdown from "../components/DarkDropdown";
 import PeriodSelector from "../components/PeriodSelector";
 import VeltroEmptyState from "../components/VeltroEmptyState";
+import ConfirmModal from "../components/ConfirmModal";
 import AmortizationEvolutionCard from "../components/AmortizationEvolutionCard";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
@@ -58,7 +59,11 @@ function getAmortizedSliceForYm(tx, targetYm) {
 }
 
 export default function Movimentos() {
-  const { T, realData, updateReal, refreshCashboardSummary, cfg } = useApp();
+  const { T, realData, updateReal, refreshCashboardSummary, cfg, planStartYear, planStartMonth } = useApp();
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [isSubmittingTx, setIsSubmittingTx] = useState(false);
+  const [isSubmittingTransfer, setIsSubmittingTransfer] = useState(false);
+  const [transferAmount, setTransferAmount] = useState("");
   const { showToast } = useToast();
   const nav = useNavigate();
 
@@ -199,7 +204,7 @@ export default function Movimentos() {
       }
       return true;
     });
-  }, [dbState.transactions, selectedYm, typeFilter, search, catMap, accMap]);
+  }, [dbState.transactions, selectedYm, typeFilter, search, catMap, accMap, ymOptions]);
 
   // Estatísticas do período (com suporte a Lente Amortizada)
   const monthStats = useMemo(() => {
@@ -295,10 +300,12 @@ export default function Movimentos() {
 
   const handleSubmitTx = async (e) => {
     e.preventDefault();
+    if (isSubmittingTx) return;
     if (!amount || Number(amount) <= 0 || !accountId) {
       showToast("Preenche o valor e a conta de origem", "warn");
       return;
     }
+    setIsSubmittingTx(true);
     const payload = {
       id: editingTxId || undefined,
       type: txType,
@@ -317,24 +324,36 @@ export default function Movimentos() {
       is_recurring: isRecurring,
     };
 
-    const res = editingTxId
-      ? await window.electronAPI?.cashboardUpdateTx(payload)
-      : await window.electronAPI?.cashboardAddTx(payload);
+    try {
+      const res = editingTxId
+        ? await window.electronAPI?.cashboardUpdateTx(payload)
+        : await window.electronAPI?.cashboardAddTx(payload);
 
-    if (res?.ok) {
-      resetTxForm();
-      showToast(editingTxId ? "✓ Movimento atualizado" : "✓ Movimento registado na base SQLite", "success");
-      await loadCashboard();
-    } else {
-      showToast("Erro ao gravar movimento: " + (res?.error || ""), "danger");
+      if (res?.ok) {
+        resetTxForm();
+        showToast(editingTxId ? "✓ Movimento atualizado" : "✓ Movimento registado na base SQLite", "success");
+        await loadCashboard();
+      } else {
+        showToast("Erro ao gravar movimento: " + (res?.error || "sem resposta"), "danger");
+      }
+    } catch (err) {
+      showToast("Erro ao gravar movimento: " + (err?.message || "falha inesperada"), "danger");
+    } finally {
+      setIsSubmittingTx(false);
     }
   };
 
   const handleDeleteTx = async (id) => {
-    const res = await window.electronAPI?.cashboardDeleteTx(id);
-    if (res?.ok) {
-      showToast("✓ Movimento revertido e saldo atualizado", "info");
-      await loadCashboard();
+    try {
+      const res = await window.electronAPI?.cashboardDeleteTx(id);
+      if (res?.ok) {
+        showToast("✓ Movimento revertido e saldo atualizado", "info");
+        await loadCashboard();
+      } else {
+        showToast("Erro ao reverter movimento: " + (res?.error || "sem resposta"), "danger");
+      }
+    } catch (err) {
+      showToast("Erro ao reverter movimento: " + (err?.message || "falha inesperada"), "danger");
     }
   };
 
@@ -346,7 +365,9 @@ export default function Movimentos() {
       return;
     }
     const [yrStr, moStr] = ym.split("-");
-    const planM = Math.max(1, (Number(yrStr) - 2026) * 12 + (Number(moStr) - 4) + 1);
+    const baseYr = Number(planStartYear) || 2026;
+    const baseMo = Number(planStartMonth) || 4;
+    const planM = Math.max(1, (Number(yrStr) - baseYr) * 12 + (Number(moStr) - baseMo) + 1);
     if (realData?.[planM]?.confirmado) {
       showToast(`🔒 ${mLabel(planM)} já está fechado (LOCKED). Reabre na Auditoria Mensal antes de sobrescrever.`, "warn");
       return;
@@ -512,7 +533,7 @@ export default function Movimentos() {
         tabs={[
           { id: "transacoes",  label: "Transações",          badge: filteredTxs.length || undefined },
           { id: "contas",      label: "Contas & Metas",      badge: dbState.accounts?.length || undefined },
-          { id: "orcamentos",  label: "Orçamentos",          badge: (dbState.categories || []).filter(c => Number(c.monthly_budget) > 0).length || undefined },
+          { id: "orcamentos",  label: "Orçamentos",          badge: (dbState.categories || []).filter(c => Number(c.budget ?? c.monthly_budget) > 0).length || undefined },
           { id: "analise",     label: "Análise & Stress" },
           { id: "recorrentes", label: "Recorrentes & Regras", badge: dbState.rules?.length || undefined },
         ]}
@@ -542,7 +563,7 @@ export default function Movimentos() {
         <KpiCard
           label={isAmortizedMode ? "Despesas (Amortizadas)" : "Despesas (Brutas)"}
           value={<span className="money-blur">{ff(monthStats.exp)}</span>}
-          sub={isAmortizedMode ? `Bruto: ${ff(monthStats.expRaw)}` : `Amortizado: ${ff(monthStats.expAmort)}`}
+          sub={isAmortizedMode ? <span>Bruto: <span className="money-blur">{ff(monthStats.expRaw)}</span></span> : <span>Amortizado: <span className="money-blur">{ff(monthStats.expAmort)}</span></span>}
           color={T.rose}
         />
         <KpiCard
@@ -576,7 +597,17 @@ export default function Movimentos() {
         const custoSubsAnual = custoSubsMes * 12;
         const impactoFIRE = custoSubsMes * 300; // Regra dos 25x
 
-        const expMes = monthStats.exp;
+        const curYmKey = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+        const isCurrentMonthSelected = selectedYm === curYmKey;
+        const expMes = isCurrentMonthSelected
+          ? monthStats.exp
+          : (dbState.transactions || [])
+              .filter(t => t.type === "expense" && (t.date || "").startsWith(curYmKey))
+              .reduce((s, t) => {
+                const amt = Number(t.amount) || 0;
+                const months = isAmortizedMode && Number(t.amortize_months) > 1 ? Number(t.amortize_months) : 1;
+                return s + (amt / months);
+              }, 0);
         const tetoMensalPlano = Number(cfg?.desp ?? 500);
         const ritmoDiarioRestante = Math.max(0, (tetoMensalPlano - expMes) / diasRestantes);
 
@@ -584,8 +615,8 @@ export default function Movimentos() {
           <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: 14, marginBottom: T.sp(20) }}>
             <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 12, padding: "12px 18px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <div>
-                <div style={{ fontSize: 9, fontWeight: 800, textTransform: "uppercase", color: T.cyan, letterSpacing: "0.08em" }}>
-                  ⏱ Ritmo de Gastos Diário ({selectedYm === "all" ? "Mês Atual" : selectedYm})
+                <div style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", color: T.cyan, letterSpacing: "0.08em" }}>
+                  ⏱ Ritmo de Gastos Diário ({curYmKey})
                 </div>
                 <div style={{ fontSize: 11, color: T.textSub, marginTop: 4 }}>
                   Passaram <strong>{diaDoMes} de {totalDiasNoMes} dias</strong>. Orçamento discricionário restante disponível:
@@ -595,13 +626,13 @@ export default function Movimentos() {
                 <div className="v-num" style={{ fontSize: 18, fontWeight: 800, color: ritmoDiarioRestante > 10 ? T.green : T.amber }}>
                   <span className="money-blur">{ff(ritmoDiarioRestante)}</span><span style={{ fontSize: 11, fontWeight: 500, color: T.textSub }}>/dia</span>
                 </div>
-                <div style={{ fontSize: 9, color: T.textMuted, marginTop: 2 }}>para manter o plano no verde</div>
+                <div style={{ fontSize: 10, color: T.textMuted, marginTop: 2 }}>para manter o plano no verde</div>
               </div>
             </div>
 
             <div style={{ background: `${T.rose}0a`, border: `1px solid ${T.rose}30`, borderRadius: 12, padding: "12px 18px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <div>
-                <div style={{ fontSize: 9, fontWeight: 800, textTransform: "uppercase", color: T.rose, letterSpacing: "0.08em" }}>
+                <div style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", color: T.rose, letterSpacing: "0.08em" }}>
                   🔎 Subscrições & Custos Fixos Detetados ({totalSubs.length})
                 </div>
                 <div style={{ fontSize: 10, color: T.textSub, marginTop: 4 }}>
@@ -671,7 +702,7 @@ export default function Movimentos() {
                   const diasTrabalho = horasTrabalho / 8;
                   return (
                     <div style={{ marginTop: 6, padding: "6px 10px", borderRadius: 8, background: "rgba(255,255,255,0.03)", border: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <span style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>⏳ Custo em Trabalho</span>
+                      <span style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>⏳ Custo em Trabalho</span>
                       <span style={{ fontSize: 10, fontWeight: 700, color: T.amber }}>
                         {horasTrabalho >= 8 ? `${diasTrabalho.toFixed(1)} dias (${horasTrabalho.toFixed(1)}h)` : `${horasTrabalho.toFixed(1)} horas de vida`}
                       </span>
@@ -769,7 +800,7 @@ export default function Movimentos() {
                 {isAmortized && (
                   <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
                     <div>
-                      <div style={{ fontSize: 9, color: T.textSub, textTransform: "uppercase", marginBottom: 3 }}>Unidade</div>
+                      <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", marginBottom: 3 }}>Unidade</div>
                       <DarkDropdown
                         value={unitType}
                         onChange={val => setUnitType(val)}
@@ -780,7 +811,7 @@ export default function Movimentos() {
                       />
                     </div>
                     <div>
-                      <div style={{ fontSize: 9, color: T.textSub, textTransform: "uppercase", marginBottom: 3 }}>Nº Unidades</div>
+                      <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", marginBottom: 3 }}>Nº Unidades</div>
                       <input type="number" step="0.5" min="0.5" value={totalUnits} onChange={e => setTotalUnits(e.target.value)} style={{ width: "100%", background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 6, padding: 6, color: T.text, fontSize: 11 }} />
                     </div>
                     {amortPreview && (
@@ -812,20 +843,20 @@ export default function Movimentos() {
               {/* Custo de Oportunidade a 7%/ano */}
               {opportunityCost && (
                 <div style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 10, padding: "10px 12px" }}>
-                  <div style={{ fontSize: 9, color: T.textSub, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>
+                  <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>
                     📈 Custo de Oportunidade (Se investido a 7%/ano)
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, textAlign: "center" }}>
                     <div>
-                      <div style={{ fontSize: 9, color: T.textMuted }}>10 anos</div>
+                      <div style={{ fontSize: 10, color: T.textMuted }}>10 anos</div>
                       <div style={{ fontSize: 12, fontWeight: 800, color: T.amber }}>{ff(opportunityCost.y10)}</div>
                     </div>
                     <div>
-                      <div style={{ fontSize: 9, color: T.textMuted }}>20 anos</div>
+                      <div style={{ fontSize: 10, color: T.textMuted }}>20 anos</div>
                       <div style={{ fontSize: 12, fontWeight: 800, color: T.amber }}>{ff(opportunityCost.y20)}</div>
                     </div>
                     <div>
-                      <div style={{ fontSize: 9, color: T.textMuted }}>30 anos</div>
+                      <div style={{ fontSize: 10, color: T.textMuted }}>30 anos</div>
                       <div style={{ fontSize: 12, fontWeight: 800, color: T.amber }}>{ff(opportunityCost.y30)}</div>
                     </div>
                   </div>
@@ -834,12 +865,17 @@ export default function Movimentos() {
 
               <button
                 type="submit"
+                disabled={isSubmittingTx}
                 style={{
-                  marginTop: 4, padding: "12px 16px", borderRadius: 10, cursor: "pointer",
-                  background: editingTxId ? T.amber : T.green, color: "#000", fontWeight: 800, fontSize: 12, border: "none",
+                  marginTop: 4, padding: "12px 16px", borderRadius: 10,
+                  cursor: isSubmittingTx ? "wait" : "pointer",
+                  opacity: isSubmittingTx ? 0.65 : 1,
+                  background: editingTxId ? T.amber : T.green,
+                  color: T.isDark ? "#000" : "#ffffff",
+                  fontWeight: 800, fontSize: 12, border: "none",
                 }}
               >
-                {editingTxId ? "Guardar Alterações" : "Adicionar Movimento"}
+                {isSubmittingTx ? "A guardar..." : editingTxId ? "Guardar Alterações" : "Adicionar Movimento"}
               </button>
             </form>
           </Card>
@@ -902,7 +938,7 @@ export default function Movimentos() {
                           </div>
                         )}
                         {!!tx.is_amortized && (
-                          <span style={{ marginLeft: 6, fontSize: 9, padding: "2px 6px", borderRadius: 6, background: `${T.violet}20`, color: T.violet, fontWeight: 700 }}>
+                          <span style={{ marginLeft: 6, fontSize: 10, padding: "2px 6px", borderRadius: 6, background: `${T.violet}20`, color: T.violet, fontWeight: 700 }}>
                             Amort. {tx.total_units}{tx.unit_type === "years" ? "a" : "m"}
                           </span>
                         )}
@@ -923,8 +959,16 @@ export default function Movimentos() {
                           ✎
                         </button>
                         <button
-                          onClick={() => handleDeleteTx(tx.id)}
+                          type="button"
+                          onClick={() => setPendingDelete({
+                            title: "Reverter movimento",
+                            message: `Tens a certeza de que queres reverter "${tx.description || "este movimento"}" (${ff(tx.amount || 0)})?`,
+                            detail: "O saldo da conta associada será automaticamente reposto.",
+                            confirmLabel: "Reverter movimento",
+                            onConfirm: () => handleDeleteTx(tx.id),
+                          })}
                           title="Reverter movimento"
+                          aria-label={`Reverter movimento ${tx.description || ""}`}
                           style={{ background: "transparent", border: "none", color: T.textMuted, cursor: "pointer", fontSize: 12 }}
                         >
                           ✕
@@ -987,16 +1031,25 @@ export default function Movimentos() {
                     <button
                       type="button"
                       title="Apagar conta"
-                      onClick={async (e) => {
+                      aria-label={`Apagar conta ${acc.name}`}
+                      onClick={(e) => {
                         e.stopPropagation();
-                        const res = await window.electronAPI?.cashboardDeleteAccount?.(acc.id);
-                        if (!res?.ok) {
-                          showToast("Erro ao apagar conta: " + (res?.error || "sem resposta"), "danger");
-                          return;
-                        }
-                        if (accForm.id === acc.id) setAccForm({ id: null, name: "", type: "checking", balance: "", color: "#22d3ee" });
-                        showToast("✓ Conta apagada", "info");
-                        loadCashboard();
+                        setPendingDelete({
+                          title: "Apagar conta",
+                          message: `Tens a certeza de que queres apagar a conta "${acc.name}"?`,
+                          detail: "Esta ação é irreversível.",
+                          confirmLabel: "Apagar conta",
+                          onConfirm: async () => {
+                            const res = await window.electronAPI?.cashboardDeleteAccount?.(acc.id);
+                            if (!res?.ok) {
+                              showToast("Erro ao apagar conta: " + (res?.error || "sem resposta"), "danger");
+                              return;
+                            }
+                            if (accForm.id === acc.id) setAccForm({ id: null, name: "", type: "checking", balance: "", color: "#22d3ee" });
+                            showToast("✓ Conta apagada", "info");
+                            loadCashboard();
+                          },
+                        });
                       }}
                       style={{ background: "transparent", border: `1px solid ${T.rose}40`, color: T.rose, borderRadius: 6, width: 24, height: 24, fontSize: 11, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
                     >✕</button>
@@ -1057,8 +1110,9 @@ export default function Movimentos() {
                     const formEl = e.currentTarget;
                     const fd = new FormData(formEl);
                     const fromId = String(fd.get("fromId") || "");
+                    if (isSubmittingTransfer) return;
                     const toId = String(fd.get("toId") || "");
-                    const amt = Number(String(fd.get("amount") || "").trim().replace(",", "."));
+                    const amt = Number(String(transferAmount || fd.get("amount") || "").trim().replace(",", "."));
                     if (!fromId || !toId || fromId === toId || !(amt > 0)) {
                       showToast("Escolhe contas diferentes e um valor válido", "error");
                       return;
@@ -1069,22 +1123,27 @@ export default function Movimentos() {
                       showToast("Conta não encontrada", "error");
                       return;
                     }
-                    const txRes = await window.electronAPI?.cashboardAddTx({
-                      type: "transfer",
-                      amount: amt,
-                      description: `Transferência: ${fromAcc.name} → ${toAcc.name}`,
-                      category: "Transfer",
-                      account_id: fromAcc.id,
-                      to_account_id: toAcc.id,
-                      date: new Date().toISOString().slice(0, 10),
-                    });
-                    if (txRes?.ok === false) {
-                      showToast("Erro ao transferir entre contas", "error");
-                      return;
+                    setIsSubmittingTransfer(true);
+                    try {
+                      const txRes = await window.electronAPI?.cashboardAddTx({
+                        type: "transfer",
+                        amount: amt,
+                        description: `Transferência: ${fromAcc.name} → ${toAcc.name}`,
+                        category: "Transfer",
+                        account_id: fromAcc.id,
+                        to_account_id: toAcc.id,
+                        date: new Date().toISOString().slice(0, 10),
+                      });
+                      if (!txRes?.ok) {
+                        showToast("Erro ao transferir entre contas: " + (txRes?.error || ""), "error");
+                        return;
+                      }
+                      setTransferAmount("");
+                      showToast(`✓ Transferido ${ff(amt)} de ${fromAcc.name} para ${toAcc.name}`, "success");
+                      loadCashboard();
+                    } finally {
+                      setIsSubmittingTransfer(false);
                     }
-                    formEl?.reset();
-                    showToast(`✓ Transferido ${ff(amt)} de ${fromAcc.name} para ${toAcc.name}`, "success");
-                    loadCashboard();
                   }}
                   style={{ display: "flex", flexDirection: "column", gap: 10 }}
                 >
@@ -1113,9 +1172,9 @@ export default function Movimentos() {
                     </div>
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 10 }}>
-                    <input name="amount" type="text" inputMode="decimal" placeholder="Valor a transferir (€)" style={{ width: "100%", minWidth: 0, background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "9px 12px", color: T.text, fontSize: 12 }} />
-                    <button type="submit" style={{ padding: "9px 20px", borderRadius: 8, background: T.violet, color: "#fff", fontWeight: 800, fontSize: 12, border: "none", cursor: "pointer", whiteSpace: "nowrap" }}>
-                      ⇄ Transferir
+                    <input name="amount" type="text" inputMode="decimal" value={transferAmount} onChange={e => setTransferAmount(e.target.value)} placeholder="Valor a transferir (€)" style={{ width: "100%", minWidth: 0, background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "9px 12px", color: T.text, fontSize: 12 }} />
+                    <button type="submit" disabled={isSubmittingTransfer} style={{ padding: "9px 20px", borderRadius: 8, background: T.violet, color: "#fff", fontWeight: 800, fontSize: 12, border: "none", cursor: isSubmittingTransfer ? "wait" : "pointer", opacity: isSubmittingTransfer ? 0.65 : 1, whiteSpace: "nowrap" }}>
+                      {isSubmittingTransfer ? "A transferir…" : "⇄ Transferir"}
                     </button>
                   </div>
                 </form>
@@ -1147,16 +1206,24 @@ export default function Movimentos() {
                         <button
                           type="button"
                           title="Apagar meta"
-                          onClick={async (e) => {
+                          aria-label={`Apagar meta ${g.name}`}
+                          onClick={(e) => {
                             e.stopPropagation();
-                            const res = await window.electronAPI?.cashboardDeleteGoal?.(g.id);
-                            if (!res?.ok) {
-                              showToast("Erro ao apagar meta: " + (res?.error || "sem resposta"), "danger");
-                              return;
-                            }
-                            if (goalForm.id === g.id) setGoalForm({ id: null, name: "", target_amount: "", current_amount: "", deadline: "", color: "#34d399" });
-                            showToast("✓ Meta apagada", "info");
-                            loadCashboard();
+                            setPendingDelete({
+                              title: "Apagar meta financeira",
+                              message: `Tens a certeza de que queres apagar a meta "${g.name}"?`,
+                              confirmLabel: "Apagar meta",
+                              onConfirm: async () => {
+                                const res = await window.electronAPI?.cashboardDeleteGoal?.(g.id);
+                                if (!res?.ok) {
+                                  showToast("Erro ao apagar meta: " + (res?.error || "sem resposta"), "danger");
+                                  return;
+                                }
+                                if (goalForm.id === g.id) setGoalForm({ id: null, name: "", target_amount: "", current_amount: "", deadline: "", color: "#34d399" });
+                                showToast("✓ Meta apagada", "info");
+                                loadCashboard();
+                              },
+                            });
                           }}
                           style={{ background: "transparent", border: `1px solid ${T.rose}40`, color: T.rose, borderRadius: 6, width: 22, height: 22, fontSize: 10, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
                         >✕</button>
@@ -1290,10 +1357,18 @@ export default function Movimentos() {
                         value={val}
                         onChange={e => setLocalBudgets(b => ({ ...b, [cat.id]: e.target.value }))}
                         onBlur={async (e) => {
-                          const num = Number(e.target.value) || 0;
-                          await window.electronAPI?.cashboardUpdateBudget({ id: cat.id, budget: num });
-                          showToast(`✓ Orçamento de ${cat.name} guardado`, "success");
-                          loadCashboard();
+                          const num = Math.max(0, Number(e.target.value) || 0);
+                          try {
+                            const res = await window.electronAPI?.cashboardUpdateBudget({ id: cat.id, budget: num });
+                            if (res?.ok === false) {
+                              showToast("Erro ao guardar orçamento: " + (res?.error || ""), "danger");
+                              return;
+                            }
+                            showToast(`✓ Orçamento de ${cat.name} guardado`, "success");
+                            loadCashboard();
+                          } catch (err) {
+                            showToast("Erro ao guardar orçamento: " + (err?.message || ""), "danger");
+                          }
                         }}
                         onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}
                         style={{ width: 96, background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 8, padding: "7px 10px", color: T.text, fontSize: 12, fontWeight: 700, textAlign: "right" }}
@@ -1453,7 +1528,7 @@ export default function Movimentos() {
                     <div className="v-num money-blur" style={{ fontSize: 11, fontWeight: 800, color: mediaGasto > 0 ? T.text : T.textMuted, margin: "6px 0 2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                       {mediaGasto > 0 ? ff(mediaGasto) : "—"}
                     </div>
-                    <div style={{ fontSize: 8, color: isPico ? T.amber : T.textMuted }}>
+                    <div style={{ fontSize: 10, color: isPico ? T.amber : T.textMuted }}>
                       {isPico ? "⚠️ Pico" : `${txsMes.length} mov.`}
                     </div>
                   </div>
@@ -1507,8 +1582,8 @@ export default function Movimentos() {
                     }}
                   >
                     <div style={{ fontSize: 10, fontWeight: 700, color: T.textSub }}>{d.day}</div>
-                    {d.inc > 0 && <div className="money-blur" style={{ fontSize: 9, color: T.green, fontWeight: 700 }}>+{d.inc.toFixed(2)}€</div>}
-                    {d.exp > 0 && <div className="money-blur" style={{ fontSize: 9, color: T.rose, fontWeight: 700 }}>-{d.exp.toFixed(2)}€</div>}
+                    {d.inc > 0 && <div className="money-blur" style={{ fontSize: 10, color: T.green, fontWeight: 700 }}>+{d.inc.toFixed(2)}€</div>}
+                    {d.exp > 0 && <div className="money-blur" style={{ fontSize: 10, color: T.rose, fontWeight: 700 }}>-{d.exp.toFixed(2)}€</div>}
                   </div>
                 ))}
               </div>
@@ -1552,7 +1627,26 @@ export default function Movimentos() {
                 {(dbState.rules || []).map(r => (
                   <div key={r.id} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "4px 10px", fontSize: 11, display: "flex", alignItems: "center", gap: 6 }}>
                     <span style={{ color: T.text }}>"{r.condition_value}" → <strong>{catMap.get(r.action_value)?.name || "Categoria"}</strong></span>
-                    <button onClick={async () => { await window.electronAPI?.cashboardDeleteRule(r.id); loadCashboard(); }} style={{ background: "transparent", border: "none", color: T.rose, cursor: "pointer" }}>✕</button>
+                    <button
+                      type="button"
+                      title="Apagar regra"
+                      aria-label={`Apagar regra ${r.condition_value}`}
+                      onClick={() => setPendingDelete({
+                        title: "Apagar regra de auto-categorização",
+                        message: `Tens a certeza de que queres apagar a regra "${r.condition_value}"?`,
+                        confirmLabel: "Apagar regra",
+                        onConfirm: async () => {
+                          const res = await window.electronAPI?.cashboardDeleteRule(r.id);
+                          if (res?.ok === false) {
+                            showToast("Erro ao apagar regra: " + (res?.error || ""), "danger");
+                            return;
+                          }
+                          showToast("✓ Regra apagada", "info");
+                          loadCashboard();
+                        },
+                      })}
+                      style={{ background: "transparent", border: "none", color: T.rose, cursor: "pointer" }}
+                    >✕</button>
                   </div>
                 ))}
               </div>
@@ -1561,6 +1655,20 @@ export default function Movimentos() {
 
         </div>
       )}
+      <ConfirmModal
+        open={!!pendingDelete}
+        title={pendingDelete?.title}
+        message={pendingDelete?.message}
+        detail={pendingDelete?.detail}
+        confirmLabel={pendingDelete?.confirmLabel || "Confirmar"}
+        tone="danger"
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={async () => {
+          const fn = pendingDelete?.onConfirm;
+          setPendingDelete(null);
+          if (fn) await fn();
+        }}
+      />
     </div>
   );
 }

@@ -70,7 +70,7 @@ function WhatIfAndComparator({ baseCfg, basePlan, T }) {
             <span style={{ fontSize: 10, color: cSub, textTransform: "uppercase" }}>{s.l}</span>
             <span style={{ fontSize: 11, fontWeight: 800, color: cor }}>{s.fmt(deltas[s.k])}</span>
           </div>
-          <input type="range" min={s.min} max={s.max} step={s.step} value={deltas[s.k]} onChange={e => setDeltas(d => ({ ...d, [s.k]: Number(e.target.value) }))} style={{ width: "100%" }} />
+          <input type="range" aria-label={s.l} aria-valuetext={s.fmt(deltas[s.k])} min={s.min} max={s.max} step={s.step} value={deltas[s.k]} onChange={e => setDeltas(d => ({ ...d, [s.k]: Number(e.target.value) }))} style={{ width: "100%" }} />
         </div>
       ))}
     </div>
@@ -95,38 +95,38 @@ function WhatIfAndComparator({ baseCfg, basePlan, T }) {
               <span style={{ fontSize: 11, color: cSub, textTransform: "uppercase" }}>Choque Salarial</span>
               <span style={{ fontSize: 12, fontWeight: 800, color: salDelta >= 0 ? cCyan : cRose }}>{salDelta >= 0 ? "+" : ""}{ff(salDelta)}</span>
             </div>
-            <input type="range" min={-500} max={1500} step={50} value={salDelta} onChange={e => setSalDelta(Number(e.target.value))} style={{ width: "100%" }} />
+            <input type="range" aria-label="Choque Salarial" aria-valuetext={`${salDelta >= 0 ? "+" : ""}${ff(salDelta)}`} min={-500} max={1500} step={50} value={salDelta} onChange={e => setSalDelta(Number(e.target.value))} style={{ width: "100%" }} />
           </div>
           <div>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
               <span style={{ fontSize: 11, color: cSub, textTransform: "uppercase" }}>Choque Retorno S&P 500</span>
               <span style={{ fontSize: 12, fontWeight: 800, color: spRetDelta >= 0 ? cCyan : cRose }}>{spRetDelta >= 0 ? "+" : ""}{pp(spRetDelta)}</span>
             </div>
-            <input type="range" min={-0.05} max={0.05} step={0.005} value={spRetDelta} onChange={e => setSpRetDelta(Number(e.target.value))} style={{ width: "100%" }} />
+            <input type="range" aria-label="Choque Retorno S&P 500" aria-valuetext={`${spRetDelta >= 0 ? "+" : ""}${pp(spRetDelta)}`} min={-0.05} max={0.05} step={0.005} value={spRetDelta} onChange={e => setSpRetDelta(Number(e.target.value))} style={{ width: "100%" }} />
           </div>
           <div>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
               <span style={{ fontSize: 11, color: cSub, textTransform: "uppercase" }}>Choque de Despesas</span>
               <span style={{ fontSize: 12, fontWeight: 800, color: despDelta <= 0 ? cCyan : cRose }}>{despDelta >= 0 ? "+" : ""}{ff(despDelta)}</span>
             </div>
-            <input type="range" min={-300} max={600} step={25} value={despDelta} onChange={e => setDespDelta(Number(e.target.value))} style={{ width: "100%" }} />
+            <input type="range" aria-label="Choque de Despesas" aria-valuetext={`${despDelta >= 0 ? "+" : ""}${ff(despDelta)}`} min={-300} max={600} step={25} value={despDelta} onChange={e => setDespDelta(Number(e.target.value))} style={{ width: "100%" }} />
           </div>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16, marginTop: 22, paddingTop: 18, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
           <div style={{ background: "rgba(255,255,255,0.02)", padding: 14, borderRadius: 12, textAlign: "center" }}>
             <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", marginBottom: 4 }}>Data FIRE Simulada</div>
-            <div className="font-syne" style={{ fontSize: 20, fontWeight: 900, color: cText }}>{whatIfPlan.ms?.fnc?.date ?? "—"}</div>
+            <div className="font-syne v-num" style={{ fontSize: 20, fontWeight: 900, color: cText }}>{whatIfPlan.ms?.fnc?.date ?? "—"}</div>
           </div>
           <div style={{ background: "rgba(255,255,255,0.02)", padding: 14, borderRadius: 12, textAlign: "center" }}>
             <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", marginBottom: 4 }}>Diferença vs. Plano Base</div>
-            <div className="font-syne" style={{ fontSize: 20, fontWeight: 900, color: monthsDiff == null ? cSub : monthsDiff < 0 ? cCyan : monthsDiff > 0 ? cRose : cSub }}>
+            <div className="font-syne v-num" style={{ fontSize: 20, fontWeight: 900, color: monthsDiff == null ? cSub : monthsDiff < 0 ? cCyan : monthsDiff > 0 ? cRose : cSub }}>
               {monthsDiff == null ? "—" : monthsDiff === 0 ? "0 meses" : `${monthsDiff < 0 ? "" : "+"}${monthsDiff} meses`}
             </div>
           </div>
           <div style={{ background: "rgba(255,255,255,0.02)", padding: 14, borderRadius: 12, textAlign: "center" }}>
             <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", marginBottom: 4 }}>Riqueza Final 2060 Simulada</div>
-            <div className="font-syne" style={{ fontSize: 20, fontWeight: 900, color: cCyan }}><span className="money-blur">{fmt(whatIfPlan.final.rich)}</span></div>
+            <div className="font-syne v-num" style={{ fontSize: 20, fontWeight: 900, color: cCyan }}><span className="money-blur">{fmt(whatIfPlan.final.rich)}</span></div>
           </div>
         </div>
       </Card>
@@ -147,21 +147,21 @@ function WhatIfAndComparator({ baseCfg, basePlan, T }) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14, marginTop: 20, paddingTop: 18, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
           <div style={{ textAlign: "center" }}>
             <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", marginBottom: 4 }}>FIRE Date A</div>
-            <div className="font-syne" style={{ fontSize: 17, fontWeight: 900, color: cCyan }}>{planA.ms?.fnc?.date ?? "—"}</div>
+            <div className="font-syne v-num" style={{ fontSize: 17, fontWeight: 900, color: cCyan }}>{planA.ms?.fnc?.date ?? "—"}</div>
           </div>
           <div style={{ textAlign: "center" }}>
             <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", marginBottom: 4 }}>FIRE Date B</div>
-            <div className="font-syne" style={{ fontSize: 17, fontWeight: 900, color: cRose }}>{planB.ms?.fnc?.date ?? "—"}</div>
+            <div className="font-syne v-num" style={{ fontSize: 17, fontWeight: 900, color: cRose }}>{planB.ms?.fnc?.date ?? "—"}</div>
           </div>
           <div style={{ textAlign: "center" }}>
             <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", marginBottom: 4 }}>Ganho Temporal (B vs A)</div>
-            <div className="font-syne" style={{ fontSize: 17, fontWeight: 900, color: diffMesesAB == null ? cSub : diffMesesAB < 0 ? cCyan : cRose }}>
+            <div className="font-syne v-num" style={{ fontSize: 17, fontWeight: 900, color: diffMesesAB == null ? cSub : diffMesesAB < 0 ? cCyan : cRose }}>
               {diffMesesAB == null ? "—" : diffMesesAB === 0 ? "Igual" : `${diffMesesAB < 0 ? "" : "+"}${diffMesesAB} meses`}
             </div>
           </div>
           <div style={{ textAlign: "center" }}>
             <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", marginBottom: 4 }}>Diferença Patrimonial (B vs A)</div>
-            <div className="font-syne" style={{ fontSize: 17, fontWeight: 900, color: diffRiquezaAB >= 0 ? cCyan : cRose }}>
+            <div className="font-syne v-num" style={{ fontSize: 17, fontWeight: 900, color: diffRiquezaAB >= 0 ? cCyan : cRose }}>
               {diffRiquezaAB >= 0 ? "+" : ""}<span className="money-blur">{fmt(diffRiquezaAB)}</span>
             </div>
           </div>
@@ -251,35 +251,35 @@ function AmortizarVsInvestir({ T, cCyan, cRose, cSub, cText }) {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16 }}>
         <div style={{ background: "rgba(255,255,255,0.02)", border: `1px solid ${T.border}`, borderRadius: 12, padding: 18, textAlign: "center" }}>
           <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", fontWeight: 800 }}>1. Opção: Amortizar no Crédito</div>
-          <div className="font-syne" style={{ fontSize: 24, fontWeight: 900, color: cCyan, margin: "8px 0 4px" }}>
+          <div className="font-syne v-num" style={{ fontSize: 24, fontWeight: 900, color: cCyan, margin: "8px 0 4px" }}>
             <span className="money-blur">{fmt(beneficioAmortizacao)}</span>
           </div>
           <div style={{ fontSize: 11, color: cSub }}>
             Capital ({fmt(capitalExtra)}) + Juros bancários poupados (<span className="money-blur">{fmt(poupancaJuros)}</span>)
           </div>
-          <div style={{ fontSize: 9, color: T.green, marginTop: 6 }}>Ganho garantido e isento de impostos</div>
+          <div style={{ fontSize: 10, color: T.green, marginTop: 6 }}>Ganho garantido e isento de impostos</div>
         </div>
 
         <div style={{ background: "rgba(0,245,212,0.04)", border: `1px solid ${cCyan}40`, borderRadius: 12, padding: 18, textAlign: "center" }}>
           <div style={{ fontSize: 10, color: cCyan, textTransform: "uppercase", fontWeight: 800 }}>2. Opção: Investir no S&P 500</div>
-          <div className="font-syne" style={{ fontSize: 24, fontWeight: 900, color: T.green, margin: "8px 0 4px" }}>
+          <div className="font-syne v-num" style={{ fontSize: 24, fontWeight: 900, color: T.green, margin: "8px 0 4px" }}>
             <span className="money-blur">{fmt(montanteLiquidoInvest)}</span>
           </div>
           <div style={{ fontSize: 11, color: cSub }}>
             Bruto: <span className="money-blur">{fmt(montanteBrutoInvest)}</span> · IRS Lei 31/2024: -<span className="money-blur">{fmt(impostoIRS)}</span>
           </div>
-          <div style={{ fontSize: 9, color: cCyan, marginTop: 6 }}>Líquido de 19,6% de mais-valias (≥8 anos)</div>
+          <div style={{ fontSize: 10, color: cCyan, marginTop: 6 }}>Líquido de 19,6% de mais-valias (≥8 anos)</div>
         </div>
 
         <div style={{ background: investeVence ? "rgba(0,255,102,0.06)" : "rgba(255,100,100,0.06)", border: `1px solid ${investeVence ? T.green : cRose}50`, borderRadius: 12, padding: 18, textAlign: "center" }}>
           <div style={{ fontSize: 10, color: investeVence ? T.green : cRose, textTransform: "uppercase", fontWeight: 800 }}>Veredito Matemático</div>
-          <div className="font-syne" style={{ fontSize: 24, fontWeight: 900, color: investeVence ? T.green : cRose, margin: "8px 0 4px" }}>
+          <div className="font-syne v-num" style={{ fontSize: 24, fontWeight: 900, color: investeVence ? T.green : cRose, margin: "8px 0 4px" }}>
             {investeVence ? "+" : ""}<span className="money-blur">{fmt(diferencaVencedor)}</span>
           </div>
           <div style={{ fontSize: 11, color: cText, fontWeight: 700 }}>
             {investeVence ? "Investir no S&P 500 gera maior riqueza líquida" : "Amortizar o empréstimo é mais vantajoso"}
           </div>
-          <div style={{ fontSize: 9, color: cSub, marginTop: 6 }}>
+          <div style={{ fontSize: 10, color: cSub, marginTop: 6 }}>
             {investeVence ? `Spread favorável ao mercado de +${(retornoSP500 - taxaJuroCH).toFixed(1)}% ao ano` : "Juro bancário supera o retorno esperado"}
           </div>
         </div>
@@ -329,8 +329,9 @@ export default function PensoesPT() {
     return Math.round((cfg?.sal || 1250) * (cfg?.sp_pct || 0.1) + (cfg?.ppr_m || 0)) || 250;
   }, [realData, cfg]);
 
-  const [idadeAtual, setIdadeAtual] = useState(savedP.idadeAtual ?? 26);
-  const [idadeInicio, setIdadeInicio] = useState(savedP.idadeInicio ?? 22);
+  const initIdadeAtual = savedP.idadeAtual ?? 26;
+  const [idadeAtual, setIdadeAtual] = useState(initIdadeAtual);
+  const [idadeInicio, setIdadeInicio] = useState(Math.min(savedP.idadeInicio ?? 22, initIdadeAtual));
   const [idadeReforma, setIdadeReforma] = useState(savedP.idadeReforma ?? 67);
   const [salarioBruto, setSalarioBruto] = useState(savedP.salarioBruto ?? Math.round(cfg?.sal || 1500));
   const [crescSalReal, setCrescSalReal] = useState(savedP.crescSalReal ?? Number(((cfg?.grow ?? 0.015) * 100).toFixed(1)));
@@ -356,7 +357,7 @@ export default function PensoesPT() {
     if (!savePreferencias) return;
     await savePreferencias({
       pensoesPT: {
-        idadeAtual, idadeInicio, idadeReforma, salarioBruto, crescSalReal,
+        idadeAtual, idadeInicio: Math.min(idadeInicio, idadeAtual), idadeReforma, salarioBruto, crescSalReal,
         inflacaoAnual, retornoRealCarteira, capitalAtual, aporteMensal,
         taxaAlvoLiquida, swrAnual, anosNaReforma, aplicarFS, cenarioAgeing,
         estrategiaSWR, despesaFireMensal, idadeFireAlvo, taxaIRSEfetiva,
@@ -560,11 +561,11 @@ export default function PensoesPT() {
   return (
     <div style={{ padding: `${T.sp(28)}px ${T.sp(36)}px`, maxWidth: 1480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 22 }}>
       <style>{`
-        .tab-btn { background:transparent; border:1px solid ${cSub}30; border-radius:10px; color:${cSub}; cursor:pointer; font-family:'Syne',sans-serif; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; padding:9px 16px; transition:all 0.2s; }
+        .tab-btn { background:transparent; border:1px solid ${cSub}30; border-radius:10px; color:${cSub}; cursor:pointer; font-family:var(--v-font-display, 'Syne', sans-serif); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; padding:9px 16px; transition:all 0.2s; }
         .tab-btn:hover { color:${cText}; background:${cSub}15; border-color:${cSub}40; }
         .tab-btn.on.cyan   { background:rgba(0,245,212,0.12);  border-color:#00f5d4; color:#00f5d4; }
         .tab-btn.on.purple { background:rgba(155,93,229,0.14); border-color:#9b5de5; color:#9b5de5; }
-        .sec-title { font-size:12px; color:${cText}; font-weight:800; text-transform:uppercase; letter-spacing:0.09em; margin-bottom:14px; font-family:'Syne',sans-serif; }
+        .sec-title { font-size:12px; color:${cText}; font-weight:800; text-transform:uppercase; letter-spacing:0.09em; margin-bottom:14px; font-family:var(--v-font-display, 'Syne', sans-serif); }
       `}</style>
 
       {/* ── HEADER UNIFICADO + BARRA DE 3 ABAS ──────────────────────────── */}
@@ -597,16 +598,16 @@ export default function PensoesPT() {
         padding: 16,
       }}>
         <div style={{ padding: "6px 12px", borderRight: `1px solid ${T.border}` }}>
-          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Liberdade Financeira (FIRE s/ Casa)</div>
-          <div className="font-syne" style={{ fontSize: 19, fontWeight: 900, color: cCyan, marginTop: 4 }}>
+          <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Liberdade Financeira (FIRE s/ Casa)</div>
+          <div className="font-syne v-num" style={{ fontSize: 19, fontWeight: 900, color: cCyan, marginTop: 4 }}>
             {plan?.ms?.fnc?.date ?? "—"} <span style={{ fontSize: 12, color: cSub }}>({plan?.ms?.fnc?.age ?? "—"} anos)</span>
           </div>
           <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>Alvo: <span className="money-blur">{fmt(plan?.fire_n1 || 0)}</span></div>
         </div>
 
         <div style={{ padding: "6px 12px", borderRight: `1px solid ${T.border}` }}>
-          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Idade Legal Reforma PT (Seg. Social)</div>
-          <div className="font-syne" style={{ fontSize: 19, fontWeight: 900, color: cViolet, marginTop: 4 }}>
+          <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Idade Legal Reforma PT (Seg. Social)</div>
+          <div className="font-syne v-num" style={{ fontSize: 19, fontWeight: 900, color: cViolet, marginTop: 4 }}>
             {formatIdadeAnosMeses(sim.idadePessoal)} <span style={{ fontSize: 12, color: cSub }}>(Normal: {formatIdadeAnosMeses(sim.idadeNormal)})</span>
           </div>
           <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>
@@ -615,16 +616,16 @@ export default function PensoesPT() {
         </div>
 
         <div style={{ padding: "6px 12px", borderRight: `1px solid ${T.border}` }}>
-          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Pensão Pública Estimada (×14m)</div>
-          <div className="font-syne" style={{ fontSize: 19, fontWeight: 900, color: subColor, marginTop: 4 }}>
+          <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Pensão Pública Estimada (×14m)</div>
+          <div className="font-syne v-num" style={{ fontSize: 19, fontWeight: 900, color: subColor, marginTop: 4 }}>
             <span className="money-blur">{ff(sim.pensaoEfetivaBruta14)}</span>
           </div>
           <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>Taxa Substituição Bruta: <strong>{pp(sim.taxaSubstituicaoBruta)}</strong></div>
         </div>
 
         <div style={{ padding: "6px 12px" }}>
-          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Coast FIRE (Parar de Aportar Hoje)</div>
-          <div className="font-syne" style={{ fontSize: 19, fontWeight: 900, color: coastFire?.jaAtingiu ? T.green : T.amber, marginTop: 4 }}>
+          <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Coast FIRE (Parar de Aportar Hoje)</div>
+          <div className="font-syne v-num" style={{ fontSize: 19, fontWeight: 900, color: coastFire?.jaAtingiu ? T.green : T.amber, marginTop: 4 }}>
             {coastFire?.jaAtingiu ? "✓ JÁ ATINGIDO" : coastFire?.mesCoast ? coastFire.mesCoast.data : "—"}
           </div>
           <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>
@@ -650,7 +651,7 @@ export default function PensoesPT() {
                   <div key={i} style={{ marginBottom: i === 0 ? 18 : 0 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
                       <span style={{ fontSize: 11, fontWeight: 800, color: cText }}>{f.l}</span>
-                      <span className="font-syne" style={{ fontSize: 14, fontWeight: 900, color: f.c }}>
+                      <span className="font-syne v-num" style={{ fontSize: 14, fontWeight: 900, color: f.c }}>
                         {f.pct != null ? `${(f.pct * 100).toFixed(1)}%` : "—"}
                       </span>
                     </div>
@@ -671,13 +672,13 @@ export default function PensoesPT() {
                     <div style={{ fontSize: 11, color: cSub }}>Momento em que o rendimento passivo supera as despesas</div>
                   </div>
                   <div style={{ textAlign: "right" }}>
-                    <div className="font-syne" style={{ fontSize: 20, fontWeight: 900, color: cCyan }}>{crossover.crossoverDate}</div>
+                    <div className="font-syne v-num" style={{ fontSize: 20, fontWeight: 900, color: cCyan }}>{crossover.crossoverDate}</div>
                     <div style={{ fontSize: 10, color: cSub }}>Idade {crossover.crossoverAge}</div>
                   </div>
                 </div>
                 <div>
                   <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 10 }}>
-                    <span className="font-syne" style={{ fontSize: 28, fontWeight: 900, color: cText }}>{crossover.crossoverPct.toFixed(2)}%</span>
+                    <span className="font-syne v-num" style={{ fontSize: 28, fontWeight: 900, color: cText }}>{crossover.crossoverPct.toFixed(2)}%</span>
                     <span style={{ fontSize: 11, color: cSub }}>
                       Passivo atual: <strong style={{ color: cCyan }}>{ff(crossover.currentPassive)}/mês</strong> vs. Despesa: <strong style={{ color: cRose }}>{ff(crossover.desp)}/mês</strong>
                     </span>
@@ -712,7 +713,7 @@ export default function PensoesPT() {
                 { k: "inflacaoAnual", l: "Alvo FIRE", opts: [[0, "€ Nominais"], [0.02, "+2% Inflação/Ano"]] },
               ].map(g => (
                 <div key={g.k}>
-                  <div style={{ fontSize: 9, fontWeight: 800, color: cSub, textTransform: "uppercase", marginBottom: 6 }}>{g.l}</div>
+                  <div style={{ fontSize: 10, fontWeight: 800, color: cSub, textTransform: "uppercase", marginBottom: 6 }}>{g.l}</div>
                   <div style={{ display: "flex", gap: 6 }}>
                     {g.opts.map(([v, lab]) => (
                       <button key={String(v)} className={`tab-btn cyan ${mcParams[g.k] === v ? "on" : ""}`} style={{ padding: "6px 12px", fontSize: 10 }} onClick={() => setMcParams(p => ({ ...p, [g.k]: v }))}>{lab}</button>
@@ -730,9 +731,9 @@ export default function PensoesPT() {
               return (
                 <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr 1fr 1fr", gap: 16, marginTop: 12, paddingTop: 16, borderTop: `1px solid ${T.border}` }}>
                   <div style={{ textAlign: "center", padding: 12, background: "rgba(255,255,255,0.02)", borderRadius: 12 }}>
-                    <div className="font-syne" style={{ fontSize: 36, fontWeight: 900, color: pc }}>{pct(pr)}</div>
+                    <div className="font-syne v-num" style={{ fontSize: 36, fontWeight: 900, color: pc }}>{pct(pr)}</div>
                     <div style={{ fontSize: 10, color: cSub, marginTop: 4 }}>Probabilidade de Sucesso FIRE</div>
-                    <div style={{ fontSize: 9, color: cSub, marginTop: 2 }}>IC 95%: {pct(r.ic95[0])} – {pct(r.ic95[1])}</div>
+                    <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>IC 95%: {pct(r.ic95[0])} – {pct(r.ic95[1])}</div>
                   </div>
                   {[
                     { l: "P10 · Cenário Otimista", v: r.p10, val: r.patrimonioFinal.p90, c: "#34d399" },
@@ -740,8 +741,8 @@ export default function PensoesPT() {
                     { l: "P90 · Cenário Pessimista", v: r.p90, val: r.patrimonioFinal.p10, c: "#fb7185" },
                   ].map((x, i) => (
                     <div key={i} style={{ padding: 14, border: `1px solid ${x.c}30`, borderRadius: 12, background: `${x.c}08`, textAlign: "center" }}>
-                      <div style={{ fontSize: 9, fontWeight: 800, color: cSub, textTransform: "uppercase" }}>{x.l}</div>
-                      <div className="font-syne" style={{ fontSize: 18, fontWeight: 900, color: x.c, marginTop: 6 }}>{x.v?.date ?? "—"}</div>
+                      <div style={{ fontSize: 10, fontWeight: 800, color: cSub, textTransform: "uppercase" }}>{x.l}</div>
+                      <div className="font-syne v-num" style={{ fontSize: 18, fontWeight: 900, color: x.c, marginTop: 6 }}>{x.v?.date ?? "—"}</div>
                       <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>{x.v?.age != null ? `aos ${x.v.age} anos` : "fora do horizonte"}</div>
                       <div style={{ fontSize: 10, color: cText, marginTop: 6, fontWeight: 700 }}>2060: <span className="money-blur">{fmt(x.val)}</span></div>
                     </div>
@@ -774,16 +775,16 @@ export default function PensoesPT() {
                 return (
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, textAlign: "center", marginTop: 10 }}>
                     <div style={{ background: "rgba(255,255,255,0.02)", padding: 12, borderRadius: 10 }}>
-                      <div className="font-syne" style={{ fontSize: 22, fontWeight: 900, color: cCyan }}>{Math.round(sr.fator * 100)}%</div>
-                      <div style={{ fontSize: 9, color: cSub, marginTop: 2 }}>do aporte do plano</div>
+                      <div className="font-syne v-num" style={{ fontSize: 22, fontWeight: 900, color: cCyan }}>{Math.round(sr.fator * 100)}%</div>
+                      <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>do aporte do plano</div>
                     </div>
                     <div style={{ background: "rgba(255,255,255,0.02)", padding: 12, borderRadius: 10 }}>
-                      <div className="font-syne" style={{ fontSize: 18, fontWeight: 900, color: cText }}><span className="money-blur">{ff(euroMes)}</span>/mês</div>
-                      <div style={{ fontSize: 9, color: cSub, marginTop: 2 }}>aporte S&P necessário</div>
+                      <div className="font-syne v-num" style={{ fontSize: 18, fontWeight: 900, color: cText }}><span className="money-blur">{ff(euroMes)}</span>/mês</div>
+                      <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>aporte S&P necessário</div>
                     </div>
                     <div style={{ background: "rgba(255,255,255,0.02)", padding: 12, borderRadius: 10 }}>
-                      <div className="font-syne" style={{ fontSize: 18, fontWeight: 900, color: T.green }}>{(sr.resultado.probabilidade * 100).toFixed(1)}%</div>
-                      <div style={{ fontSize: 9, color: cSub, marginTop: 2 }}>confiança atingida</div>
+                      <div className="font-syne v-num" style={{ fontSize: 18, fontWeight: 900, color: T.green }}>{(sr.resultado.probabilidade * 100).toFixed(1)}%</div>
+                      <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>confiança atingida</div>
                     </div>
                   </div>
                 );
@@ -798,16 +799,16 @@ export default function PensoesPT() {
                 <div style={{ fontSize: 10, color: cSub, marginBottom: 14 }}>Impacto de uma queda severa nos primeiros 3 anos vs. nos últimos 3 anos antes do FIRE</div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
                   <div style={{ background: "rgba(255,255,255,0.02)", padding: 12, borderRadius: 10, textAlign: "center" }}>
-                    <div style={{ fontSize: 9, color: cSub, textTransform: "uppercase" }}>Sem Choque</div>
-                    <div className="font-syne" style={{ fontSize: 16, fontWeight: 900, color: cText, marginTop: 4 }}><span className="money-blur">{fmt(sequenceRisk.spNoShock)}</span></div>
+                    <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase" }}>Sem Choque</div>
+                    <div className="font-syne v-num" style={{ fontSize: 16, fontWeight: 900, color: cText, marginTop: 4 }}><span className="money-blur">{fmt(sequenceRisk.spNoShock)}</span></div>
                   </div>
                   <div style={{ background: "rgba(244,63,94,0.06)", border: "1px solid rgba(244,63,94,0.2)", padding: 12, borderRadius: 10, textAlign: "center" }}>
-                    <div style={{ fontSize: 9, color: cRose, textTransform: "uppercase" }}>Crash no Início</div>
-                    <div className="font-syne" style={{ fontSize: 16, fontWeight: 900, color: cRose, marginTop: 4 }}><span className="money-blur">{fmt(sequenceRisk.spEarlyShock)}</span></div>
+                    <div style={{ fontSize: 10, color: cRose, textTransform: "uppercase" }}>Crash no Início</div>
+                    <div className="font-syne v-num" style={{ fontSize: 16, fontWeight: 900, color: cRose, marginTop: 4 }}><span className="money-blur">{fmt(sequenceRisk.spEarlyShock)}</span></div>
                   </div>
                   <div style={{ background: "rgba(251,191,36,0.06)", border: "1px solid rgba(251,191,36,0.2)", padding: 12, borderRadius: 10, textAlign: "center" }}>
-                    <div style={{ fontSize: 9, color: THEME.amber, textTransform: "uppercase" }}>Crash no Fim</div>
-                    <div className="font-syne" style={{ fontSize: 16, fontWeight: 900, color: THEME.amber, marginTop: 4 }}><span className="money-blur">{fmt(sequenceRisk.spLateShock)}</span></div>
+                    <div style={{ fontSize: 10, color: THEME.amber, textTransform: "uppercase" }}>Crash no Fim</div>
+                    <div className="font-syne v-num" style={{ fontSize: 16, fontWeight: 900, color: THEME.amber, marginTop: 4 }}><span className="money-blur">{fmt(sequenceRisk.spLateShock)}</span></div>
                   </div>
                 </div>
               </Card>
@@ -828,8 +829,8 @@ export default function PensoesPT() {
                     const col = isBase ? cText : r.monthsDiff < 0 ? THEME.teal : THEME.rose;
                     return (
                       <div key={i} style={{ background: isBase ? "rgba(0,245,212,0.08)" : "rgba(255,255,255,0.02)", border: `1px solid ${isBase ? cCyan : "rgba(255,255,255,0.06)"}`, borderRadius: 10, padding: 10, textAlign: "center" }}>
-                        <div style={{ fontSize: 9, color: cSub }}>{r.deltaPp >= 0 ? "+" : ""}{r.deltaPp}pp</div>
-                        <div className="font-syne" style={{ fontSize: 12, fontWeight: 900, color: cText, margin: "4px 0" }}>{r.fireDate}</div>
+                        <div style={{ fontSize: 10, color: cSub }}>{r.deltaPp >= 0 ? "+" : ""}{r.deltaPp}pp</div>
+                        <div className="font-syne v-num" style={{ fontSize: 12, fontWeight: 900, color: cText, margin: "4px 0" }}>{r.fireDate}</div>
                         {!isBase && r.monthsDiff != null && (
                           <div style={{ fontSize: 10, fontWeight: 800, color: col }}>{r.monthsDiff > 0 ? "+" : ""}{r.monthsDiff}m</div>
                         )}
@@ -848,16 +849,16 @@ export default function PensoesPT() {
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
                   <div style={{ background: "rgba(251,191,36,0.06)", padding: 12, borderRadius: 10 }}>
-                    <div style={{ fontSize: 9, color: THEME.amber, textTransform: "uppercase" }}>Nominal 2060</div>
-                    <div className="font-syne" style={{ fontSize: 17, fontWeight: 900, color: cText, marginTop: 4 }}><span className="money-blur">{fmt(inflationAdjusted.finalNominalRich)}</span></div>
+                    <div style={{ fontSize: 10, color: THEME.amber, textTransform: "uppercase" }}>Nominal 2060</div>
+                    <div className="font-syne v-num" style={{ fontSize: 17, fontWeight: 900, color: cText, marginTop: 4 }}><span className="money-blur">{fmt(inflationAdjusted.finalNominalRich)}</span></div>
                   </div>
                   <div style={{ background: "rgba(251,191,36,0.06)", padding: 12, borderRadius: 10 }}>
-                    <div style={{ fontSize: 9, color: THEME.amber, textTransform: "uppercase" }}>Em Euros de Hoje</div>
-                    <div className="font-syne" style={{ fontSize: 17, fontWeight: 900, color: THEME.amber, marginTop: 4 }}><span className="money-blur">{fmt(inflationAdjusted.finalRealRich)}</span></div>
+                    <div style={{ fontSize: 10, color: THEME.amber, textTransform: "uppercase" }}>Em Euros de Hoje</div>
+                    <div className="font-syne v-num" style={{ fontSize: 17, fontWeight: 900, color: THEME.amber, marginTop: 4 }}><span className="money-blur">{fmt(inflationAdjusted.finalRealRich)}</span></div>
                   </div>
                   <div style={{ background: "rgba(251,191,36,0.06)", padding: 12, borderRadius: 10 }}>
-                    <div style={{ fontSize: 9, color: THEME.amber, textTransform: "uppercase" }}>Erosão Inflacionária</div>
-                    <div className="font-syne" style={{ fontSize: 17, fontWeight: 900, color: THEME.rose, marginTop: 4 }}>-{(inflationAdjusted.purchasingPowerLoss * 100).toFixed(0)}%</div>
+                    <div style={{ fontSize: 10, color: THEME.amber, textTransform: "uppercase" }}>Erosão Inflacionária</div>
+                    <div className="font-syne v-num" style={{ fontSize: 17, fontWeight: 900, color: THEME.rose, marginTop: 4 }}>-{(inflationAdjusted.purchasingPowerLoss * 100).toFixed(0)}%</div>
                   </div>
                 </div>
               </Card>
@@ -928,7 +929,7 @@ export default function PensoesPT() {
 
               {/* Seletor de Estratégias SWR */}
               <div style={{ marginBottom: 18 }}>
-                <div style={{ fontSize: 9, fontWeight: 800, color: cSub, textTransform: "uppercase", marginBottom: 6 }}>
+                <div style={{ fontSize: 10, fontWeight: 800, color: cSub, textTransform: "uppercase", marginBottom: 6 }}>
                   Estratégia de Levantamento (SWR)
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
@@ -944,7 +945,7 @@ export default function PensoesPT() {
                       style={{ padding: "8px 10px", textAlign: "center", fontSize: 10, display: "flex", flexDirection: "column", gap: 3 }}
                     >
                       <strong style={{ fontSize: 11 }}>{e.l}</strong>
-                      <span style={{ fontSize: 8, opacity: 0.75 }}>{e.d}</span>
+                      <span style={{ fontSize: 10, opacity: 0.75 }}>{e.d}</span>
                     </button>
                   ))}
                 </div>
@@ -977,13 +978,13 @@ export default function PensoesPT() {
                       key={t.taxa}
                       onClick={() => setTaxaIRSEfetiva(t.taxa)}
                       className={`tab-btn cyan ${taxaIRSEfetiva === t.taxa ? "on" : ""}`}
-                      style={{ padding: "5px 10px", fontSize: 9 }}
+                      style={{ padding: "5px 10px", fontSize: 10 }}
                     >
                       {t.l}
                     </button>
                   ))}
                 </div>
-                <div style={{ fontSize: 9, color: T.green, marginTop: 6 }}>
+                <div style={{ fontSize: 10, color: T.green, marginTop: 6 }}>
                   Poupança fiscal estimada face aos 28%: <strong className="money-blur">{ff(fireBridge.poupançaFiscalAnual)}/ano</strong>
                 </div>
               </div>
@@ -1179,7 +1180,7 @@ export default function PensoesPT() {
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-                <Slider label="Idade Atual" value={idadeAtual} min={18} max={64} step={1} onChange={setIdadeAtual} fmtFn={v => `${v} anos`} color={T.cyan} />
+                <Slider label="Idade Atual" value={idadeAtual} min={18} max={64} step={1} onChange={v => { setIdadeAtual(v); setIdadeInicio(prev => Math.min(prev, v)); }} fmtFn={v => `${v} anos`} color={T.cyan} />
                 <Slider label="Início Descontos" value={idadeInicio} min={16} max={idadeAtual} step={1} onChange={setIdadeInicio} fmtFn={v => `${v} anos`} color={T.cyan} />
                 <Slider label="Idade Reforma Pretendida" value={idadeReforma} min={60} max={70} step={0.25} onChange={setIdadeReforma} fmtFn={formatIdadeAnosMeses} color={T.violet} />
                 <Slider label="Salário Bruto Atual (×14)" value={salarioBruto} min={870} max={10000} step={50} onChange={setSalarioBruto} fmtFn={ff} color={T.green} />

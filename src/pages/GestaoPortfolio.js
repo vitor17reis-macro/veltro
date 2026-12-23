@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { EmptyState } from "../components/ui";
+import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 import { fData } from "../engine";
 import DarkDropdown from "../components/DarkDropdown";
@@ -15,32 +16,34 @@ const EMPTY_FORM = {
 };
 
 function Campo({ label, value, onChange, type = "text", placeholder = "", options = null, hint = "" }) {
+  const { T } = useApp();
   const inputStyle = {
-    width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a",
+    width: "100%", background: T.bgInput, border: `1px solid ${T.border}`,
     borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#fff",
     outline: "none", boxSizing: "border-box", fontFamily: "inherit",
   };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <label style={{ fontSize: 9, color: "#555", textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700 }}>{label}</label>
+      <label style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700 }}>{label}</label>
       {options ? (
         <DarkDropdown
           value={value}
           onChange={onChange}
           options={options.map(o => ({ value: o, label: o }))}
           style={{ width: "100%" }}
-          buttonStyle={{ padding: "10px 14px", fontSize: 13, background: "#0a0a0a", border: "1px solid #2a2a2a" }}
+          buttonStyle={{ padding: "10px 14px", fontSize: 13, background: T.bgInput, border: `1px solid ${T.border}` }}
         />
       ) : (
         <input type={type} value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)} style={inputStyle}
           onFocus={e => e.target.style.borderColor = "#444"} onBlur={e => e.target.style.borderColor = "#2a2a2a"} />
       )}
-      {hint && <div style={{ fontSize: 9, color: "#333" }}>{hint}</div>}
+      {hint && <div style={{ fontSize: 10, color: "#333" }}>{hint}</div>}
     </div>
   );
 }
 
 export function ModalConfirmar({ ativo, onConfirm, onClose }) {
+  const { T } = useApp();
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
     window.addEventListener("keydown", onKey);
@@ -51,11 +54,11 @@ export function ModalConfirmar({ ativo, onConfirm, onClose }) {
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
       <div style={{ background: "#0d0d0d", border: "1px solid #ff005330", borderRadius: 20, padding: "36px", width: "min(400px, 90vw)" }} onClick={e => e.stopPropagation()}>
         <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: "#fff", marginBottom: 10 }}>Remover Ativo</div>
-        <div style={{ fontSize: 13, color: "#555", marginBottom: 24, lineHeight: 1.6 }}>
+        <div style={{ fontSize: 13, color: T.textMuted, marginBottom: 24, lineHeight: 1.6 }}>
           Tem a certeza que quer remover <span style={{ color: "#fff", fontWeight: 700 }}>{ativo.nome}</span>? Esta ação não pode ser desfeita.
         </div>
         <div style={{ display: "flex", gap: 10 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: "#555", border: "1px solid #222", borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
+          <button onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: T.textSub, border: `1px solid ${T.border}`, borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
           <button onClick={onConfirm} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "#ff005515", color: "#ff0055", border: "1px solid #ff005330", borderRadius: 10, cursor: "pointer" }}>Remover</button>
         </div>
       </div>
@@ -64,6 +67,7 @@ export function ModalConfirmar({ ativo, onConfirm, onClose }) {
 }
 
 export function ModalForm({ ativo, prefil, onSave, onClose }) {
+  const { T } = useApp();
   const isEdit = !!ativo?.id;
   const temTransacoes = isEdit && Array.isArray(ativo.transacoes) && ativo.transacoes.length > 0;
   const [form, setForm] = useState(isEdit ? {
@@ -126,10 +130,10 @@ export function ModalForm({ ativo, prefil, onSave, onClose }) {
       <div style={{ background: "#0d0d0d", border: "1px solid #222", borderRadius: 20, padding: "36px", width: "min(560px, 90vw)", maxHeight: "90vh", overflowY: "auto" }} onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
           <div>
-            <div style={{ fontSize: 9, color: "#444", textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 6 }}>{isEdit ? "Editar Ativo" : "Novo Ativo"}</div>
+            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 6 }}>{isEdit ? "Editar Ativo" : "Novo Ativo"}</div>
             <div className="font-syne" style={{ fontSize: 22, fontWeight: 800, color: "#fff" }}>{isEdit ? ativo.nome : "Adicionar Posição"}</div>
           </div>
-          <button onClick={onClose} style={{ background: "transparent", border: "1px solid #222", color: "#555", borderRadius: 8, width: 36, height: 36, cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
+          <button onClick={onClose} style={{ background: "transparent", border: "1px solid #222", color: T.textMuted, borderRadius: 8, width: 36, height: 36, cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
@@ -141,19 +145,19 @@ export function ModalForm({ ativo, prefil, onSave, onClose }) {
             <Campo label="Moeda" value={form.moeda} onChange={set("moeda")} options={MOEDAS} />
           </div>
           {temTransacoes ? (
-            <div style={{ background: "#111", border: "1px solid #1a1a1a", borderRadius: 12, padding: "14px 20px" }}>
-              <div style={{ fontSize: 9, color: "#444", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 10 }}>Quantidade e Preço Médio (calculados a partir das transações)</div>
+            <div style={{ background: T.bgElevated, border: `1px solid ${T.border}`, borderRadius: 12, padding: "14px 20px" }}>
+              <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 10 }}>Quantidade e Preço Médio (calculados a partir das transações)</div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
                 <div>
-                  <div style={{ fontSize: 9, color: "#444" }}>Quantidade</div>
-                  <div className="font-syne" style={{ fontSize: 14, fontWeight: 700, color: "#888" }}>{form.quantidade}</div>
+                  <div style={{ fontSize: 10, color: T.textMuted }}>Quantidade</div>
+                  <div className="font-syne" style={{ fontSize: 14, fontWeight: 700, color: T.textSub }}>{form.quantidade}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 9, color: "#444" }}>Preço Médio</div>
-                  <div className="font-syne" style={{ fontSize: 14, fontWeight: 700, color: "#888" }}>€{Number(form.precoMedio).toLocaleString("pt-PT", { maximumFractionDigits: 4 })}</div>
+                  <div style={{ fontSize: 10, color: T.textMuted }}>Preço Médio</div>
+                  <div className="font-syne" style={{ fontSize: 14, fontWeight: 700, color: T.textSub }}>€{Number(form.precoMedio).toLocaleString("pt-PT", { maximumFractionDigits: 4 })}</div>
                 </div>
               </div>
-              <div style={{ fontSize: 9, color: "#333", marginTop: 8, fontStyle: "italic" }}>Para alterar, gira as transações em "Transações" no detalhe do ativo.</div>
+              <div style={{ fontSize: 10, color: "#333", marginTop: 8, fontStyle: "italic" }}>Para alterar, gira as transações em "Transações" no detalhe do ativo.</div>
             </div>
           ) : (
             <>
@@ -177,17 +181,17 @@ export function ModalForm({ ativo, prefil, onSave, onClose }) {
           </div>
         </div>
         {form.quantidade && form.precoMedio && (
-          <div style={{ marginTop: 20, background: "#111", border: "1px solid #1a1a1a", borderRadius: 12, padding: "16px 20px" }}>
-            <div style={{ fontSize: 9, color: "#444", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 10 }}>Preview</div>
+          <div style={{ marginTop: 20, background: T.bgElevated, border: `1px solid ${T.border}`, borderRadius: 12, padding: "16px 20px" }}>
+            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 10 }}>Preview</div>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span style={{ fontSize: 11, color: "#555" }}>Valor investido</span>
+              <span style={{ fontSize: 11, color: T.textMuted }}>Valor investido</span>
               <span className="font-syne" style={{ fontSize: 13, fontWeight: 700, color: "#fff" }}>€{(Number(form.quantidade) * Number(form.precoMedio)).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             </div>
           </div>
         )}
         {erro && <div style={{ marginTop: 16, padding: "10px 16px", background: "#ff005510", border: "1px solid #ff005330", borderRadius: 8, fontSize: 11, color: "#ff0055" }}>{erro}</div>}
         <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: "#555", border: "1px solid #222", borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
+          <button onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: T.textSub, border: `1px solid ${T.border}`, borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
           <button onClick={handleSave} disabled={saving} style={{ flex: 2, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: saving ? "#333" : "#fff", color: saving ? "#888" : "#000", border: "none", borderRadius: 10, cursor: saving ? "default" : "pointer" }}>
             {saving ? "A guardar..." : isEdit ? "Guardar Alterações" : "Adicionar Ativo"}
           </button>
@@ -201,6 +205,7 @@ export function ModalForm({ ativo, prefil, onSave, onClose }) {
 const EMPTY_TX = { tipo: "compra", quantidade: "", preco: "", data: new Date().toISOString().slice(0, 10), nota: "", destinoId: "", precoDestino: "" };
 
 export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, initialValorEur = null }) {
+  const { T } = useApp();
   const [transacoes, setTransacoes] = useState(ativo.transacoes || []);
   const [swaps, setSwaps] = useState([]);
   const [novaTx, setNovaTx] = useState(() => {
@@ -296,24 +301,24 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
   };
 
   const inputStyle = {
-    width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", borderRadius: 8,
+    width: "100%", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8,
     padding: "10px 12px", fontSize: 12, color: "#fff", outline: "none", boxSizing: "border-box",
     fontFamily: "inherit", height: 38,
   };
-  const labelStyle = { fontSize: 8, color: "#555", textTransform: "uppercase", letterSpacing: "0.08em", display: "block", marginBottom: 6, fontWeight: 700 };
+  const labelStyle = { fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", display: "block", marginBottom: 6, fontWeight: 700 };
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
       <div style={{ background: "#0d0d0d", border: "1px solid #222", borderRadius: 20, padding: "32px", width: "min(600px, 92vw)", maxHeight: "88vh", overflowY: "auto", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
           <div>
-            <div style={{ fontSize: 9, color: "#444", textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 6 }}>Transações</div>
+            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 6 }}>Transações</div>
             <div className="font-syne" style={{ fontSize: 22, fontWeight: 800, color: "#fff" }}>{ativo.nome}</div>
           </div>
-          <button onClick={onClose} style={{ background: "transparent", border: "1px solid #222", color: "#555", borderRadius: 8, width: 36, height: 36, cursor: "pointer", fontSize: 16, flexShrink: 0 }}>✕</button>
+          <button onClick={onClose} style={{ background: "transparent", border: "1px solid #222", color: T.textMuted, borderRadius: 8, width: 36, height: 36, cursor: "pointer", fontSize: 16, flexShrink: 0 }}>✕</button>
         </div>
 
-        <div style={{ background: "#111", border: "1px solid #1a1a1a", borderRadius: 12, padding: "18px", marginBottom: 20, display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ background: T.bgElevated, border: `1px solid ${T.border}`, borderRadius: 12, padding: "18px", marginBottom: 20, display: "flex", flexDirection: "column", gap: 12 }}>
           <div>
             <label style={labelStyle}>Tipo</label>
             <DarkDropdown
@@ -326,7 +331,7 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
                 { value: "ajuste", label: "Ajuste de quantidade (arredondamentos)" },
               ]}
               style={{ width: "100%" }}
-              buttonStyle={{ padding: "10px 14px", fontSize: 13, background: "#0a0a0a", border: "1px solid #2a2a2a" }}
+              buttonStyle={{ padding: "10px 14px", fontSize: 13, background: T.bgInput, border: `1px solid ${T.border}` }}
             />
           </div>
 
@@ -340,7 +345,7 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
                 <label style={labelStyle}>Data</label>
                 <input type="date" value={novaTx.data} onChange={e => setNovaTx(f => ({ ...f, data: e.target.value }))} style={inputStyle} />
               </div>
-              <div style={{ gridColumn: "1 / -1", fontSize: 10, color: "#666" }}>
+              <div style={{ gridColumn: "1 / -1", fontSize: 10, color: T.textSub }}>
                 Corrige a quantidade sem mexer no custo total investido — o preço médio ajusta-se automaticamente. Usa um valor positivo para adicionar (ex: encontraste mais do que tinhas registado) ou negativo para remover (ex: dust/fees em espécie).
               </div>
             </div>
@@ -428,7 +433,7 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
                     ...outrosAtivos.map(a => ({ value: a.id, label: `${a.nome} (${a.ticker})` })),
                   ]}
                   style={{ width: "100%" }}
-                  buttonStyle={{ padding: "10px 14px", fontSize: 13, background: "#0a0a0a", border: "1px solid #2a2a2a" }}
+                  buttonStyle={{ padding: "10px 14px", fontSize: 13, background: T.bgInput, border: `1px solid ${T.border}` }}
                 />
               </div>
               <div>
@@ -471,7 +476,7 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
               return (
                 <div key={tx.id} style={{ padding: "12px 14px", background: "#0f0f0f", border: "1px solid #333", borderRadius: 8, display: "flex", flexDirection: "column", gap: 10 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: 8, fontWeight: 700, color: cor, background: `${cor}15`, border: `1px solid ${cor}30`, borderRadius: 3, padding: "2px 6px", textTransform: "uppercase" }}>{tx.tipo}</span>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: cor, background: `${cor}15`, border: `1px solid ${cor}30`, borderRadius: 3, padding: "2px 6px", textTransform: "uppercase" }}>{tx.tipo}</span>
                     <div style={{ display: "flex", gap: 6 }}>
                       <button
                         onClick={() => {
@@ -485,13 +490,13 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
                           setTransacoes(prev => prev.map(t => t.id === tx.id ? { ...t, quantidade: qNum, preco: pNum, data: editDraft.data || t.data, nota: editDraft.nota } : t));
                           setEditingId(null);
                         }}
-                        style={{ padding: "4px 10px", fontSize: 9, fontWeight: 700, textTransform: "uppercase", background: "#fff", color: "#000", border: "none", borderRadius: 5, cursor: "pointer" }}
+                        style={{ padding: "4px 10px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", background: "#fff", color: "#000", border: "none", borderRadius: 5, cursor: "pointer" }}
                       >
                         Aplicar
                       </button>
                       <button
                         onClick={() => setEditingId(null)}
-                        style={{ padding: "4px 8px", fontSize: 9, fontWeight: 700, textTransform: "uppercase", background: "transparent", color: "#777", border: "1px solid #222", borderRadius: 5, cursor: "pointer" }}
+                        style={{ padding: "4px 8px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", background: "transparent", color: "#777", border: "1px solid #222", borderRadius: 5, cursor: "pointer" }}
                       >
                         Cancelar
                       </button>
@@ -568,13 +573,13 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
               );
             }
             return (
-              <div key={tx.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: "#0a0a0a", border: "1px solid #1a1a1a", borderRadius: 8, gap: 10 }}>
+              <div key={tx.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, gap: 10 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", minWidth: 0 }}>
-                  <span style={{ fontSize: 8, fontWeight: 700, color: cor, background: `${cor}15`, border: `1px solid ${cor}30`, borderRadius: 3, padding: "2px 6px", textTransform: "uppercase", flexShrink: 0 }}>{tx.tipo}</span>
-                  <span style={{ fontSize: 11, color: "#888", flexShrink: 0 }}>{fData(tx.data)}</span>
-                  <span className="font-syne" style={{ fontSize: 12, color: "#fff", flexShrink: 0 }}>{tx.quantidade} × €{Number(tx.preco).toLocaleString("pt-PT", { maximumFractionDigits: 4 })}</span>
-                  <span style={{ fontSize: 11, color: "#888", flexShrink: 0 }}>(€{totalEur.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span>
-                  {tx.nota && <span style={{ fontSize: 10, color: "#444", fontStyle: "italic" }}>{tx.nota}</span>}
+                  <span style={{ fontSize: 10, fontWeight: 700, color: cor, background: `${cor}15`, border: `1px solid ${cor}30`, borderRadius: 3, padding: "2px 6px", textTransform: "uppercase", flexShrink: 0 }}>{tx.tipo}</span>
+                  <span style={{ fontSize: 11, color: T.textSub, flexShrink: 0 }}>{fData(tx.data)}</span>
+                  <span className="v-num money-blur" style={{ fontSize: 12, fontWeight: 700, color: T.text, flexShrink: 0 }}>{tx.quantidade} × €{Number(tx.preco).toLocaleString("pt-PT", { maximumFractionDigits: 4 })}</span>
+                  <span className="v-num money-blur" style={{ fontSize: 11, color: T.textSub, flexShrink: 0 }}>(€{totalEur.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span>
+                  {tx.nota && <span style={{ fontSize: 10, color: T.textMuted, fontStyle: "italic" }}>{tx.nota}</span>}
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                   <button
@@ -589,11 +594,11 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
                       });
                     }}
                     title="Editar transação"
-                    style={{ background: "transparent", border: "none", color: "#666", cursor: "pointer", fontSize: 12 }}
+                    style={{ background: "transparent", border: "none", color: T.textSub, cursor: "pointer", fontSize: 12 }}
                   >
                     ✎
                   </button>
-                  <button onClick={() => handleRemove(tx.id)} style={{ background: "transparent", border: "none", color: "#555", cursor: "pointer", fontSize: 13 }}>✕</button>
+                  <button onClick={() => handleRemove(tx.id)} style={{ background: "transparent", border: "none", color: T.textMuted, cursor: "pointer", fontSize: 13 }}>✕</button>
                 </div>
               </div>
             );
@@ -601,7 +606,7 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
         </div>
 
         <div style={{ display: "flex", gap: 10 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: "#555", border: "1px solid #222", borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
+          <button onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: T.textSub, border: `1px solid ${T.border}`, borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
           <button onClick={handleGuardar} disabled={saving} style={{ flex: 2, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: saving ? "#333" : "#fff", color: saving ? "#888" : "#000", border: "none", borderRadius: 10, cursor: saving ? "default" : "pointer" }}>
             {saving ? "A guardar..." : "Guardar Transações"}
           </button>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
-import { HashRouter, Routes, Route, useLocation, useNavigate } from "react-router-dom";
+import { HashRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AppProvider, useApp } from "./context/AppContext";
 import { applyThemeCssVars } from "./theme";
 import { ToastProvider } from "./context/ToastContext";
@@ -20,7 +20,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import VeltroSkeleton from "./components/VeltroSkeleton";
 
 function AppLayout() {
-  const { T, valoresEscondidos, toggleValoresEscondidos, preferencias } = useApp();
+  const { T, valoresEscondidos, toggleValoresEscondidos } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
   const [copilotOpen, setCopilotOpen] = useState(false);
@@ -50,29 +50,36 @@ function AppLayout() {
   }, [valoresEscondidos]);
 
   // Atalhos Globais:
+  // - Cmd+J / Ctrl+J: Abrir/fechar Copiloto
   // - Cmd+H / Ctrl+H: Alternar modo privacidade (ocultar/mostrar montantes)
-  // - Alt+1..7: Navegação rápida entre ecrãs
+  // - Cmd+N / Ctrl+N: Novo movimento (fora de campos de texto)
+  // - Cmd+1..7 / Alt+1..7: Navegação rápida entre ecrãs
   useEffect(() => {
     const ROUTES = ["/", "/movimentos", "/tracker", "/portfolio", "/plano", "/pensoes", "/configuracoes"];
     const onKeyDown = (e) => {
+      const active = document.activeElement;
+      const tag = active?.tagName;
+      const isEditing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || active?.isContentEditable;
+
       if ((e.metaKey || e.ctrlKey) && (e.key === "j" || e.key === "J")) {
         e.preventDefault();
         setCopilotOpen(o => !o);
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && (e.key === "h" || e.key === "H" || e.key === "p" || e.key === "P")) {
+      if ((e.metaKey || e.ctrlKey) && (e.key === "h" || e.key === "H")) {
+        if (isEditing) return;
         e.preventDefault();
         toggleValoresEscondidos?.();
         return;
       }
       if ((e.metaKey || e.ctrlKey) && (e.key === "n" || e.key === "N")) {
+        if (isEditing) return;
         e.preventDefault();
         navigateRef.current("/movimentos");
         return;
       }
       if (!e.altKey && !e.metaKey && !e.ctrlKey) return;
-      const tag = document.activeElement?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (isEditing) return;
       const idx = Number(e.key) - 1;
       if (idx >= 0 && idx < ROUTES.length) {
         e.preventDefault();
@@ -85,7 +92,7 @@ function AppLayout() {
 
   return (
     <div style={{ display: "flex", height: "100vh", width: "100vw", overflow: "hidden", background: T.bg }}>
-      <div style={{ position: "fixed", top: 0, left: 0, right: 0, height: 24, WebkitAppRegion: "drag", zIndex: 40, pointerEvents: "none" }} />
+      <div style={{ position: "fixed", top: 0, left: 0, right: 0, height: 28, WebkitAppRegion: "drag", zIndex: 40, pointerEvents: "none" }} />
       <Sidebar />
       <div
         style={{
@@ -96,13 +103,13 @@ function AppLayout() {
           <ErrorBoundary key={location.pathname} onReset={() => navigate("/")}>
             <Suspense fallback={
               <div style={{ padding: 36, display: "flex", flexDirection: "column", gap: 16 }}>
-                <VeltroSkeleton height={28} width={220} radius={10} />
+                <VeltroSkeleton height={28} width={220} radius={T.radiusSm} />
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
-                  <VeltroSkeleton height={96} radius={16} />
-                  <VeltroSkeleton height={96} radius={16} />
-                  <VeltroSkeleton height={96} radius={16} />
+                  <VeltroSkeleton height={96} radius={T.radius} />
+                  <VeltroSkeleton height={96} radius={T.radius} />
+                  <VeltroSkeleton height={96} radius={T.radius} />
                 </div>
-                <VeltroSkeleton height={240} radius={16} />
+                <VeltroSkeleton height={240} radius={T.radius} />
               </div>
             }>
               <Routes>
@@ -113,6 +120,7 @@ function AppLayout() {
                 <Route path="/plano" element={<Planning />} />
                 <Route path="/pensoes" element={<PensoesPT />} />
                 <Route path="/configuracoes" element={<Configuracoes />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
           </ErrorBoundary>
@@ -121,7 +129,9 @@ function AppLayout() {
       <CommandPalette />
       <OnboardingTour />
       <button
+        type="button"
         onClick={() => setCopilotOpen(true)}
+        aria-label="Abrir Copiloto Local (⌘J)"
         title="Abrir Copiloto Local (⌘+J)"
         style={{
           position: "fixed",
@@ -136,13 +146,13 @@ function AppLayout() {
           fontWeight: 800,
           fontSize: 12,
           cursor: "pointer",
-          boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
+          boxShadow: T.shadowHover,
           display: "flex",
           alignItems: "center",
           gap: 6,
         }}
       >
-        <span>⚡</span> Copiloto <span style={{ fontSize: 10, opacity: 0.7 }}>⌘J</span>
+        <span aria-hidden="true">⚡</span> Copiloto <span style={{ fontSize: 10, opacity: 0.78 }}>⌘J</span>
       </button>
       <CopilotDrawer open={copilotOpen} onClose={() => setCopilotOpen(false)} />
     </div>
@@ -152,6 +162,7 @@ function AppLayout() {
 export default function App() {
   const [secStatus, setSecStatus] = useState(null); // null=a carregar, {enabled,canTouchID}
   const [unlocked, setUnlocked] = useState(false);
+  const [autoLockTick, setAutoLockTick] = useState(0);
 
   useEffect(() => {
     if (!window.electronAPI?.securityStatus) { setSecStatus({ enabled: false }); setUnlocked(true); return; }
@@ -167,6 +178,20 @@ export default function App() {
       setUnlocked(false);
     });
     return () => { if (typeof off === "function") off(); };
+  }, []);
+
+  // Reage dinamicamente a alterações de veltro_autolock_min feitas nas Configurações
+  useEffect(() => {
+    const onAutoLockChange = () => setAutoLockTick(t => t + 1);
+    const onStorage = (e) => {
+      if (!e.key || e.key === "veltro_autolock_min") setAutoLockTick(t => t + 1);
+    };
+    window.addEventListener("veltro:autolock-changed", onAutoLockChange);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("veltro:autolock-changed", onAutoLockChange);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   // Auto-Lock por inatividade (minutos guardados em localStorage; 0 = desativado)
@@ -196,9 +221,11 @@ export default function App() {
       clearTimeout(timer);
       evs.forEach(ev => window.removeEventListener(ev, reset));
     };
-  }, [unlocked, secStatus]);
+  }, [unlocked, secStatus, autoLockTick]);
 
-  if (secStatus === null) return null;
+  if (secStatus === null) {
+    return <div style={{ width: "100vw", height: "100vh", background: "var(--v-bg, #0a0b0d)" }} />;
+  }
   if (!unlocked) return <LockScreen canTouchID={secStatus.canTouchID} onUnlock={() => setUnlocked(true)} />;
 
   return (

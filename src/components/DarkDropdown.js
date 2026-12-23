@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useId } from "react";
 import { useApp } from "../context/AppContext";
 
 export default function DarkDropdown({
@@ -10,12 +10,14 @@ export default function DarkDropdown({
   buttonStyle,
   menuWidth,
   placeholder = "Selecionar...",
+  ariaLabel,
 }) {
   const ctx = useApp();
-  const T = TProp || ctx?.T || { bg: "#0d0d12", bgCard: "#14141c", border: "#2a2a38", text: "#f4f4f6", textMuted: "#888", cyan: "#00f0ff" };
+  const T = TProp || ctx?.T || { bg: "#0d0d12", bgCard: "#14141c", border: "#2a2a38", text: "#f4f4f6", textMuted: "#868d99", cyan: "#22d3ee" };
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const ref = useRef(null);
+  const listboxId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -52,6 +54,11 @@ export default function DarkDropdown({
     <div ref={ref} style={{ position: "relative", display: "inline-block", ...style }}>
       <button
         type="button"
+        role="combobox"
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        aria-controls={open ? listboxId : undefined}
+        aria-label={ariaLabel || current?.label || placeholder}
         onClick={() => setOpen(o => !o)}
         style={{
           display: "flex",
@@ -72,7 +79,7 @@ export default function DarkDropdown({
         }}
       >
         <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{current?.label ?? placeholder}</span>
-        <span style={{ fontSize: 9, color: T.textMuted, flexShrink: 0, transform: open ? "rotate(180deg)" : "none", transition: "transform 0.15s ease" }}>▾</span>
+        <span aria-hidden="true" style={{ fontSize: 10, color: T.textMuted, flexShrink: 0, transform: open ? "rotate(180deg)" : "none", transition: "transform 0.15s ease" }}>▾</span>
       </button>
       {open && (
         <div
@@ -88,7 +95,7 @@ export default function DarkDropdown({
             borderRadius: 10,
             padding: 4,
             zIndex: 9999,
-            boxShadow: "0 12px 32px rgba(0,0,0,0.5)",
+            boxShadow: T.shadowHover || "0 12px 32px rgba(0,0,0,0.5)",
           }}
         >
           {showSearch && (
@@ -98,6 +105,7 @@ export default function DarkDropdown({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Pesquisar..."
+                aria-label="Pesquisar opções"
                 autoFocus
                 style={{
                   width: "100%",
@@ -113,13 +121,15 @@ export default function DarkDropdown({
               />
             </div>
           )}
-          <div style={{ maxHeight: 220, overflowY: "auto" }}>
+          <div id={listboxId} role="listbox" style={{ maxHeight: 220, overflowY: "auto" }}>
             {filteredOptions.map((o, idx) => {
               const active = String(o.value) === String(value);
               return (
                 <button
                   key={`${String(o.value)}-${idx}`}
                   type="button"
+                  role="option"
+                  aria-selected={active}
                   onClick={() => {
                     onChange?.(o.value);
                     setOpen(false);
@@ -143,7 +153,7 @@ export default function DarkDropdown({
                   }}
                 >
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o.label}</span>
-                  {active && <span style={{ fontSize: 10, flexShrink: 0 }}>✓</span>}
+                  {active && <span aria-hidden="true" style={{ fontSize: 10, flexShrink: 0 }}>✓</span>}
                 </button>
               );
             })}

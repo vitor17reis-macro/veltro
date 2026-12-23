@@ -594,7 +594,7 @@ export default function OnboardingTour() {
                   <span style={{ fontSize: 10, fontWeight: 800, color: T.cyan, textTransform: "uppercase" }}>Objetivo #1 (Prioritário)</span>
                   <button
                     onClick={() => toggleGoal("fm", !goalLabels.fm.ativo)}
-                    style={{ background: "transparent", border: `1px solid ${goalLabels.fm.ativo ? T.rose : T.green}`, color: goalLabels.fm.ativo ? T.rose : T.green, borderRadius: 6, padding: "3px 8px", fontSize: 9, fontWeight: 800, cursor: "pointer" }}
+                    style={{ background: "transparent", border: `1px solid ${goalLabels.fm.ativo ? T.rose : T.green}`, color: goalLabels.fm.ativo ? T.rose : T.green, borderRadius: 6, padding: "3px 8px", fontSize: 10, fontWeight: 800, cursor: "pointer" }}
                   >
                     {goalLabels.fm.ativo ? "✕ Remover" : "+ Ativar"}
                   </button>
@@ -618,7 +618,7 @@ export default function OnboardingTour() {
                   <span style={{ fontSize: 10, fontWeight: 800, color: T.amber, textTransform: "uppercase" }}>Objetivo #2 (Ex: Viagem / Carro)</span>
                   <button
                     onClick={() => toggleGoal("car", !goalLabels.car.ativo)}
-                    style={{ background: "transparent", border: `1px solid ${goalLabels.car.ativo ? T.rose : T.green}`, color: goalLabels.car.ativo ? T.rose : T.green, borderRadius: 6, padding: "3px 8px", fontSize: 9, fontWeight: 800, cursor: "pointer" }}
+                    style={{ background: "transparent", border: `1px solid ${goalLabels.car.ativo ? T.rose : T.green}`, color: goalLabels.car.ativo ? T.rose : T.green, borderRadius: 6, padding: "3px 8px", fontSize: 10, fontWeight: 800, cursor: "pointer" }}
                   >
                     {goalLabels.car.ativo ? "✕ Remover" : "+ Adicionar"}
                   </button>
@@ -631,7 +631,7 @@ export default function OnboardingTour() {
                     </div>
                     <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 10 }}>
                       {GOAL_TEMPLATES.slice(1, 5).map((tpl, i) => (
-                        <button key={i} onClick={() => applyTemplateToSlot("car", tpl)} style={{ background: T.bgCard, border: `1px solid ${T.border}`, color: T.textSub, borderRadius: 6, padding: "3px 7px", fontSize: 9, cursor: "pointer" }}>
+                        <button key={i} onClick={() => applyTemplateToSlot("car", tpl)} style={{ background: T.bgCard, border: `1px solid ${T.border}`, color: T.textSub, borderRadius: 6, padding: "3px 7px", fontSize: 10, cursor: "pointer" }}>
                           {tpl.icon} {tpl.nome.split(" ")[0]}
                         </button>
                       ))}
@@ -649,7 +649,7 @@ export default function OnboardingTour() {
                   <span style={{ fontSize: 10, fontWeight: 800, color: T.green, textTransform: "uppercase" }}>Objetivo #3 (Ex: Casa / Outro)</span>
                   <button
                     onClick={() => toggleGoal("cas", !goalLabels.cas.ativo)}
-                    style={{ background: "transparent", border: `1px solid ${goalLabels.cas.ativo ? T.rose : T.green}`, color: goalLabels.cas.ativo ? T.rose : T.green, borderRadius: 6, padding: "3px 8px", fontSize: 9, fontWeight: 800, cursor: "pointer" }}
+                    style={{ background: "transparent", border: `1px solid ${goalLabels.cas.ativo ? T.rose : T.green}`, color: goalLabels.cas.ativo ? T.rose : T.green, borderRadius: 6, padding: "3px 8px", fontSize: 10, fontWeight: 800, cursor: "pointer" }}
                   >
                     {goalLabels.cas.ativo ? "✕ Remover" : "+ Adicionar"}
                   </button>
@@ -663,11 +663,11 @@ export default function OnboardingTour() {
                     <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
                       <button
                         onClick={() => { setGoalLabels(p => ({ ...p, cas: { ...p.cas, modoDireto: false } })); if (casa_v < 50000) { setCasaV(300000); setCasaObjPct(0.13); } }}
-                        style={{ flex: 1, padding: "4px 6px", fontSize: 9, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: !goalLabels.cas.modoDireto ? `${T.green}20` : T.bgCard, border: `1px solid ${!goalLabels.cas.modoDireto ? T.green : T.border}`, color: !goalLabels.cas.modoDireto ? T.green : T.textSub }}
+                        style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: !goalLabels.cas.modoDireto ? `${T.green}20` : T.bgCard, border: `1px solid ${!goalLabels.cas.modoDireto ? T.green : T.border}`, color: !goalLabels.cas.modoDireto ? T.green : T.textSub }}
                       >% de Imóvel</button>
                       <button
                         onClick={() => { setGoalLabels(p => ({ ...p, cas: { ...p.cas, modoDireto: true } })); if (casa_v > 100000) setCasaV(15000); setCasaObjPct(1); }}
-                        style={{ flex: 1, padding: "4px 6px", fontSize: 9, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: goalLabels.cas.modoDireto ? `${T.green}20` : T.bgCard, border: `1px solid ${goalLabels.cas.modoDireto ? T.green : T.border}`, color: goalLabels.cas.modoDireto ? T.green : T.textSub }}
+                        style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: goalLabels.cas.modoDireto ? `${T.green}20` : T.bgCard, border: `1px solid ${goalLabels.cas.modoDireto ? T.green : T.border}`, color: goalLabels.cas.modoDireto ? T.green : T.textSub }}
                       >Valor Direto (€)</button>
                     </div>
                     {goalLabels.cas.modoDireto ? (
@@ -707,7 +707,7 @@ export default function OnboardingTour() {
                     <button
                       key={i}
                       onClick={() => addExtraGoal(tpl)}
-                      style={{ background: T.bgCard, border: `1px solid ${T.border}`, color: T.textSub, borderRadius: 8, padding: "5px 9px", fontSize: 9, fontWeight: 700, cursor: "pointer" }}
+                      style={{ background: T.bgCard, border: `1px solid ${T.border}`, color: T.textSub, borderRadius: 8, padding: "5px 9px", fontSize: 10, fontWeight: 700, cursor: "pointer" }}
                     >
                       + {tpl.icon} {tpl.nome}
                     </button>
@@ -733,7 +733,7 @@ export default function OnboardingTour() {
                         />
                         <button
                           onClick={() => removeExtraGoal(g.id)}
-                          style={{ background: "transparent", border: `1px solid ${T.rose}`, color: T.rose, borderRadius: 6, padding: "4px 7px", fontSize: 9, fontWeight: 800, cursor: "pointer" }}
+                          style={{ background: "transparent", border: `1px solid ${T.rose}`, color: T.rose, borderRadius: 6, padding: "4px 7px", fontSize: 10, fontWeight: 800, cursor: "pointer" }}
                         >✕</button>
                       </div>
                       <Slider label="Valor Alvo (€)" value={g.alvo} min={500} max={50000} step={250} onChange={v => updateExtraGoal(g.id, { alvo: v })} fmtFn={ff} color={T.cyan} />
@@ -875,14 +875,14 @@ export default function OnboardingTour() {
               const renderPhaseAlert = (total) => {
                 if (total > 1.0001) {
                   return (
-                    <div style={{ fontSize: 9, fontWeight: 700, color: T.rose, background: `${T.rose}18`, border: `1px solid ${T.rose}55`, borderRadius: 6, padding: "5px 8px", lineHeight: 1.35 }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: T.rose, background: `${T.rose}18`, border: `1px solid ${T.rose}55`, borderRadius: 6, padding: "5px 8px", lineHeight: 1.35 }}>
                       🚨 Alocação acima de 100%: excede {pp(total - 1)} ({ff(sal * (total - 1))}/mês).
                     </div>
                   );
                 }
                 if (total > saveCapPct + 0.0001) {
                   return (
-                    <div style={{ fontSize: 9, fontWeight: 700, color: T.amber, background: `${T.amber}18`, border: `1px solid ${T.amber}55`, borderRadius: 6, padding: "5px 8px", lineHeight: 1.35 }}>
+                    <div style={{ fontSize: 10, fontWeight: 700, color: T.amber, background: `${T.amber}18`, border: `1px solid ${T.amber}55`, borderRadius: 6, padding: "5px 8px", lineHeight: 1.35 }}>
                       ⚠️ Excede a tua capacidade de poupança ({pp(saveCapPct)}) em {pp(total - saveCapPct)} ({ff(sal * (total - saveCapPct))}/mês).
                     </div>
                   );
@@ -940,7 +940,7 @@ export default function OnboardingTour() {
                       {renderExtraSliders(1, "pctF1")}
                       {renderEtfSlider(T.cyan)}
 
-                      <div style={{ fontSize: 9, color: T.textSub, background: T.bgCard, borderRadius: 6, padding: "5px 8px", display: "flex", justifyContent: "space-between" }}>
+                      <div style={{ fontSize: 10, color: T.textSub, background: T.bgCard, borderRadius: 6, padding: "5px 8px", display: "flex", justifyContent: "space-between" }}>
                         <span>Soma da Fase 1:</span>
                         <strong style={{ color: totalF1 > 1.0001 ? T.rose : totalF1 > saveCapPct + 0.0001 ? T.amber : T.cyan }}>{pp(totalF1)} ({ff(sal * totalF1)}/mês)</strong>
                       </div>
@@ -948,17 +948,17 @@ export default function OnboardingTour() {
 
                       {numFases >= 2 && (
                         <div style={{ marginTop: "auto", background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 8, padding: 9 }}>
-                          <div style={{ fontSize: 9, fontWeight: 800, color: T.cyan, textTransform: "uppercase", marginBottom: 5 }}>
+                          <div style={{ fontSize: 10, fontWeight: 800, color: T.cyan, textTransform: "uppercase", marginBottom: 5 }}>
                             ⏱️ Quando termina a Fase 1?
                           </div>
                           <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
                             <button
                               onClick={() => setF1EndM(0)}
-                              style={{ flex: 1, padding: "4px 6px", fontSize: 9, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f1_end_m === 0 ? `${T.cyan}25` : T.bgInput, color: f1_end_m === 0 ? T.cyan : T.textSub, border: `1px solid ${f1_end_m === 0 ? T.cyan : T.border}` }}
+                              style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f1_end_m === 0 ? `${T.cyan}25` : T.bgInput, color: f1_end_m === 0 ? T.cyan : T.textSub, border: `1px solid ${f1_end_m === 0 ? T.cyan : T.border}` }}
                             >🎯 Por Meta</button>
                             <button
                               onClick={() => setF1EndM(m => (m > 0 ? m : 12))}
-                              style={{ flex: 1, padding: "4px 6px", fontSize: 9, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f1_end_m > 0 ? `${T.cyan}25` : T.bgInput, color: f1_end_m > 0 ? T.cyan : T.textSub, border: `1px solid ${f1_end_m > 0 ? T.cyan : T.border}` }}
+                              style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f1_end_m > 0 ? `${T.cyan}25` : T.bgInput, color: f1_end_m > 0 ? T.cyan : T.textSub, border: `1px solid ${f1_end_m > 0 ? T.cyan : T.border}` }}
                             >📅 Por Mês</button>
                           </div>
                           {f1_end_m === 0 ? (
@@ -969,7 +969,7 @@ export default function OnboardingTour() {
                                 onChange={setFmF2Thresh} fmtFn={pp} color={T.cyan}
                               />
                             ) : (
-                              <div style={{ fontSize: 9, color: T.textSub, lineHeight: 1.4 }}>
+                              <div style={{ fontSize: 10, color: T.textSub, lineHeight: 1.4 }}>
                                 Termina automaticamente quando <strong style={{ color: T.text }}>{goalLabels.fm.nome}</strong> atingir <strong style={{ color: T.cyan }}>100% ({ff(effectiveFmT)})</strong>.
                               </div>
                             )
@@ -1016,7 +1016,7 @@ export default function OnboardingTour() {
                         {renderExtraSliders(2, "pctF2")}
                         {renderEtfSlider(T.teal)}
 
-                        <div style={{ fontSize: 9, color: T.textSub, background: T.bgCard, borderRadius: 6, padding: "5px 8px", display: "flex", justifyContent: "space-between" }}>
+                        <div style={{ fontSize: 10, color: T.textSub, background: T.bgCard, borderRadius: 6, padding: "5px 8px", display: "flex", justifyContent: "space-between" }}>
                           <span>Soma da Fase 2:</span>
                           <strong style={{ color: totalF2 > 1.0001 ? T.rose : totalF2 > saveCapPct + 0.0001 ? T.amber : T.teal }}>{pp(totalF2)} ({ff(sal * totalF2)}/mês)</strong>
                         </div>
@@ -1024,21 +1024,21 @@ export default function OnboardingTour() {
 
                         {numFases >= 3 ? (
                           <div style={{ marginTop: "auto", background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 8, padding: 9 }}>
-                            <div style={{ fontSize: 9, fontWeight: 800, color: T.teal, textTransform: "uppercase", marginBottom: 5 }}>
+                            <div style={{ fontSize: 10, fontWeight: 800, color: T.teal, textTransform: "uppercase", marginBottom: 5 }}>
                               ⏱️ Quando termina a Fase 2?
                             </div>
                             <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
                               <button
                                 onClick={() => setF2EndM(0)}
-                                style={{ flex: 1, padding: "4px 6px", fontSize: 9, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f2_end_m === 0 ? `${T.teal}25` : T.bgInput, color: f2_end_m === 0 ? T.teal : T.textSub, border: `1px solid ${f2_end_m === 0 ? T.teal : T.border}` }}
+                                style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f2_end_m === 0 ? `${T.teal}25` : T.bgInput, color: f2_end_m === 0 ? T.teal : T.textSub, border: `1px solid ${f2_end_m === 0 ? T.teal : T.border}` }}
                               >🎯 Por Meta</button>
                               <button
                                 onClick={() => setF2EndM(m => (m > 0 ? m : Math.max(24, f1_end_m + 12)))}
-                                style={{ flex: 1, padding: "4px 6px", fontSize: 9, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f2_end_m > 0 ? `${T.teal}25` : T.bgInput, color: f2_end_m > 0 ? T.teal : T.textSub, border: `1px solid ${f2_end_m > 0 ? T.teal : T.border}` }}
+                                style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f2_end_m > 0 ? `${T.teal}25` : T.bgInput, color: f2_end_m > 0 ? T.teal : T.textSub, border: `1px solid ${f2_end_m > 0 ? T.teal : T.border}` }}
                               >📅 Por Mês</button>
                             </div>
                             {f2_end_m === 0 ? (
-                              <div style={{ fontSize: 9, color: T.textSub, lineHeight: 1.4 }}>
+                              <div style={{ fontSize: 10, color: T.textSub, lineHeight: 1.4 }}>
                                 {numFases === 4 ? (
                                   <>Termina automaticamente quando <strong style={{ color: T.text }}>{goalLabels.fm.nome}</strong> atingir <strong style={{ color: T.teal }}>100% ({ff(effectiveFmT)})</strong>.</>
                                 ) : (
@@ -1056,7 +1056,7 @@ export default function OnboardingTour() {
                             )}
                           </div>
                         ) : (
-                          <div style={{ marginTop: "auto", background: T.bgCard, borderRadius: 8, padding: 8, fontSize: 9, color: T.textSub }}>
+                          <div style={{ marginTop: "auto", background: T.bgCard, borderRadius: 8, padding: 8, fontSize: 10, color: T.textSub }}>
                             🏁 Fase final até ao FIRE ({previewPlan.ms?.fnc?.date ?? "—"}).
                           </div>
                         )}
@@ -1085,7 +1085,7 @@ export default function OnboardingTour() {
                         {renderEtfSlider(T.amber)}
                         <Slider label="Subsídios → Reserva %" value={fm_sub} min={0} max={1.00} step={0.05} onChange={setFmSub} fmtFn={pp} color={T.cyan} />
 
-                        <div style={{ fontSize: 9, color: T.textSub, background: T.bgCard, borderRadius: 6, padding: "5px 8px", display: "flex", justifyContent: "space-between" }}>
+                        <div style={{ fontSize: 10, color: T.textSub, background: T.bgCard, borderRadius: 6, padding: "5px 8px", display: "flex", justifyContent: "space-between" }}>
                           <span>Soma da Fase 3:</span>
                           <strong style={{ color: totalF3 > 1.0001 ? T.rose : totalF3 > saveCapPct + 0.0001 ? T.amber : T.amber }}>{pp(totalF3)} ({ff(sal * totalF3)}/mês)</strong>
                         </div>
@@ -1093,21 +1093,21 @@ export default function OnboardingTour() {
 
                         {numFases === 4 ? (
                           <div style={{ marginTop: "auto", background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 8, padding: 9 }}>
-                            <div style={{ fontSize: 9, fontWeight: 800, color: T.amber, textTransform: "uppercase", marginBottom: 5 }}>
+                            <div style={{ fontSize: 10, fontWeight: 800, color: T.amber, textTransform: "uppercase", marginBottom: 5 }}>
                               ⏱️ Quando termina a Fase 3?
                             </div>
                             <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
                               <button
                                 onClick={() => setF3EndM(0)}
-                                style={{ flex: 1, padding: "4px 6px", fontSize: 9, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f3_end_m === 0 ? `${T.amber}25` : T.bgInput, color: f3_end_m === 0 ? T.amber : T.textSub, border: `1px solid ${f3_end_m === 0 ? T.amber : T.border}` }}
+                                style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f3_end_m === 0 ? `${T.amber}25` : T.bgInput, color: f3_end_m === 0 ? T.amber : T.textSub, border: `1px solid ${f3_end_m === 0 ? T.amber : T.border}` }}
                               >🎯 Por Meta</button>
                               <button
                                 onClick={() => setF3EndM(m => (m > 0 ? m : Math.max(48, f2_end_m + 12)))}
-                                style={{ flex: 1, padding: "4px 6px", fontSize: 9, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f3_end_m > 0 ? `${T.amber}25` : T.bgInput, color: f3_end_m > 0 ? T.amber : T.textSub, border: `1px solid ${f3_end_m > 0 ? T.amber : T.border}` }}
+                                style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f3_end_m > 0 ? `${T.amber}25` : T.bgInput, color: f3_end_m > 0 ? T.amber : T.textSub, border: `1px solid ${f3_end_m > 0 ? T.amber : T.border}` }}
                               >📅 Por Mês</button>
                             </div>
                             {f3_end_m === 0 ? (
-                              <div style={{ fontSize: 9, color: T.textSub, lineHeight: 1.4 }}>
+                              <div style={{ fontSize: 10, color: T.textSub, lineHeight: 1.4 }}>
                                 Termina automaticamente quando <strong style={{ color: T.text }}>{goalLabels.fm.nome} + {goalLabels.car.nome}</strong> atingirem <strong style={{ color: T.amber }}>100%</strong>.
                               </div>
                             ) : (
@@ -1121,7 +1121,7 @@ export default function OnboardingTour() {
                             )}
                           </div>
                         ) : (
-                          <div style={{ marginTop: "auto", background: T.bgCard, borderRadius: 8, padding: 8, fontSize: 9, color: T.textSub }}>
+                          <div style={{ marginTop: "auto", background: T.bgCard, borderRadius: 8, padding: 8, fontSize: 10, color: T.textSub }}>
                             🏁 Fase final até ao FIRE ({previewPlan.ms?.fnc?.date ?? "—"}).
                           </div>
                         )}
@@ -1142,13 +1142,13 @@ export default function OnboardingTour() {
                         <Slider label="Sub. Obj #2 %" value={car_sub_hi} min={0} max={1.00} step={0.05} onChange={setCarSubHi} fmtFn={pp} color={T.rose} />
                         <Slider label="Sub. Obj #3 %" value={casa_sub_f4} min={0} max={1.00} step={0.05} onChange={setCasaSubF4} fmtFn={pp} color={T.rose} />
 
-                        <div style={{ fontSize: 9, color: T.textSub, background: T.bgCard, borderRadius: 6, padding: "5px 8px", display: "flex", justifyContent: "space-between" }}>
+                        <div style={{ fontSize: 10, color: T.textSub, background: T.bgCard, borderRadius: 6, padding: "5px 8px", display: "flex", justifyContent: "space-between" }}>
                           <span>Soma da Fase 4:</span>
                           <strong style={{ color: totalF4 > 1.0001 ? T.rose : totalF4 > saveCapPct + 0.0001 ? T.amber : T.rose }}>{pp(totalF4)} ({ff(sal * totalF4)}/mês)</strong>
                         </div>
                         {renderPhaseAlert(totalF4)}
 
-                        <div style={{ marginTop: "auto", background: T.bgCard, borderRadius: 8, padding: 8, fontSize: 9, color: T.textSub }}>
+                        <div style={{ marginTop: "auto", background: T.bgCard, borderRadius: 8, padding: 8, fontSize: 10, color: T.textSub }}>
                           🏁 Fase final até à Independência FIRE ({previewPlan.ms?.fnc?.date ?? "—"}).
                         </div>
                       </div>
@@ -1163,7 +1163,7 @@ export default function OnboardingTour() {
                     <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(6, forecastCards.length)}, minmax(120px, 1fr))`, gap: 12, textAlign: "center" }}>
                       {forecastCards.map((fc, idx) => (
                         <div key={idx}>
-                          <div style={{ fontSize: 9, color: T.textSub }}>{fc.label}</div>
+                          <div style={{ fontSize: 10, color: T.textSub }}>{fc.label}</div>
                           <div className="font-syne" style={{ fontSize: 14, fontWeight: 900, color: fc.color, marginTop: 3 }}>
                             {fc.value}
                           </div>

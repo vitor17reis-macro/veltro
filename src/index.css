@@ -18,8 +18,8 @@
   --v-border-subtle: rgba(255,255,255,0.06);
   --v-border-hover: #3e424c;
   --v-text: #ffffff;
-  --v-text-sub: #9ca3af;
-  --v-text-muted: #71717a;
+  --v-text-sub: #a1a8b3;
+  --v-text-muted: #868d99;
   --v-accent: #22d3ee;
   --v-accent-soft: rgba(34,211,238,0.1);
   --v-accent-border: rgba(34,211,238,0.28);
@@ -38,7 +38,7 @@
   --v-font-num: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --v-num-tracking: -0.025em;
   --grad-start: #ffffff;
-  --grad-end: #9ca3af;
+  --grad-end: #a1a8b3;
   --scrollbar-thumb: rgba(255,255,255,0.14);
   --app-font: var(--v-font-ui);
   --app-font-heading: var(--v-font-display);
@@ -114,6 +114,7 @@ table, td, th, .money-blur {
 .money-blur { transition: filter 0.1s ease; }
 body.hide-values .money-blur { filter: blur(6px); user-select: none; }
 body.hide-values .recharts-yAxis .recharts-cartesian-axis-tick-value { filter: blur(5px); }
+body.hide-values .recharts-tooltip-wrapper { filter: blur(6px); user-select: none; }
 
 .veltro-skeleton {
   background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0.04) 75%);

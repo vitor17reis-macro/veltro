@@ -38,14 +38,14 @@ export function RegimeHistoryPanel({ paramHistory, currentParams, saveNewRegime,
         <>
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 20 }}>
             {sorted.map((r, i) => (
-              <div key={r.id || i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "rgba(255,255,255,0.02)", border: `1px solid ${cViolet}20`, borderRadius: 10, padding: "10px 14px" }}>
+              <div key={r.id || i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: T?.bgElevated || "rgba(255,255,255,0.03)", border: `1px solid ${cViolet}20`, borderRadius: 10, padding: "10px 14px" }}>
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 800, color: cText, textTransform: "uppercase" }}>{r.label || `Regime #${i + 1}`}</div>
                   <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>Desde {mLabel(r.planMonthFrom || 1)} · gravado a {r.dateFrom}</div>
                 </div>
                 <div style={{ textAlign: "right" }}>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: cCyan, fontFamily: "var(--app-font-heading, 'Syne', sans-serif)" }}><span className="money-blur">{ff(r.params?.sal)}</span>/mês</div>
-                  <div style={{ fontSize: 9, color: cSub }}>Poupança S&P {pp(r.params?.sp_pct || 0)}</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: cCyan, fontFamily: "var(--v-font-display, 'Syne', sans-serif)" }}><span className="money-blur">{ff(r.params?.sal)}</span>/mês</div>
+                  <div style={{ fontSize: 10, color: cSub }}>Poupança S&P {pp(r.params?.sp_pct || 0)}</div>
                 </div>
               </div>
             ))}
@@ -55,27 +55,27 @@ export function RegimeHistoryPanel({ paramHistory, currentParams, saveNewRegime,
                   <div style={{ fontSize: 12, fontWeight: 800, color: cCyan, textTransform: "uppercase" }}>📈 Alteração Salarial Agendada</div>
                   <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>
                     Desde {currentParams.sal_novo_inicio}
-                    {Number(currentParams?.sub_val || 0) > 0 ? ` · Subsídios ${ff(currentParams.sub_val)}` : ""} · Crescimento anual ancorado
+                    {Number(currentParams?.sub_val || 0) > 0 && (<> · Subsídios <span className="money-blur">{ff(currentParams.sub_val)}</span></>)} · Crescimento anual ancorado
                   </div>
                 </div>
                 <div style={{ textAlign: "right" }}>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: cCyan, fontFamily: "var(--app-font-heading, 'Syne', sans-serif)" }}><span className="money-blur">{ff(currentParams.sal_novo)}</span>/mês</div>
-                  <div style={{ fontSize: 9, color: cSub }}>Ativo automaticamente no plano</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: cCyan, fontFamily: "var(--v-font-display, 'Syne', sans-serif)" }}><span className="money-blur">{ff(currentParams.sal_novo)}</span>/mês</div>
+                  <div style={{ fontSize: 10, color: cSub }}>Ativo automaticamente no plano</div>
                 </div>
               </div>
             )}
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 14, alignItems: "end", paddingTop: 16, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 14, alignItems: "end", paddingTop: 16, borderTop: `1px solid ${T?.borderSubtle || "rgba(255,255,255,0.06)"}` }}>
             <div>
               <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", marginBottom: 6 }}>Nome do regime</div>
               <input value={labelInput} onChange={e => setLabelInput(e.target.value)} placeholder="ex: Aumento salarial 2027"
-                style={{ width: "100%", background: "rgba(0,0,0,0.4)", border: `1px solid ${cViolet}40`, borderRadius: 8, color: cText, fontSize: 12, padding: "9px 12px", outline: "none" }} />
+                style={{ width: "100%", background: T?.bgInput || "rgba(0,0,0,0.4)", border: `1px solid ${cViolet}40`, borderRadius: 8, color: cText, fontSize: 12, padding: "9px 12px", outline: "none" }} />
             </div>
             <div>
               <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", marginBottom: 6 }}>A partir do mês (nº do plano)</div>
               <input type="number" value={monthInput} onChange={e => setMonthInput(e.target.value)} placeholder="ex: 13 = Abr 2027"
-                style={{ width: "100%", background: "rgba(0,0,0,0.4)", border: `1px solid ${cViolet}40`, borderRadius: 8, color: cText, fontSize: 12, padding: "9px 12px", outline: "none" }} />
+                style={{ width: "100%", background: T?.bgInput || "rgba(0,0,0,0.4)", border: `1px solid ${cViolet}40`, borderRadius: 8, color: cText, fontSize: 12, padding: "9px 12px", outline: "none" }} />
             </div>
             <button onClick={handleSave} disabled={!monthInput || saveStatus === "saving"} className="tab-btn cyan" style={{ padding: "10px 18px" }}>
               {saveStatus === "saving" ? "A guardar..." : "💾 Gravar Regime"}
@@ -136,7 +136,7 @@ export function DecisionJournalCard({ decisionLog, savePlanConfig, T }) {
           <button
             type="button"
             onClick={() => setFreeNoteOpen(o => !o)}
-            style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)", color: cCyan, borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: "pointer", padding: "5px 10px" }}
+            style={{ background: T?.bgInput || "rgba(255,255,255,0.05)", border: `1px solid ${T?.border || "rgba(255,255,255,0.12)"}`, color: cCyan, borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: "pointer", padding: "5px 10px" }}
           >
             {freeNoteOpen ? "✕ Fechar" : "+ Nota Livre"}
           </button>
@@ -152,10 +152,10 @@ export function DecisionJournalCard({ decisionLog, savePlanConfig, T }) {
             onChange={(e) => setFreeNoteText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") handleSaveFreeNote(); }}
             placeholder="Regista uma reflexão ou decisão sem alterar parâmetros..."
-            style={{ flex: 1, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.15)", borderRadius: 8, padding: "7px 10px", color: cText, fontSize: 12 }}
+            style={{ flex: 1, background: T?.bgInput || "rgba(255,255,255,0.05)", border: `1px solid ${T?.border || "rgba(255,255,255,0.15)"}`, borderRadius: 8, padding: "7px 10px", color: cText, fontSize: 12 }}
           />
-          <button type="button" onClick={handleSaveFreeNote} style={{ background: cCyan, color: "#05070a", border: "none", borderRadius: 8, padding: "0 14px", fontWeight: 800, fontSize: 11, cursor: "pointer" }}>Guardar</button>
-          <button type="button" onClick={() => { setFreeNoteOpen(false); setFreeNoteText(""); }} style={{ background: "transparent", color: cSub, border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "0 10px", fontSize: 11, cursor: "pointer" }}>Cancelar</button>
+          <button type="button" disabled={!freeNoteText.trim()} onClick={handleSaveFreeNote} style={{ background: cCyan, color: T?.isDark === false ? "#ffffff" : "#05070a", border: "none", borderRadius: 8, padding: "0 14px", fontWeight: 800, fontSize: 11, cursor: freeNoteText.trim() ? "pointer" : "not-allowed", opacity: freeNoteText.trim() ? 1 : 0.45 }}>Guardar</button>
+          <button type="button" onClick={() => { setFreeNoteOpen(false); setFreeNoteText(""); }} style={{ background: "transparent", color: cSub, border: `1px solid ${T?.border || "rgba(255,255,255,0.1)"}`, borderRadius: 8, padding: "0 10px", fontSize: 11, cursor: "pointer" }}>Cancelar</button>
         </div>
       )}
 
@@ -177,7 +177,7 @@ export function DecisionJournalCard({ decisionLog, savePlanConfig, T }) {
             ];
             const isEditing = editingNoteId === item.id;
             return (
-              <div key={item.id} style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 12, padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+              <div key={item.id} style={{ background: T?.bgElevated || "rgba(255,255,255,0.03)", border: `1px solid ${T?.border || "rgba(255,255,255,0.08)"}`, borderRadius: 12, padding: "12px 14px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 12, fontWeight: 800, color: cCyan }}>{item.date} — <span style={{ color: cText }}>{item.title}</span></div>
                   {currSnap && (
@@ -195,8 +195,8 @@ export function DecisionJournalCard({ decisionLog, savePlanConfig, T }) {
                               fontWeight: 700,
                               padding: "3px 8px",
                               borderRadius: 6,
-                              background: changed ? "rgba(0, 245, 212, 0.12)" : "rgba(255,255,255,0.04)",
-                              border: `1px solid ${changed ? "rgba(0, 245, 212, 0.4)" : "rgba(255,255,255,0.08)"}`,
+                              background: changed ? `${cCyan}18` : (T?.bgInput || "rgba(255,255,255,0.04)"),
+                              border: `1px solid ${changed ? `${cCyan}66` : (T?.border || "rgba(255,255,255,0.08)")}`,
                               color: changed ? cCyan : cSub,
                             }}
                           >
@@ -213,10 +213,10 @@ export function DecisionJournalCard({ decisionLog, savePlanConfig, T }) {
                         value={editingNoteText}
                         onChange={(e) => setEditingNoteText(e.target.value)}
                         placeholder="Escreve o motivo desta alteração..."
-                        style={{ flex: 1, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.15)", borderRadius: 8, padding: "6px 10px", color: cText, fontSize: 12 }}
+                        style={{ flex: 1, background: T?.bgInput || "rgba(255,255,255,0.05)", border: `1px solid ${T?.border || "rgba(255,255,255,0.15)"}`, borderRadius: 8, padding: "6px 10px", color: cText, fontSize: 12 }}
                       />
-                      <button type="button" onClick={() => handleSaveEntryNote(item.id)} style={{ background: cCyan, color: "#05070a", border: "none", borderRadius: 8, padding: "0 12px", fontWeight: 800, fontSize: 11, cursor: "pointer" }}>Guardar</button>
-                      <button type="button" onClick={() => setEditingNoteId(null)} style={{ background: "transparent", color: cSub, border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "0 10px", fontSize: 11, cursor: "pointer" }}>Cancelar</button>
+                      <button type="button" disabled={!editingNoteText.trim()} onClick={() => handleSaveEntryNote(item.id)} style={{ background: cCyan, color: T?.isDark === false ? "#ffffff" : "#05070a", border: "none", borderRadius: 8, padding: "0 12px", fontWeight: 800, fontSize: 11, cursor: editingNoteText.trim() ? "pointer" : "not-allowed", opacity: editingNoteText.trim() ? 1 : 0.45 }}>Guardar</button>
+                      <button type="button" onClick={() => setEditingNoteId(null)} style={{ background: "transparent", color: cSub, border: `1px solid ${T?.border || "rgba(255,255,255,0.1)"}`, borderRadius: 8, padding: "0 10px", fontSize: 11, cursor: "pointer" }}>Cancelar</button>
                     </div>
                   ) : (
                     item.note && <div style={{ fontSize: 12, color: cSub, marginTop: 6, whiteSpace: "pre-wrap" }}>📝 {item.note}</div>
@@ -226,7 +226,7 @@ export function DecisionJournalCard({ decisionLog, savePlanConfig, T }) {
                   <button
                     type="button"
                     onClick={() => { setEditingNoteId(item.id); setEditingNoteText(item.note || ""); }}
-                    style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: cCyan, borderRadius: 6, fontSize: 10, fontWeight: 700, cursor: "pointer", padding: "3px 8px" }}
+                    style={{ background: T?.bgInput || "rgba(255,255,255,0.05)", border: `1px solid ${T?.border || "rgba(255,255,255,0.1)"}`, color: cCyan, borderRadius: 6, fontSize: 10, fontWeight: 700, cursor: "pointer", padding: "3px 8px" }}
                   >
                     {item.note ? "Editar nota" : "+ Nota"}
                   </button>
