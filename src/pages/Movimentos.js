@@ -122,6 +122,9 @@ export default function Movimentos() {
       const data = await window.electronAPI.cashboardLoad();
       if (data) {
         setDbState(data);
+        if (data.accounts?.length > 0) {
+          setAccountId(prev => prev || data.accounts[0].id);
+        }
         const ymList = Object.keys(data.byYearMonth || {}).sort().reverse();
         if (ymList.length > 0) {
           const currentYm = new Date().toISOString().slice(0, 7);
@@ -1008,7 +1011,11 @@ export default function Movimentos() {
                 <button
                   onClick={async () => {
                     if (!accForm.name) return;
-                    await window.electronAPI?.cashboardSaveAccount(accForm);
+                    const res = await window.electronAPI?.cashboardSaveAccount(accForm);
+                    if (!res?.ok) {
+                      showToast("Erro ao guardar conta: " + (res?.error || "sem resposta"), "danger");
+                      return;
+                    }
                     setAccForm({ id: null, name: "", type: "checking", balance: "", color: "#22d3ee" });
                     showToast("✓ Conta guardada", "success");
                     loadCashboard();
@@ -1137,7 +1144,11 @@ export default function Movimentos() {
               <button
                 onClick={async () => {
                   if (!goalForm.name || !goalForm.target_amount) return;
-                  await window.electronAPI?.cashboardSaveGoal(goalForm);
+                  const res = await window.electronAPI?.cashboardSaveGoal(goalForm);
+                  if (!res?.ok) {
+                    showToast("Erro ao guardar meta: " + (res?.error || "sem resposta"), "danger");
+                    return;
+                  }
                   setGoalForm({ id: null, name: "", target_amount: "", current_amount: "", deadline: "", color: "#34d399" });
                   showToast("✓ Meta guardada", "success");
                   loadCashboard();
@@ -1487,7 +1498,11 @@ export default function Movimentos() {
                 <button
                   onClick={async () => {
                     if (!ruleKeyword || !ruleCategoryId) return;
-                    await window.electronAPI?.cashboardSaveRule({ name: `Auto: ${ruleKeyword}`, keyword: ruleKeyword, categoryId: ruleCategoryId });
+                    const res = await window.electronAPI?.cashboardSaveRule({ name: `Auto: ${ruleKeyword}`, keyword: ruleKeyword, categoryId: ruleCategoryId });
+                    if (!res?.ok) {
+                      showToast("Erro ao criar regra: " + (res?.error || "sem resposta"), "danger");
+                      return;
+                    }
                     setRuleKeyword("");
                     showToast("✓ Regra criada", "success");
                     loadCashboard();

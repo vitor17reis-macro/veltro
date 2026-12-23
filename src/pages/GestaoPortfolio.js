@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { EmptyState } from "../components/ui";
 import { useToast } from "../context/ToastContext";
 import { fData } from "../engine";
@@ -69,6 +69,14 @@ export function ModalForm({ ativo, prefil, onSave, onClose }) {
   const [erro, setErro] = useState("");
   const [saving, setSaving] = useState(false);
   const set = (k) => (v) => setForm(f => ({ ...f, [k]: v }));
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onClose?.();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
 
   const handleSave = async () => {
     if (!form.nome.trim()) { setErro("Nome é obrigatório"); return; }

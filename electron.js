@@ -3,8 +3,8 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 
-const USER_DATA_DIR = app?.isPackaged ? app.getPath('userData') : __dirname;
-if (app?.isPackaged && !fs.existsSync(USER_DATA_DIR)) {
+const USER_DATA_DIR = process.env.VELTRO_USER_DATA_DIR || (app?.isPackaged ? app.getPath('userData') : __dirname);
+if ((process.env.VELTRO_USER_DATA_DIR || app?.isPackaged) && !fs.existsSync(USER_DATA_DIR)) {
   fs.mkdirSync(USER_DATA_DIR, { recursive: true });
 }
 const DATA_PATH = path.join(USER_DATA_DIR, 'dados.json');

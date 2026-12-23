@@ -44,7 +44,7 @@ export function RegimeHistoryPanel({ paramHistory, currentParams, saveNewRegime,
                   <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>Desde {mLabel(r.planMonthFrom || 1)} · gravado a {r.dateFrom}</div>
                 </div>
                 <div style={{ textAlign: "right" }}>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: cCyan, fontFamily: "'Syne',sans-serif" }}><span className="money-blur">{ff(r.params?.sal)}</span>/mês</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: cCyan, fontFamily: "var(--app-font-heading, 'Syne', sans-serif)" }}><span className="money-blur">{ff(r.params?.sal)}</span>/mês</div>
                   <div style={{ fontSize: 9, color: cSub }}>Poupança S&P {pp(r.params?.sp_pct || 0)}</div>
                 </div>
               </div>
@@ -59,7 +59,7 @@ export function RegimeHistoryPanel({ paramHistory, currentParams, saveNewRegime,
                   </div>
                 </div>
                 <div style={{ textAlign: "right" }}>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: cCyan, fontFamily: "'Syne',sans-serif" }}><span className="money-blur">{ff(currentParams.sal_novo)}</span>/mês</div>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: cCyan, fontFamily: "var(--app-font-heading, 'Syne', sans-serif)" }}><span className="money-blur">{ff(currentParams.sal_novo)}</span>/mês</div>
                   <div style={{ fontSize: 9, color: cSub }}>Ativo automaticamente no plano</div>
                 </div>
               </div>

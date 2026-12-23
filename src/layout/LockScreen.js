@@ -48,7 +48,7 @@ export default function LockScreen({ onUnlock, canTouchID }) {
       zIndex: 9999, flexDirection: "column", gap: 24,
     }}>
       <div style={{ fontSize: 48 }}>🔒</div>
-      <div style={{ color: COLORS.text, fontSize: 20, fontWeight: 800, fontFamily: "'Syne', sans-serif" }}>Veltro PRO Bloqueado</div>
+      <div style={{ color: COLORS.text, fontSize: 20, fontWeight: 800, fontFamily: "var(--app-font-heading, 'Syne', sans-serif)" }}>Veltro PRO Bloqueado</div>
 
       {canTouchID && (
         <button onClick={tentarTouchID} disabled={tentandoTouchID} style={{

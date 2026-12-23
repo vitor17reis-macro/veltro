@@ -17,6 +17,12 @@ test("Electron arranca, navega nas 7 rotas sem erros e responde a atalhos globai
       () => Boolean(window.electronAPI && typeof window.electronAPI.loadData === "function"),
       { timeout: 15000 }
     );
+    await win.waitForFunction(
+      () => Boolean(document.body && document.body.innerText.trim().length > 20),
+      { timeout: 10000 }
+    ).catch(() => {
+      if (pageErrors.length > 0) console.error("PAGE ERRORS:", pageErrors);
+    });
     const hasApi = await win.evaluate(() =>
       Boolean(window.electronAPI && typeof window.electronAPI.loadData === "function")
     );

@@ -209,6 +209,149 @@ export default function Planning() {
   const [sub_mes_1, setSubMes1] = useState(planConfig?.sub_mes_1 ?? 7);
   const [sub_mes_2, setSubMes2] = useState(planConfig?.sub_mes_2 ?? 12);
   const [gridFilterYr, setGridFilterYr] = useState("all");
+  const [etfPriceHistory, setEtfPriceHistory] = useState({});
+  const [completedGoals, setCompletedGoals] = useState(() => (
+    planConfig?.completedGoals && typeof planConfig.completedGoals === "object"
+      ? planConfig.completedGoals
+      : {}
+  ));
+  const [cgDraftKey, setCgDraftKey] = useState("car");
+  const [cgDraftYm, setCgDraftYm] = useState("2027-07");
+  const [cgDraftFunded, setCgDraftFunded] = useState({ fm: true, car: true, cas: true });
+  const [cgDraftResidual, setCgDraftResidual] = useState({ fm: 0, car: 0, cas: 0 });
+  const [cgDraftSplitByPhase, setCgDraftSplitByPhase] = useState({
+    F1: { fm: 0, sp: 0, cas: 0, car: 0 },
+    F2: { fm: 0, sp: 0, cas: 0, car: 0 },
+    F3: { fm: 0, sp: 0, cas: 0, car: 0 },
+    F4: { fm: 0, sp: 0, cas: 0, car: 0 },
+  });
+
+  useEffect(() => {
+    if (planConfig?.completedGoals && typeof planConfig.completedGoals === "object") {
+      setCompletedGoals(planConfig.completedGoals);
+    }
+  }, [planConfig?.completedGoals]);
+
+  const hasSplitOverflow = Array.from({ length: numFases }, (_, i) => `F${i + 1}`).some((fk) => {
+    const row = cgDraftSplitByPhase[fk] || {};
+    const sum = (Number(row.fm) || 0) + (Number(row.sp) || 0) + (Number(row.cas) || 0) + (Number(row.car) || 0);
+    return sum > 100;
+  });
+
+  const handleSaveCompletedGoal = () => {
+    const fundedBy = Object.entries(cgDraftFunded).filter(([, on]) => on).map(([k]) => k);
+    if (!/^\d{4}-\d{2}$/.test(cgDraftYm) || fundedBy.length === 0 || hasSplitOverflow) return;
+    const next = {
+      ...completedGoals,
+      [cgDraftKey]: {
+        ym: cgDraftYm,
+        fundedBy,
+        residualByBucket: {
+          fm: Math.max(0, Number(cgDraftResidual.fm) || 0),
+          car: Math.max(0, Number(cgDraftResidual.car) || 0),
+          cas: Math.max(0, Number(cgDraftResidual.cas) || 0),
+        },
+        reallocateSplitByPhase: JSON.parse(JSON.stringify(cgDraftSplitByPhase)),
+      },
+    };
+    setCompletedGoals(next);
+    const goalNome = goalLabels[cgDraftKey]?.nome || cgDraftKey;
+    const fundedDesc = fundedBy.map((x) => {
+      const keep = Math.max(0, Number(cgDraftResidual[x]) || 0);
+      return keep > 0 ? `${x.toUpperCase()} (manter €${keep})` : x.toUpperCase();
+    }).join(" + ");
+    const splitDesc = Array.from({ length: numFases }, (_, i) => `F${i + 1}`).map((fk) => {
+      const row = cgDraftSplitByPhase[fk] || {};
+      const parts = [["fm", "FM"], ["sp", "SP"], ["cas", "CAS"], ["car", "CAR"]]
+        .filter(([dk]) => (Number(row[dk]) || 0) > 0)
+        .map(([dk, lbl]) => `${lbl} ${Number(row[dk])}%`);
+      const used = ["fm", "sp", "cas", "car"].reduce((s, dk) => s + (Number(row[dk]) || 0), 0);
+      if (used < 100) parts.push(`Livre ${100 - used}%`);
+      return `${fk}*: ${parts.join(" + ")}`;
+    }).join(" · ");
+    const entry = {
+      id: `cg-${cgDraftKey}-${Date.now()}`,
+      date: new Date().toISOString().slice(0, 10),
+      type: "decision",
+      title: `Conclusão antecipada: ${goalNome} (${cgDraftYm})`,
+      note: `Financiado por ${fundedDesc}. Fases reconfiguradas (F*): ${splitDesc}.`,
+      changes: [{ field: `completedGoals.${cgDraftKey}`, from: "ativo", to: `concluído em ${cgDraftYm}` }],
+    };
+    const nextLog = [entry, ...(Array.isArray(decisionLog) ? decisionLog : [])];
+    if (savePlanConfig) savePlanConfig({ ...(planConfig || {}), completedGoals: next, decisionLog: nextLog });
+  };
+
+  const handleRemoveCompletedGoal = (key) => {
+    const next = { ...completedGoals };
+    delete next[key];
+    setCompletedGoals(next);
+    if (savePlanConfig) savePlanConfig({ ...(planConfig || {}), completedGoals: next });
+  };
+
+  const etfPositions = useMemo(
+    () => (ctx.portfolio_posicoes || []).filter(p => p.categoria === "ETF" && p.ticker),
+    [ctx.portfolio_posicoes]
+  );
+
+  useEffect(() => {
+    if (mainTab !== "grid" || !etfPositions.length || !window.electronAPI?.fetchPriceHistory) return;
+    let cancelled = false;
+    (async () => {
+      const next = {};
+      await Promise.all(
+        etfPositions.map(async (p) => {
+          try {
+            const raw = await window.electronAPI.fetchPriceHistory(p.ticker, "2y", p.nome);
+            const pts = Array.isArray(raw) ? raw : (Array.isArray(raw?.points) ? raw.points : []);
+            if (pts.length > 0) {
+              next[p.ticker] = pts
+                .filter(pt => pt?.date && Number(pt?.price) > 0)
+                .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+            }
+          } catch {
+            // Mantém fallback para valor investido se falhar
+          }
+        })
+      );
+      if (!cancelled && Object.keys(next).length > 0) {
+        setEtfPriceHistory(prev => ({ ...prev, ...next }));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [mainTab, etfPositions]);
+
+  const getRealSpAtMonthEnd = (year, month, spInvestedAtM) => {
+    if (!etfPositions.length || spInvestedAtM == null || spInvestedAtM <= 0) return null;
+    const totalInvested = etfPositions.reduce(
+      (sum, p) => sum + (Number(p.quantidade) || 0) * (Number(p.precoMedio) || 0),
+      0
+    );
+    if (totalInvested <= 0) return null;
+    const lastDayStr = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+    let totalMarket = 0;
+    let hasAllPrices = true;
+    for (const p of etfPositions) {
+      const hist = etfPriceHistory[p.ticker];
+      if (!hist || !hist.length) {
+        hasAllPrices = false;
+        break;
+      }
+      let closePrice = null;
+      for (let i = hist.length - 1; i >= 0; i--) {
+        if (String(hist[i].date).slice(0, 10) <= lastDayStr) {
+          closePrice = Number(hist[i].price);
+          break;
+        }
+      }
+      if (!closePrice || closePrice <= 0) {
+        hasAllPrices = false;
+        break;
+      }
+      const estQty = (Number(p.quantidade) || 0) * (spInvestedAtM / totalInvested);
+      totalMarket += estQty * closePrice;
+    }
+    return hasAllPrices ? totalMarket : null;
+  };
 
   const accumRealData = useMemo(() => {
     const keys = Object.keys(realData || {}).map(Number).sort((a, b) => a - b);
@@ -225,6 +368,22 @@ export default function Planning() {
     return accum;
   }, [realData]);
 
+  const accumRealDataForPlan = useMemo(() => {
+    const keys = Object.keys(accumRealData || {}).map(Number).sort((a, b) => a - b);
+    if (!keys.length || !etfPositions.length) return accumRealData;
+    const out = {};
+    keys.forEach((m) => {
+      const base = accumRealData[m];
+      if (!base) return;
+      const totalMonths = (planStartYear * 12 + (planStartMonth - 1)) + (m - 1);
+      const yr = Math.floor(totalMonths / 12);
+      const mo = (totalMonths % 12) + 1;
+      const spMarket = getRealSpAtMonthEnd(yr, mo, base.sp);
+      out[m] = spMarket != null ? { ...base, sp: spMarket } : base;
+    });
+    return out;
+  }, [accumRealData, etfPositions, etfPriceHistory, planStartYear, planStartMonth]);
+
   const effectiveFmT = goalLabels.fm.ativo ? fm_t : 0;
   const effectiveCarT = goalLabels.car.ativo ? car_t : 0;
   const effectiveCasaV = goalLabels.cas.ativo ? casa_v : 0;
@@ -238,7 +397,8 @@ export default function Planning() {
     car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3,
     ppr_m: 0, ppr_ret: 0.02,
     sal_novo, sal_novo_inicio, salGrowthAnchorYm: effectiveSalGrowthAnchorYm, sub_val, sub_mes_1, sub_mes_2,
-  }), [sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret, numFases, usarAno2026, planStartYear, planStartMonth, extraGoals, f1_end_m, f2_end_m, f3_end_m, effectiveFmT, effectiveCarT, effectiveCasaV, fm_26, fm_f1, fm_f2, fm_sub, ca_f3, cs_f3, cs_f4, fire_desp, fire_desp2, fm_f2_thresh, effectiveCasaPct, car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3, sal_novo, sal_novo_inicio, effectiveSalGrowthAnchorYm, sub_val, sub_mes_1, sub_mes_2]);
+    completedGoals,
+  }), [sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret, numFases, usarAno2026, planStartYear, planStartMonth, extraGoals, f1_end_m, f2_end_m, f3_end_m, effectiveFmT, effectiveCarT, effectiveCasaV, fm_26, fm_f1, fm_f2, fm_sub, ca_f3, cs_f3, cs_f4, fire_desp, fire_desp2, fm_f2_thresh, effectiveCasaPct, car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3, sal_novo, sal_novo_inicio, effectiveSalGrowthAnchorYm, sub_val, sub_mes_1, sub_mes_2, completedGoals]);
 
   const planRealista = useMemo(() => runPlan({
     sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret,
@@ -248,7 +408,8 @@ export default function Planning() {
     car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3,
     ppr_m: 0, ppr_ret: 0.02,
     sal_novo, sal_novo_inicio, salGrowthAnchorYm: effectiveSalGrowthAnchorYm, sub_val, sub_mes_1, sub_mes_2,
-  }, accumRealData), [sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret, numFases, usarAno2026, planStartYear, planStartMonth, extraGoals, f1_end_m, f2_end_m, f3_end_m, effectiveFmT, effectiveCarT, effectiveCasaV, fm_26, fm_f1, fm_f2, fm_sub, ca_f3, cs_f3, cs_f4, fire_desp, fire_desp2, fm_f2_thresh, effectiveCasaPct, car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3, sal_novo, sal_novo_inicio, effectiveSalGrowthAnchorYm, sub_val, sub_mes_1, sub_mes_2, accumRealData]);
+    completedGoals,
+  }, accumRealDataForPlan), [sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret, numFases, usarAno2026, planStartYear, planStartMonth, extraGoals, f1_end_m, f2_end_m, f3_end_m, effectiveFmT, effectiveCarT, effectiveCasaV, fm_26, fm_f1, fm_f2, fm_sub, ca_f3, cs_f3, cs_f4, fire_desp, fire_desp2, fm_f2_thresh, effectiveCasaPct, car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3, sal_novo, sal_novo_inicio, effectiveSalGrowthAnchorYm, sub_val, sub_mes_1, sub_mes_2, completedGoals, accumRealDataForPlan]);
 
   const yearlyData = useMemo(() => {
     const out = [];
@@ -1205,6 +1366,134 @@ export default function Planning() {
             </Card>
           </div>
 
+          <Card style={{ padding: 20 }}>
+            <div className="sec-title" style={{ marginBottom: 6 }}>🎯 Concluir Objetivo Antecipadamente & Realocar %</div>
+            <div style={{ fontSize: 11, color: cSub, marginBottom: 14 }}>
+              Marca um objetivo como concluído numa data específica, indica quais saldos foram usados (ficam a €0 nesse mês) e para onde vai o % libertado. O motor reavalia a fase automaticamente.
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: Object.keys(completedGoals).length > 0 ? 14 : 0 }}>
+              <select
+                value={cgDraftKey}
+                onChange={e => setCgDraftKey(e.target.value)}
+                style={{ background: "rgba(255,255,255,0.06)", color: cText, border: `1px solid ${T.border}`, borderRadius: 8, padding: "6px 10px", fontSize: 11 }}
+              >
+                <option value="car">🚗 {goalLabels.car.nome}</option>
+                <option value="fm">🛡️ {goalLabels.fm.nome}</option>
+                <option value="cas">🏡 {goalLabels.cas.nome}</option>
+              </select>
+              <input
+                type="month"
+                value={cgDraftYm}
+                onChange={e => setCgDraftYm(e.target.value)}
+                style={{ background: "rgba(255,255,255,0.06)", color: cText, border: `1px solid ${T.border}`, borderRadius: 8, padding: "6px 10px", fontSize: 11 }}
+              />
+              <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 11, color: cSub }}>
+                <span>Usa:</span>
+                {[["fm", "FM"], ["car", "Carro"], ["cas", "Casa"]].map(([k, lbl]) => (
+                  <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    <label style={{ display: "flex", alignItems: "center", gap: 4, cursor: "pointer", color: cText }}>
+                      <input
+                        type="checkbox"
+                        checked={!!cgDraftFunded[k]}
+                        onChange={e => setCgDraftFunded(prev => ({ ...prev, [k]: e.target.checked }))}
+                      />
+                      {lbl}
+                    </label>
+                    {cgDraftFunded[k] && (
+                      <input
+                        type="number"
+                        min={0}
+                        step={50}
+                        placeholder="Manter €"
+                        title={`Saldo residual a manter em ${lbl} (€)`}
+                        value={cgDraftResidual[k] || ""}
+                        onChange={e => setCgDraftResidual(prev => ({ ...prev, [k]: Math.max(0, Number(e.target.value) || 0) }))}
+                        style={{ width: 62, background: "rgba(255,255,255,0.06)", color: cText, border: `1px solid ${T.border}`, borderRadius: 5, padding: "2px 4px", fontSize: 9, textAlign: "right" }}
+                      />
+                    )}
+                  </span>
+                ))}
+              </div>
+              <button
+                className="tab-btn cyan on"
+                disabled={hasSplitOverflow}
+                style={{ padding: "6px 12px", fontSize: 10, opacity: hasSplitOverflow ? 0.45 : 1, cursor: hasSplitOverflow ? "not-allowed" : "pointer" }}
+                onClick={handleSaveCompletedGoal}
+              >
+                Registar Conclusão
+              </button>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 12px", borderRadius: 8, background: "rgba(255,255,255,0.03)", border: `1px solid ${T.border}`, marginBottom: Object.keys(completedGoals).length > 0 ? 12 : 0 }}>
+              <span style={{ fontSize: 10, color: cSub, fontWeight: 700, textTransform: "uppercase" }}>Distribuir % libertado por fase (o restante fica como Livre):</span>
+              {Array.from({ length: numFases }, (_, i) => `F${i + 1}`).map((fk) => {
+                const row = cgDraftSplitByPhase[fk] || { fm: 0, sp: 0, cas: 0, car: 0 };
+                const sum = (Number(row.fm) || 0) + (Number(row.sp) || 0) + (Number(row.cas) || 0) + (Number(row.car) || 0);
+                const livrePct = Math.max(0, 100 - sum);
+                return (
+                  <div key={fk} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 11, color: cText }}>
+                    <span style={{ fontWeight: 800, color: cViolet, minWidth: 24 }}>{fk}</span>
+                    {[["fm", "FM"], ["sp", "S&P 500"], ["cas", "Casa"], ["car", "Carro"]].map(([dk, dlbl]) => (
+                      <label key={dk} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, color: cSub }}>
+                        <span>{dlbl}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step={5}
+                          value={row[dk] ?? 0}
+                          onChange={e => {
+                            const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                            setCgDraftSplitByPhase(prev => ({
+                              ...prev,
+                              [fk]: { ...(prev[fk] || {}), [dk]: val },
+                            }));
+                          }}
+                          style={{ width: 48, background: "rgba(255,255,255,0.06)", color: cText, border: `1px solid ${T.border}`, borderRadius: 6, padding: "3px 5px", fontSize: 10, textAlign: "right" }}
+                        />
+                        <span>%</span>
+                      </label>
+                    ))}
+                    <span style={{ fontSize: 10, fontWeight: 700, color: sum > 100 ? cRose : cCyan, marginLeft: 4 }}>
+                      {sum > 100 ? `Excede 100% (${sum}%)` : `Livre: ${livrePct}%`}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            {Object.entries(completedGoals).map(([k, cg]) => {
+              const phaseSummary = cg.reallocateSplitByPhase
+                ? Array.from({ length: numFases }, (_, i) => `F${i + 1}`).map((fk) => {
+                    const row = cg.reallocateSplitByPhase[fk] || {};
+                    const parts = [["fm", "FM"], ["sp", "SP"], ["cas", "CAS"], ["car", "CAR"]]
+                      .filter(([dk]) => (Number(row[dk]) || 0) > 0)
+                      .map(([dk, lbl]) => `${lbl} ${Number(row[dk])}%`);
+                    const used = ["fm", "sp", "cas", "car"].reduce((s, dk) => s + (Number(row[dk]) || 0), 0);
+                    if (used < 100) parts.push(`Livre ${100 - used}%`);
+                    return `${fk}: ${parts.join(" + ")}`;
+                  }).join(" · ")
+                : cg.reallocateByPhase
+                  ? Object.entries(cg.reallocateByPhase)
+                      .slice(0, numFases)
+                      .map(([fk, dest]) => `${fk}: ${dest === "none" ? "Livre" : dest.toUpperCase()}`)
+                      .join(" · ")
+                  : `→ ${(cg.reallocateTo || "none").toUpperCase()}`;
+              return (
+                <div key={k} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", borderRadius: 8, background: "rgba(0,245,212,0.06)", border: "1px solid rgba(0,245,212,0.2)", marginTop: 6, fontSize: 11 }}>
+                  <div>
+                    <strong style={{ color: cCyan }}>✓ {goalLabels[k]?.nome || k}</strong>
+                    <span style={{ color: cSub }}> · em {cg.ym} · financiado por {(cg.fundedBy || []).map(x => {
+                      const keep = Number(cg.residualByBucket?.[x]) || 0;
+                      return keep > 0 ? `${x.toUpperCase()} (manter €${keep})` : x.toUpperCase();
+                    }).join(" + ")} · {phaseSummary}</span>
+                  </div>
+                  <button className="tab-btn" style={{ padding: "4px 8px", fontSize: 10 }} onClick={() => handleRemoveCompletedGoal(k)}>
+                    Remover
+                  </button>
+                </div>
+              );
+            })}
+          </Card>
+
           <RegimeHistoryPanel
             paramHistory={paramHistory}
             currentParams={{ planStartYear, planStartMonth, numFases, usarAno2026, f1_end_m, f2_end_m, f3_end_m, extraGoals, sal, grow, desp, sp_pct, sp_ret, crypto_m, crypto_until_m, crypto_ret, fm_t: effectiveFmT, fm_26, fm_f1, fm_f2, fm_sub, car_t: effectiveCarT, ca_f3, casa_v: effectiveCasaV, cs_f3, cs_f4, fire_desp, fire_desp2, fm_f2_thresh, casa_obj_pct: effectiveCasaPct, car_f1, car_f2, casa_f1, casa_f2, car_sub_hi, car_sub_lo, casa_sub_f4, casa_sub_f3, sal_novo, sal_novo_inicio, salGrowthAnchorYm: effectiveSalGrowthAnchorYm, sub_val, sub_mes_1, sub_mes_2, ppr_m: 0, ppr_ret: 0.02 }}
@@ -1469,19 +1758,49 @@ export default function Planning() {
                   const fmDonePrev = prevM && effectiveFmT > 0 && prevM.fm >= effectiveFmT;
                   const carDonePrev = prevM && effectiveCarT > 0 && prevM.car >= effectiveCarT;
                   const casDonePrev = prevM && casTarget > 0 && prevM.cas >= casTarget;
+                  const spInvestedReal = isReal ? (accumRealData?.[r.m]?.sp ?? null) : null;
+                  const spMarketReal = isReal ? getRealSpAtMonthEnd(r.yr, r.mo, spInvestedReal) : null;
+                  const displaySp = isReal ? (spMarketReal ?? spInvestedReal ?? r.sp) : r.sp;
+                  const displayFm = isReal ? (accumRealData?.[r.m]?.fm ?? r.fm) : r.fm;
+                  const displayCar = isReal ? (accumRealData?.[r.m]?.car ?? r.car) : r.car;
+                  const displayCas = isReal ? (accumRealData?.[r.m]?.cas ?? r.cas) : r.cas;
+                  const displayRich = isReal ? (displaySp + displayFm + displayCar + displayCas) : r.rich;
                   return (
                     <tr key={r.m} style={{ borderBottom: "1px solid rgba(255,255,255,0.04)", textAlign: "right", background: isReal ? "rgba(0,245,212,0.04)" : "transparent" }}>
                       <td style={{ padding: "9px 8px", textAlign: "left", fontWeight: 700, color: cSub }}>#{r.m}</td>
                       <td style={{ padding: "9px 8px", textAlign: "left", fontWeight: 800, color: cText }}>
-                        {mLabel(r.m, planStartYear, planStartMonth)} {isReal && <span style={{ fontSize: 8, color: cCyan, marginLeft: 4 }}>● REAL</span>}
+                        {mLabel(r.m, planStartYear, planStartMonth)}
+                        {isReal && <span style={{ fontSize: 8, color: cCyan, marginLeft: 4 }}>● REAL</span>}
+                        {Array.isArray(r.completedEvents) && r.completedEvents.map((ev, idx) => (
+                          <span key={idx} style={{ fontSize: 8, color: "#00f5d4", background: "rgba(0,245,212,0.14)", border: "1px solid rgba(0,245,212,0.35)", borderRadius: 4, padding: "1px 4px", marginLeft: 5, fontWeight: 800 }}>
+                            ✓ {(goalLabels[ev.key]?.nome || ev.key).toUpperCase()}
+                          </span>
+                        ))}
+                        {r.faseDrop && (
+                          <span style={{ fontSize: 8, color: cOrange, background: "rgba(255,159,67,0.14)", border: "1px solid rgba(255,159,67,0.35)", borderRadius: 4, padding: "1px 4px", marginLeft: 5, fontWeight: 800 }}>
+                            ↺ F{r.faseDrop.from}→F{r.faseDrop.to}
+                          </span>
+                        )}
                       </td>
-                      <td style={{ padding: "9px 8px", textAlign: "center", fontWeight: 800, color: cViolet }}>F{r.fase}</td>
+                      <td style={{ padding: "9px 8px", textAlign: "center", fontWeight: 800, color: cViolet }} title={(() => {
+                        const rowYm = `${r.yr}-${String(r.mo).padStart(2, "0")}`;
+                        const done = Object.entries(completedGoals || {}).filter(([, cg]) => cg?.ym && rowYm > cg.ym);
+                        return done.length > 0
+                          ? `Fase reconfigurada pós-conclusão de ${done.map(([k, cg]) => `${goalLabels[k]?.nome || k} (${cg.ym})`).join(", ")}`
+                          : undefined;
+                      })()}>
+                        {(() => {
+                          const rowYm = `${r.yr}-${String(r.mo).padStart(2, "0")}`;
+                          const isPost = Object.values(completedGoals || {}).some(cg => cg?.ym && rowYm > cg.ym);
+                          return `F${r.fase}${isPost ? "*" : ""}`;
+                        })()}
+                      </td>
                       <td className="money-blur" style={{ padding: "9px 8px", color: T.green, fontWeight: 700 }}>{isReal ? ff2(realData?.[r.m]?.sal_real ?? r.sal) : ff(r.sal)}</td>
-                      <td className="money-blur" style={{ padding: "9px 8px", color: cCyan, fontWeight: 700 }}>{ff(r.sp)}</td>
-                      <td className="money-blur" style={{ padding: "9px 8px", color: fmDonePrev ? cSub : cViolet }}>{fmDonePrev ? "—" : ff(r.fm)}</td>
-                      <td className="money-blur" style={{ padding: "9px 8px", color: carDonePrev ? cSub : cOrange }}>{carDonePrev ? "—" : ff(r.car)}</td>
-                      <td className="money-blur" style={{ padding: "9px 8px", color: casDonePrev ? cSub : cYellow }}>{casDonePrev ? "—" : ff(r.cas)}</td>
-                      <td className="v-num money-blur" style={{ padding: "9px 8px", color: cText, fontWeight: 800 }}>{ff(r.rich)}</td>
+                      <td className="money-blur" style={{ padding: "9px 8px", color: cCyan, fontWeight: 700 }} title={isReal && spMarketReal != null ? `Valor de mercado no fim do mês (investido: ${ff(spInvestedReal)})` : undefined}>{ff(displaySp)}</td>
+                      <td className="money-blur" style={{ padding: "9px 8px", color: fmDonePrev ? cSub : cViolet }}>{fmDonePrev ? "—" : ff(displayFm)}</td>
+                      <td className="money-blur" style={{ padding: "9px 8px", color: carDonePrev ? cSub : cOrange }}>{carDonePrev ? "—" : ff(displayCar)}</td>
+                      <td className="money-blur" style={{ padding: "9px 8px", color: casDonePrev ? cSub : cYellow }}>{casDonePrev ? "—" : ff(displayCas)}</td>
+                      <td className="v-num money-blur" style={{ padding: "9px 8px", color: cText, fontWeight: 800 }}>{ff(displayRich)}</td>
                     </tr>
                   );
                 })}

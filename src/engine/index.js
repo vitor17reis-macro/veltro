@@ -59,6 +59,7 @@ export function runPlan(cfg, realOverrides = null) {
     f1_end_m = 0, f2_end_m = 0, f3_end_m = 0,
     sal_novo = 0, sal_novo_inicio = "", salGrowthAnchorYm = "", sub_val = 0, sub_mes_1 = 7, sub_mes_2 = 12,
     birthYear = 0, horizonAge = 67,
+    completedGoals = null,
   } = cfg;
 
   const MONTHS = birthYear > 0
@@ -78,6 +79,7 @@ export function runPlan(cfg, realOverrides = null) {
   const extraAcc = {};
   const extraDone = {};
   validExtraGoals.forEach(g => { extraAcc[g.id] = Number(g.init) || 0; extraDone[g.id] = null; });
+  const cgMap = (completedGoals && typeof completedGoals === "object") ? completedGoals : {};
 
   let fm=0, car=0, cas=0, sp=0, crypto=0, base_sal=sal;
   let prevFase = 1;
@@ -156,6 +158,47 @@ export function runPlan(cfg, realOverrides = null) {
     let asp  = base*sp_pct;
     let acrp = m <= crypto_until_m ? crypto_m : 0;
 
+    // ── Realocação de % de objetivos concluídos antecipadamente ────────────
+    const curYm = `${yr}-${String(mo).padStart(2, "0")}`;
+    const isGoalDone = (key) => !!(cgMap[key]?.ym && curYm > cgMap[key].ym);
+    const reallocateContribution = (amount, target) => {
+      if (amount <= 0 || !target || target === "none") return;
+      if (target === "fm")  afm  += amount;
+      else if (target === "car") acar += amount;
+      else if (target === "cas") acas += amount;
+      else if (target === "sp")  asp  += amount;
+    };
+    const applyReallocForGoal = (freed, cg) => {
+      if (freed <= 0) return;
+      const split = cg?.reallocateSplitByPhase?.[`F${fase}`];
+      if (split && typeof split === "object") {
+        const pctFm  = Math.max(0, Number(split.fm)  || 0);
+        const pctSp  = Math.max(0, Number(split.sp)  || 0);
+        const pctCas = Math.max(0, Number(split.cas) || 0);
+        const pctCar = Math.max(0, Number(split.car) || 0);
+        const total = pctFm + pctSp + pctCas + pctCar;
+        const scale = total > 100 ? (100 / total) : 1;
+        afm  += freed * (pctFm  * scale) / 100;
+        asp  += freed * (pctSp  * scale) / 100;
+        acas += freed * (pctCas * scale) / 100;
+        acar += freed * (pctCar * scale) / 100;
+        return;
+      }
+      reallocateContribution(freed, cg?.reallocateByPhase?.[`F${fase}`] ?? cg?.reallocateTo ?? "none");
+    };
+    if (isGoalDone("car") && acar > 0) {
+      const freed = acar; acar = 0;
+      applyReallocForGoal(freed, cgMap.car);
+    }
+    if (isGoalDone("fm") && afm > 0) {
+      const freed = afm; afm = 0;
+      applyReallocForGoal(freed, cgMap.fm);
+    }
+    if (isGoalDone("cas") && acas > 0) {
+      const freed = acas; acas = 0;
+      applyReallocForGoal(freed, cgMap.cas);
+    }
+
     if(isSub) {
       const sv = svSub;
       if(fm<fm_t)    afm  += sv*fm_sub;
@@ -197,6 +240,26 @@ export function runPlan(cfg, realOverrides = null) {
       if (ov.livre != null) livre_ov = ov.livre;
     }
 
+    // ── Eventos de conclusão antecipada (drena contas financiadoras no mês) ─
+    const completedEvents = [];
+    ["fm", "car", "cas"].forEach((gKey) => {
+      const cg = cgMap[gKey];
+      if (cg?.ym && cg.ym === curYm) {
+        const fundedBy = Array.isArray(cg.fundedBy) && cg.fundedBy.length > 0 ? cg.fundedBy : [gKey];
+        const drained = {};
+        fundedBy.forEach((b) => {
+          const keep = Math.max(0, Number(cg.residualByBucket?.[b]) || 0);
+          if (b === "fm")  { const next = Math.min(fm, keep);  drained.fm  = fm - next;  fm  = next; }
+          if (b === "car") { const next = Math.min(car, keep); drained.car = car - next; car = next; }
+          if (b === "cas") { const next = Math.min(cas, keep); drained.cas = cas - next; cas = next; }
+        });
+        completedEvents.push({ key: gKey, ym: curYm, fundedBy, drained, reallocateTo: cg.reallocateTo || null });
+      }
+    });
+
+    const faseDrop = (prevFase != null && fase < prevFase) ? { from: prevFase, to: fase } : null;
+    prevFase = fase;
+
     const livre       = livre_ov != null ? livre_ov : (sal_eff - desp - afm - acar - acas - asp - acrp - aextra);
     const total_saved = afm + acar + acas + asp + acrp + aextra;
     const save_rate   = sal_eff>0 ? total_saved/sal_eff : 0;
@@ -207,6 +270,8 @@ export function runPlan(cfg, realOverrides = null) {
       sal:sal_eff, base_sal, rich, save_rate,
       label:`${MO[mo-1]} ${yr}`,
       afm, acar, acas, asp, acrp, aextra, extraTotal, total_saved, desp,
+      completedEvents: completedEvents.length > 0 ? completedEvents : null,
+      faseDrop,
     });
   }
 
@@ -272,6 +337,7 @@ export function runPlanWithRegimes(regimes, realOverrides = null) {
   let fm = 0, car = 0, cas = 0, sp = 0, crypto = 0;
   let base_sal = sorted[0].sal;
   let regimeIdx = 0;
+  const cgMap = (sorted[0]?.completedGoals && typeof sorted[0].completedGoals === "object") ? sorted[0].completedGoals : {};
   const monthly = [];
   const extraAcc = {};
   const extraDone = {};
@@ -365,6 +431,47 @@ export function runPlanWithRegimes(regimes, realOverrides = null) {
     let acas = cas>=cs_obj ? 0 : base*casp;
     let asp  = base*sp_pct;
     let acrp = m <= crypto_until_m ? crypto_m : 0;
+
+    // ── Realocação de % de objetivos concluídos antecipadamente ────────────
+    const curYm = `${yr}-${String(mo).padStart(2, "0")}`;
+    const isGoalDone = (key) => !!(cgMap[key]?.ym && curYm > cgMap[key].ym);
+    const reallocateContribution = (amount, target) => {
+      if (amount <= 0 || !target || target === "none") return;
+      if (target === "fm")  afm  += amount;
+      else if (target === "car") acar += amount;
+      else if (target === "cas") acas += amount;
+      else if (target === "sp")  asp  += amount;
+    };
+    const applyReallocForGoal = (freed, cg) => {
+      if (freed <= 0) return;
+      const split = cg?.reallocateSplitByPhase?.[`F${fase}`];
+      if (split && typeof split === "object") {
+        const pctFm  = Math.max(0, Number(split.fm)  || 0);
+        const pctSp  = Math.max(0, Number(split.sp)  || 0);
+        const pctCas = Math.max(0, Number(split.cas) || 0);
+        const pctCar = Math.max(0, Number(split.car) || 0);
+        const total = pctFm + pctSp + pctCas + pctCar;
+        const scale = total > 100 ? (100 / total) : 1;
+        afm  += freed * (pctFm  * scale) / 100;
+        asp  += freed * (pctSp  * scale) / 100;
+        acas += freed * (pctCas * scale) / 100;
+        acar += freed * (pctCar * scale) / 100;
+        return;
+      }
+      reallocateContribution(freed, cg?.reallocateByPhase?.[`F${fase}`] ?? cg?.reallocateTo ?? "none");
+    };
+    if (isGoalDone("car") && acar > 0) {
+      const freed = acar; acar = 0;
+      applyReallocForGoal(freed, cgMap.car);
+    }
+    if (isGoalDone("fm") && afm > 0) {
+      const freed = afm; afm = 0;
+      applyReallocForGoal(freed, cgMap.fm);
+    }
+    if (isGoalDone("cas") && acas > 0) {
+      const freed = acas; acas = 0;
+      applyReallocForGoal(freed, cgMap.cas);
+    }
 
     if (isSub) {
       const sv = svSub;

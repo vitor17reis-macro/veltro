@@ -1,3 +1,67 @@
+Última atualização: 2026-12-23 - S&P 500 pelo valor real de fecho do último dia de cada mês (`Planning.js` + `planRealista`), conclusão antecipada de objetivos (`completedGoals` com split multi-destino `%` por fase, `residualByBucket` / `Manter €`, bloqueio `> 100%`, fases `F1*…F4*`, selos `✓`/`↺` e auto-registo no Diário), fix de 5 `fontFamily: 'Syne'` fixos (`Configuracoes.js`, `PlanningPanels.js`, `LockScreen.js`), fix de pré-seleção de conta e validação de toasts (`Movimentos.js`), fix de fecho por `Escape` em `ModalForm` (`GestaoPortfolio.js`), `VELTRO_USER_DATA_DIR` (`electron.js`), suíte E2E modular numa única janela (`tests/e2e/all-in-one.spec.js` + `suites/` + `sharedFixture.js` + `onboarding.spec.js`), `npm test` (92/92), `npx tsc --noEmit` (0 erros) e `/Applications/Veltro Pro.app` atualizado.
+
+Última atualização: 2026-12-22 - Limpeza total de código morto (179 ficheiros removidos), fixes de transferências/cotações/BLOCK/Tracker/Rebalanceamento, 6 novas fontes estéticas, `PeriodSelector` (pills + grelha), cabeçalho fixo e `—` pós-meta na projeção 417m, tabs abaixo do título em O Meu Plano, Release `v1.0.0` publicada com `.dmg` e `.exe`, `/Applications/Veltro Pro.app` atualizado (`ccb8258`).
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-22)
+
+## 1. OBJETIVO
+Manter e evoluir o **Veltro Pro** (`/Users/vitorreis/Documents/VeltroPRO`), app desktop macOS/Windows de finanças pessoais (Electron + React + Vite 8 + SQLite encriptado AES-256-GCM), garantindo zero regressões, UI consistente e instaladores `.dmg`/`.exe` ligados aos dados reais do utilizador (`~/.cashboard/cashboard.db.enc` e `~/Library/Application Support/veltro-pro/dados.json`).
+
+## 2. ESTADO ATUAL
+- **Feito e a funcionar (`origin/main` até commit `ccb8258`):**
+  - Sincronização Tracker/SQLite corrigida (`electron/sqlite.js`, `src/utils/trackerSync.js`, `src/pages/Tracker.js`: corrigido `p is not defined` → `context?.planStartYear`/`planStartMonth`).
+  - Âncora de crescimento salarial (`salGrowthAnchorYm`) em `src/engine/index.js`, `src/pages/Planning.js` e `runPlanWithRegimes`; `sal` dinâmico em `src/context/AppContext.js`.
+  - Histórico de versões de parâmetros em **Configurações → Parâmetros PT & Base de Dados** (`src/pages/Configuracoes.js`, fix `appCtx is not defined`) e exibição de alteração salarial agendada em `src/components/PlanningPanels.js`.
+  - Transferências em `src/pages/Movimentos.js` corrigidas (removido duplo débito, passado `to_account_id`); dados reais corrigidos em `~/.cashboard/cashboard.db.enc` (`Conta à Ordem: €675,45`, `Cartão SA: €19,13` na altura do ajuste; `to_account_id` preenchido na transferência de `28,14€` de `2026-11-20`; `PRAGMA integrity_check: ok`).
+  - Limpeza massiva de código morto: removidos `app/`, `components/`, `features/`, `hooks/`, `contexts/`, `styles/`, `scripts/`, `electron/main.js`, restos de `lib/`, `src/`, `public/`, `tests/smoke-verification.mjs`, `pnpm-lock.yaml`, `next.config.mjs`, `veltro-copilot-wasm/`, `postcss.config.js`, `tailwind.config.js`, `arrancar.command`, `AbrirDashboard.command`, `test-results/`.
+  - Commits divididos por tema (`3c31970`, `fa227b0`, `5559736`); adicionados 6 novos pares de fontes offline (`avenir`, `futura`, `didot`, `baskerville`, `optima`, `fintech`) em `src/theme/index.js` e `src/pages/Configuracoes.js`.
+  - Cotações: timeouts aumentados (`CoinGecko batch` `8s`, `withDeadline` `10s`) e fallback Yahoo Finance bloqueado para `BLOCK-EUR`/`BLOCK-USD` (`3d9a3f0`).
+  - UI/UX: `paddingTop: 52px` na `Sidebar.js`; `<PageHeader>` em `Portfolio.js`; tolerância `±0.05%` e `context.reloadAppData?.(updated)` em `handleSaveAlvos` (`Portfolio.js` / `PortfolioPaineis.js`); `PeriodSelector.js` (pills `3M`/`6M`/`Ano`/`Tudo` + popover grelha `Jan…Dez`) em `Movimentos.js`; cabeçalho fixo (`sticky`) + células `—` pós-meta na projeção 417m (`Planning.js`); tabs abaixo de `O MEU PLANO` (`Planning.js`).
+  - **GitHub Release `v1.0.0`** publicada via API com `Veltro-Pro-1.0.0.dmg` e `Veltro-Pro-Setup-1.0.0.exe`.
+  - **`/Applications/Veltro Pro.app`** atualizado com o build mais recente (`Dec 22 13:03`).
+  - Confirmada coluna `notes` em `transactions` no SQLite (110 registos com notas).
+  - Balanço anual 2026 analisado (`343` tx, entradas `€12.557,59`, despesas `€7.095,20`, poupança `43,5%`, `FM €2.250`, Carro `€3.105,93` = `43,8%` das despesas).
+  - Suíte `npm test` (**87/87**) e `npx tsc --noEmit` (**0 erros**) a passar.
+- **A meio / Em falta:** Nenhuma tarefa técnica pendente.
+
+## 3. DECISÕES TOMADAS
+- **Seletor de período escalável:** Substituir dropdown longo por `PeriodSelector.js` (combo pills rápidas + popover grelha `Jan…Dez`) em vez de listar todos os meses históricos.
+- **Build rápido macOS:** Usar `npm run build && npx electron-builder --mac dmg` (salta `.zip` desnecessário, ~1m05s–1m48s).
+- **Zero fallback Yahoo para `BLOCK-EUR`/`BLOCK-USD`:** Colisão de ticker no Yahoo (`€0,0046` vs CoinGecko `€0,000577`).
+- **Commits focados por tema:** Separar `electron/` de `ui/` e `pages/`.
+
+## 4. TENTADO E FALHOU
+- `brew install gh` ficou bloqueado a pedir confirmação `[y/n]` para compilar `go` + `gh` — resolvido publicando a GitHub Release via `curl` + `git credential fill`.
+- `deriveKey("1234", Buffer.from(payload.salt, "hex"))` falha GCM — `deriveKey` em `electron/crypto.js` espera `payload.salt` como **string hex**.
+- `handleSaveAlvos` sem `context.reloadAppData(updated)` revertia visualmente os alvos ao mudar de aba.
+
+## 5. CONTEXTO TÉCNICO
+- **Stack:** Electron 45.3.4, React 18.3.1, Vite 8.4.2, Node `v22.18.0` (`node:sqlite`), Playwright 1.66.0.
+- **Comandos:** `npm test` (87/87), `npx tsc --noEmit`, `npm run build`, `npm run build && npx electron-builder --mac dmg`.
+- **Ficheiros principais alterados nesta sessão:** `electron.js`, `electron/market.js`, `electron/sqlite.js`, `src/theme/index.js`, `src/context/AppContext.js`, `src/engine/index.js`, `src/layout/Sidebar.js`, `src/components/PeriodSelector.js`, `src/components/PlanningPanels.js`, `src/utils/trackerSync.js`, `src/pages/Configuracoes.js`, `src/pages/Movimentos.js`, `src/pages/PensoesPT.js`, `src/pages/Planning.js`, `src/pages/Portfolio.js`, `src/pages/PortfolioPaineis.js`, `src/pages/Tracker.js`, `tests/salaryGrowthAnchor.test.mjs`, `tests/trackerSync.test.mjs`.
+
+## 6. TRECHOS CRÍTICOS
+- `electron/crypto.js`: `deriveKey(pin, payload.salt)` (string hex, não `Buffer`).
+- `src/pages/Portfolio.js`: `handleSaveAlvos` chama `context.reloadAppData?.(updated)`.
+- `src/components/PeriodSelector.js`: componente completo pills + grelha 4x3.
+
+## 7. PREFERÊNCIAS E REGRAS
+- Idioma: **Português Europeu (pt-PT)**.
+- Zero dados pessoais no repositório (`dados.json`, `*.db`, `*.enc`, `backups/` fora do Git).
+- Respostas curtas e diretas.
+
+## 8. PROBLEMAS EM ABERTO
+- Nenhum bug aberto conhecido.
+
+## 9. PRÓXIMOS PASSOS
+1. Confirmar `git status` limpo em `/Users/vitorreis/Documents/VeltroPRO`.
+2. Aguardar próximo pedido do utilizador (ex.: novas funcionalidades, transição salarial em Janeiro 2027, ou nova Release se houver alterações).
+
+## 10. ACESSOS E PERMISSÕES
+- `npm run build`, `npx electron-builder --mac dmg`, `rm -rf "/Applications/Veltro Pro.app" && cp -R ...`, `git commit`/`push`, e leituras de `~/.cashboard/cashboard.db.enc` e `~/Library/Application Support/veltro-pro/dados.json` requerem `BypassSandbox: true`.
+
+---
+
 Última atualização: 2026-12-15 - Correção sincronização Tracker/SQLite, âncora de crescimento salarial (`salGrowthAnchorYm`), `sal` dinâmico em `AppContext`, histórico de versões em Configurações e rebuild `.dmg` (87/87 testes).
 
 # HANDOFF — Veltro Pro (Sessão Atual)
