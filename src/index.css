@@ -8,6 +8,8 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
+  color-scheme: dark;
+  --v-backdrop: rgba(0,0,0,0.82);
   --v-bg: #0a0b0d;
   --v-bg-card: #131417;
   --v-bg-card-alt: #0f1012;

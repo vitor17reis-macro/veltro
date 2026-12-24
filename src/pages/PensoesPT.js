@@ -1,6 +1,6 @@
 import { useMemo, useState, useCallback, Fragment } from "react";
 import { useApp } from "../context/AppContext";
-import { Card, KpiCard, Slider, InfoTip, PageHeader, Badge, TableHeader, TableRow } from "../components/ui";
+import { Card, KpiCard, Slider, InfoTip, PageHeader, PageShell, Badge, TableHeader, TableRow } from "../components/ui";
 import VeltroTabs from "../components/VeltroTabs";
 import { T as THEME } from "../theme";
 import {
@@ -65,13 +65,17 @@ function WhatIfAndComparator({ baseCfg, basePlan, T }) {
         { k: "spRet", l: "Variação Retorno S&P 500", min: -0.05, max: 0.05, step: 0.005, fmt: v => `${v >= 0 ? "+" : ""}${pp(v)}` },
         { k: "desp", l: "Variação Despesas Fixas", min: -300, max: 600, step: 25, fmt: v => `${v >= 0 ? "+" : ""}${ff(v)}` },
       ].map(s => (
-        <div key={s.k}>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
-            <span style={{ fontSize: 10, color: cSub, textTransform: "uppercase" }}>{s.l}</span>
-            <span style={{ fontSize: 11, fontWeight: 800, color: cor }}>{s.fmt(deltas[s.k])}</span>
-          </div>
-          <input type="range" aria-label={s.l} aria-valuetext={s.fmt(deltas[s.k])} min={s.min} max={s.max} step={s.step} value={deltas[s.k]} onChange={e => setDeltas(d => ({ ...d, [s.k]: Number(e.target.value) }))} style={{ width: "100%" }} />
-        </div>
+        <Slider
+          key={s.k}
+          label={s.l}
+          value={deltas[s.k]}
+          min={s.min}
+          max={s.max}
+          step={s.step}
+          onChange={v => setDeltas(d => ({ ...d, [s.k]: v }))}
+          fmtFn={s.fmt}
+          color={cor}
+        />
       ))}
     </div>
   );
@@ -90,27 +94,36 @@ function WhatIfAndComparator({ baseCfg, basePlan, T }) {
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 22 }}>
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-              <span style={{ fontSize: 11, color: cSub, textTransform: "uppercase" }}>Choque Salarial</span>
-              <span style={{ fontSize: 12, fontWeight: 800, color: salDelta >= 0 ? cCyan : cRose }}>{salDelta >= 0 ? "+" : ""}{ff(salDelta)}</span>
-            </div>
-            <input type="range" aria-label="Choque Salarial" aria-valuetext={`${salDelta >= 0 ? "+" : ""}${ff(salDelta)}`} min={-500} max={1500} step={50} value={salDelta} onChange={e => setSalDelta(Number(e.target.value))} style={{ width: "100%" }} />
-          </div>
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-              <span style={{ fontSize: 11, color: cSub, textTransform: "uppercase" }}>Choque Retorno S&P 500</span>
-              <span style={{ fontSize: 12, fontWeight: 800, color: spRetDelta >= 0 ? cCyan : cRose }}>{spRetDelta >= 0 ? "+" : ""}{pp(spRetDelta)}</span>
-            </div>
-            <input type="range" aria-label="Choque Retorno S&P 500" aria-valuetext={`${spRetDelta >= 0 ? "+" : ""}${pp(spRetDelta)}`} min={-0.05} max={0.05} step={0.005} value={spRetDelta} onChange={e => setSpRetDelta(Number(e.target.value))} style={{ width: "100%" }} />
-          </div>
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-              <span style={{ fontSize: 11, color: cSub, textTransform: "uppercase" }}>Choque de Despesas</span>
-              <span style={{ fontSize: 12, fontWeight: 800, color: despDelta <= 0 ? cCyan : cRose }}>{despDelta >= 0 ? "+" : ""}{ff(despDelta)}</span>
-            </div>
-            <input type="range" aria-label="Choque de Despesas" aria-valuetext={`${despDelta >= 0 ? "+" : ""}${ff(despDelta)}`} min={-300} max={600} step={25} value={despDelta} onChange={e => setDespDelta(Number(e.target.value))} style={{ width: "100%" }} />
-          </div>
+          <Slider
+            label="Choque Salarial"
+            value={salDelta}
+            min={-500}
+            max={1500}
+            step={50}
+            onChange={setSalDelta}
+            fmtFn={v => `${v >= 0 ? "+" : ""}${ff(v)}`}
+            color={salDelta >= 0 ? cCyan : cRose}
+          />
+          <Slider
+            label="Choque Retorno S&P 500"
+            value={spRetDelta}
+            min={-0.05}
+            max={0.05}
+            step={0.005}
+            onChange={setSpRetDelta}
+            fmtFn={v => `${v >= 0 ? "+" : ""}${pp(v)}`}
+            color={spRetDelta >= 0 ? cCyan : cRose}
+          />
+          <Slider
+            label="Choque de Despesas"
+            value={despDelta}
+            min={-300}
+            max={600}
+            step={25}
+            onChange={setDespDelta}
+            fmtFn={v => `${v >= 0 ? "+" : ""}${ff(v)}`}
+            color={despDelta <= 0 ? cCyan : cRose}
+          />
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16, marginTop: 22, paddingTop: 18, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
@@ -559,7 +572,7 @@ export default function PensoesPT() {
   }), [cfg, ctx.numFases, ctx.usarAno2026, ctx.extraGoals, ctx.planStartYear, ctx.planStartMonth, ctx.f1_end_m, ctx.f2_end_m, ctx.f3_end_m]);
 
   return (
-    <div style={{ padding: `${T.sp(28)}px ${T.sp(36)}px`, maxWidth: 1480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 22 }}>
+    <PageShell gap={22}>
       <style>{`
         .tab-btn { background:transparent; border:1px solid ${cSub}30; border-radius:10px; color:${cSub}; cursor:pointer; font-family:var(--v-font-display, 'Syne', sans-serif); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; padding:9px 16px; transition:all 0.2s; }
         .tab-btn:hover { color:${cText}; background:${cSub}15; border-color:${cSub}40; }
@@ -573,16 +586,15 @@ export default function PensoesPT() {
         <PageHeader
           eyebrow="Independência Financeira · Monte Carlo · Segurança Social (DL 187/2007)"
           title="REFORMA & FIRE"
-          size={48}
         />
         <VeltroTabs
           active={activeTab}
           onChange={setActiveTab}
           tabs={[
-            { id: "fire", label: "🔥 FIRE & Monte Carlo" },
-            { id: "bridge", label: "🌉 FIRE Bridge & SWR" },
-            { id: "ss", label: "🏛️ Pensão Seg. Social PT" },
-            { id: "whatif", label: "🔮 Laboratório \"E Se...\"" },
+            { id: "fire", label: "FIRE & Monte Carlo" },
+            { id: "bridge", label: "FIRE Bridge & SWR" },
+            { id: "ss", label: "Pensão Seg. Social PT" },
+            { id: "whatif", label: "Laboratório \"E Se...\"" },
           ]}
         />
       </div>
@@ -1337,6 +1349,6 @@ export default function PensoesPT() {
       {activeTab === "whatif" && (
         <WhatIfAndComparator baseCfg={baseCfgForWhatIf} basePlan={plan} T={T} />
       )}
-    </div>
+    </PageShell>
   );
 }

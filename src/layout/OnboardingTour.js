@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useApp } from "../context/AppContext";
 import { ff, fmt, pp, mLabel, runPlan, MO } from "../engine";
 import { Slider } from "../components/ui";
+import DarkDropdown from "../components/DarkDropdown";
 
 const GOAL_TEMPLATES = [
   { icon: "🛡️", nome: "Fundo de Emergência", valor: 10000 },
@@ -495,13 +496,13 @@ export default function OnboardingTour() {
                   </div>
                   <div>
                     <div style={{ fontSize: 10, color: T.textSub, marginBottom: 4 }}>Mês de Nascimento</div>
-                    <select
+                    <DarkDropdown
                       value={birthMonth}
-                      onChange={e => setBirthMonth(Number(e.target.value))}
-                      style={{ width: "100%", background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 12px", color: T.text, fontSize: 12, fontWeight: 700 }}
-                    >
-                      {MO.map((mName, idx) => <option key={idx + 1} value={idx + 1}>{idx + 1} — {mName}</option>)}
-                    </select>
+                      onChange={v => setBirthMonth(Number(v))}
+                      options={MO.map((mName, idx) => ({ value: idx + 1, label: `${idx + 1} — ${mName}` }))}
+                      style={{ width: "100%" }}
+                      buttonStyle={{ padding: "8px 12px", fontSize: 12, fontWeight: 700 }}
+                    />
                   </div>
                 </div>
 
@@ -514,13 +515,13 @@ export default function OnboardingTour() {
                     📅 Mês de Início do Plano (Mês #1 = {mLabel(1, planStartYear, planStartMonth)})
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                    <select
+                    <DarkDropdown
                       value={planStartMonth}
-                      onChange={e => setPlanStartMonth(Number(e.target.value))}
-                      style={{ width: "100%", background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 8, padding: "7px 10px", color: T.text, fontSize: 12, fontWeight: 700 }}
-                    >
-                      {MO.map((mName, idx) => <option key={idx + 1} value={idx + 1}>{idx + 1} — {mName}</option>)}
-                    </select>
+                      onChange={v => setPlanStartMonth(Number(v))}
+                      options={MO.map((mName, idx) => ({ value: idx + 1, label: `${idx + 1} — ${mName}` }))}
+                      style={{ width: "100%" }}
+                      buttonStyle={{ padding: "7px 10px", fontSize: 12, fontWeight: 700 }}
+                    />
                     <input
                       type="number" min={2020} max={2040} value={planStartYear}
                       onChange={e => setPlanStartYear(Number(e.target.value))}

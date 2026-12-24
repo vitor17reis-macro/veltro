@@ -87,7 +87,7 @@ export function RegimeHistoryPanel({ paramHistory, currentParams, saveNewRegime,
   );
 }
 
-export function DecisionJournalCard({ decisionLog, savePlanConfig, T }) {
+export function DecisionJournalCard({ decisionLog, savePlanConfig, currentParams, T }) {
   const [editingNoteId, setEditingNoteId] = useState(null);
   const [editingNoteText, setEditingNoteText] = useState("");
   const [freeNoteOpen, setFreeNoteOpen] = useState(false);
@@ -222,7 +222,48 @@ export function DecisionJournalCard({ decisionLog, savePlanConfig, T }) {
                     item.note && <div style={{ fontSize: 12, color: cSub, marginTop: 6, whiteSpace: "pre-wrap" }}>📝 {item.note}</div>
                   )}
                 </div>
-                <div style={{ display: "flex", gap: 6 }}>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                  {item.prevSnapshot && savePlanConfig && (
+                    <button
+                      type="button"
+                      title="Restaurar os parâmetros anteriores a esta alteração"
+                      onClick={() => {
+                        const prev = item.prevSnapshot;
+                        const currSnap = currentParams ? {
+                          sal: Number(currentParams.sal ?? 0),
+                          sal_novo: Number(currentParams.sal_novo || 0),
+                          sal_novo_inicio: currentParams.sal_novo_inicio || "",
+                          sub_val: Number(currentParams.sub_val || 0),
+                          desp: Number(currentParams.desp ?? 0),
+                          fm_t: Number(currentParams.fm_t ?? 0),
+                          car_t: Number(currentParams.car_t ?? 0),
+                          cas_t: Number(currentParams.cas_t ?? 0),
+                        } : null;
+                        const restoreEntry = {
+                          id: `dec_${Date.now()}`,
+                          date: new Date().toISOString().slice(0, 10),
+                          title: `Restauro de parâmetros (${item.date})`,
+                          note: `Versão restaurada a partir do histórico anterior a "${item.title}".`,
+                          snapshot: prev,
+                          prevSnapshot: currSnap,
+                        };
+                        savePlanConfig({
+                          sal: prev.sal,
+                          sal_novo: prev.sal_novo ?? 0,
+                          sal_novo_inicio: prev.sal_novo_inicio ?? "",
+                          sub_val: prev.sub_val ?? 0,
+                          desp: prev.desp,
+                          fm_t: prev.fm_t,
+                          car_t: prev.car_t,
+                          ...(prev.cas_t ? { casa_v: prev.cas_t } : {}),
+                          decisionLog: [restoreEntry, ...decisionLog].slice(0, 50),
+                        });
+                      }}
+                      style={{ background: `${cCyan}14`, border: `1px solid ${cCyan}45`, color: cCyan, borderRadius: 6, fontSize: 10, fontWeight: 700, cursor: "pointer", padding: "3px 8px" }}
+                    >
+                      ↺ Restaurar
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => { setEditingNoteId(item.id); setEditingNoteText(item.note || ""); }}

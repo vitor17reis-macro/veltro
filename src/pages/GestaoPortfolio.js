@@ -1,9 +1,10 @@
-import React, { useState, useRef, useEffect } from "react";
-import { EmptyState } from "../components/ui";
+import React, { useState, useRef } from "react";
+import { EmptyState, VeltroModal } from "../components/ui";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 import { fData } from "../engine";
 import DarkDropdown from "../components/DarkDropdown";
+import VeltroDatePicker from "../components/VeltroDatePicker";
 
 const CATEGORIAS = ["Crypto", "ETF", "Acoes", "Outro"];
 const MOEDAS = ["EUR", "USD", "GBP"];
@@ -19,7 +20,7 @@ function Campo({ label, value, onChange, type = "text", placeholder = "", option
   const { T } = useApp();
   const inputStyle = {
     width: "100%", background: T.bgInput, border: `1px solid ${T.border}`,
-    borderRadius: 8, padding: "10px 14px", fontSize: 13, color: "#fff",
+    borderRadius: T.radiusSm || 8, padding: "10px 14px", fontSize: 13, color: T.text,
     outline: "none", boxSizing: "border-box", fontFamily: "inherit",
   };
   return (
@@ -33,36 +34,33 @@ function Campo({ label, value, onChange, type = "text", placeholder = "", option
           style={{ width: "100%" }}
           buttonStyle={{ padding: "10px 14px", fontSize: 13, background: T.bgInput, border: `1px solid ${T.border}` }}
         />
+      ) : type === "date" ? (
+        <VeltroDatePicker
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          style={{ width: "100%" }}
+        />
       ) : (
         <input type={type} value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)} style={inputStyle}
-          onFocus={e => e.target.style.borderColor = "#444"} onBlur={e => e.target.style.borderColor = "#2a2a2a"} />
+          onFocus={e => e.target.style.borderColor = T.borderHover || T.accent} onBlur={e => e.target.style.borderColor = T.border} />
       )}
-      {hint && <div style={{ fontSize: 10, color: "#333" }}>{hint}</div>}
+      {hint && <div style={{ fontSize: 10, color: T.textMuted }}>{hint}</div>}
     </div>
   );
 }
 
 export function ModalConfirmar({ ativo, onConfirm, onClose }) {
   const { T } = useApp();
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
-      <div style={{ background: "#0d0d0d", border: "1px solid #ff005330", borderRadius: 20, padding: "36px", width: "min(400px, 90vw)" }} onClick={e => e.stopPropagation()}>
-        <div className="font-syne" style={{ fontSize: 20, fontWeight: 800, color: "#fff", marginBottom: 10 }}>Remover Ativo</div>
-        <div style={{ fontSize: 13, color: T.textMuted, marginBottom: 24, lineHeight: 1.6 }}>
-          Tem a certeza que quer remover <span style={{ color: "#fff", fontWeight: 700 }}>{ativo.nome}</span>? Esta ação não pode ser desfeita.
-        </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: T.textSub, border: `1px solid ${T.border}`, borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
-          <button onClick={onConfirm} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "#ff005515", color: "#ff0055", border: "1px solid #ff005330", borderRadius: 10, cursor: "pointer" }}>Remover</button>
-        </div>
+    <VeltroModal open onClose={onClose} title="Remover Ativo" maxWidth={420}>
+      <div style={{ fontSize: 13, color: T.textSub, marginBottom: 24, lineHeight: 1.6 }}>
+        Tem a certeza que quer remover <span style={{ color: T.text, fontWeight: 700 }}>{ativo.nome}</span>? Esta ação não pode ser desfeita.
       </div>
-    </div>
+      <div style={{ display: "flex", gap: 10 }}>
+        <button type="button" onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: T.textSub, border: `1px solid ${T.border}`, borderRadius: T.radiusSm || 10, cursor: "pointer" }}>Cancelar</button>
+        <button type="button" onClick={onConfirm} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: `${T.rose}18`, color: T.rose, border: `1px solid ${T.rose}45`, borderRadius: T.radiusSm || 10, cursor: "pointer" }}>Remover</button>
+      </div>
+    </VeltroModal>
   );
 }
 
@@ -80,13 +78,7 @@ export function ModalForm({ ativo, prefil, onSave, onClose }) {
   const [saving, setSaving] = useState(false);
   const set = (k) => (v) => setForm(f => ({ ...f, [k]: v }));
 
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") onClose?.();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+
 
   const handleSave = async () => {
     if (!form.nome.trim()) { setErro("Nome é obrigatório"); return; }
@@ -126,15 +118,7 @@ export function ModalForm({ ativo, prefil, onSave, onClose }) {
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
-      <div style={{ background: "#0d0d0d", border: "1px solid #222", borderRadius: 20, padding: "36px", width: "min(560px, 90vw)", maxHeight: "90vh", overflowY: "auto" }} onClick={e => e.stopPropagation()}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
-          <div>
-            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 6 }}>{isEdit ? "Editar Ativo" : "Novo Ativo"}</div>
-            <div className="font-syne" style={{ fontSize: 22, fontWeight: 800, color: "#fff" }}>{isEdit ? ativo.nome : "Adicionar Posição"}</div>
-          </div>
-          <button onClick={onClose} style={{ background: "transparent", border: "1px solid #222", color: T.textMuted, borderRadius: 8, width: 36, height: 36, cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
-        </div>
+    <VeltroModal open onClose={onClose} disabled={saving} eyebrow={isEdit ? "Editar Ativo" : "Novo Ativo"} title={isEdit ? ativo.nome : "Adicionar Posição"} maxWidth={560}>
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
             <Campo label="Nome" value={form.nome} onChange={set("nome")} placeholder="ex: Bitcoin" />
@@ -157,7 +141,7 @@ export function ModalForm({ ativo, prefil, onSave, onClose }) {
                   <div className="font-syne" style={{ fontSize: 14, fontWeight: 700, color: T.textSub }}>€{Number(form.precoMedio).toLocaleString("pt-PT", { maximumFractionDigits: 4 })}</div>
                 </div>
               </div>
-              <div style={{ fontSize: 10, color: "#333", marginTop: 8, fontStyle: "italic" }}>Para alterar, gira as transações em "Transações" no detalhe do ativo.</div>
+              <div style={{ fontSize: 10, color: T.textMuted, marginTop: 8, fontStyle: "italic" }}>Para alterar, gira as transações em "Transações" no detalhe do ativo.</div>
             </div>
           ) : (
             <>
@@ -185,19 +169,18 @@ export function ModalForm({ ativo, prefil, onSave, onClose }) {
             <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 10 }}>Preview</div>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
               <span style={{ fontSize: 11, color: T.textMuted }}>Valor investido</span>
-              <span className="font-syne" style={{ fontSize: 13, fontWeight: 700, color: "#fff" }}>€{(Number(form.quantidade) * Number(form.precoMedio)).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              <span className="font-syne money-blur" style={{ fontSize: 13, fontWeight: 700, color: T.text }}>€{(Number(form.quantidade) * Number(form.precoMedio)).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             </div>
           </div>
         )}
-        {erro && <div style={{ marginTop: 16, padding: "10px 16px", background: "#ff005510", border: "1px solid #ff005330", borderRadius: 8, fontSize: 11, color: "#ff0055" }}>{erro}</div>}
+        {erro && <div role="alert" style={{ marginTop: 16, padding: "10px 16px", background: `${T.rose}14`, border: `1px solid ${T.rose}40`, borderRadius: T.radiusSm || 8, fontSize: 11, color: T.rose }}>{erro}</div>}
         <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: T.textSub, border: `1px solid ${T.border}`, borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
-          <button onClick={handleSave} disabled={saving} style={{ flex: 2, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: saving ? "#333" : "#fff", color: saving ? "#888" : "#000", border: "none", borderRadius: 10, cursor: saving ? "default" : "pointer" }}>
+          <button type="button" onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: T.textSub, border: `1px solid ${T.border}`, borderRadius: T.radiusSm || 10, cursor: "pointer" }}>Cancelar</button>
+          <button type="button" onClick={handleSave} disabled={saving} style={{ flex: 2, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: saving ? T.bgElevated : T.text, color: saving ? T.textMuted : T.bg, border: "none", borderRadius: T.radiusSm || 10, cursor: saving ? "default" : "pointer" }}>
             {saving ? "A guardar..." : isEdit ? "Guardar Alterações" : "Adicionar Ativo"}
           </button>
         </div>
-      </div>
-    </div>
+    </VeltroModal>
   );
 }
 
@@ -225,11 +208,7 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
   const quantidadeRef = useRef(null);
   const { showToast } = useToast();
 
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+
 
   const ordenadas = [...transacoes].sort((a, b) => (b.data || "").localeCompare(a.data || ""));
   const isTroca = novaTx.tipo === "troca";
@@ -301,22 +280,14 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
   };
 
   const inputStyle = {
-    width: "100%", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8,
-    padding: "10px 12px", fontSize: 12, color: "#fff", outline: "none", boxSizing: "border-box",
+    width: "100%", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: T.radiusSm || 8,
+    padding: "10px 12px", fontSize: 12, color: T.text, outline: "none", boxSizing: "border-box",
     fontFamily: "inherit", height: 38,
   };
   const labelStyle = { fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", display: "block", marginBottom: 6, fontWeight: 700 };
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
-      <div style={{ background: "#0d0d0d", border: "1px solid #222", borderRadius: 20, padding: "32px", width: "min(600px, 92vw)", maxHeight: "88vh", overflowY: "auto", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-          <div>
-            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 6 }}>Transações</div>
-            <div className="font-syne" style={{ fontSize: 22, fontWeight: 800, color: "#fff" }}>{ativo.nome}</div>
-          </div>
-          <button onClick={onClose} style={{ background: "transparent", border: "1px solid #222", color: T.textMuted, borderRadius: 8, width: 36, height: 36, cursor: "pointer", fontSize: 16, flexShrink: 0 }}>✕</button>
-        </div>
+    <VeltroModal open onClose={onClose} disabled={saving} eyebrow="Transações" title={ativo.nome} maxWidth={620}>
 
         <div style={{ background: T.bgElevated, border: `1px solid ${T.border}`, borderRadius: 12, padding: "18px", marginBottom: 20, display: "flex", flexDirection: "column", gap: 12 }}>
           <div>
@@ -343,7 +314,7 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
               </div>
               <div>
                 <label style={labelStyle}>Data</label>
-                <input type="date" value={novaTx.data} onChange={e => setNovaTx(f => ({ ...f, data: e.target.value }))} style={inputStyle} />
+                <VeltroDatePicker value={novaTx.data} onChange={e => setNovaTx(f => ({ ...f, data: e.target.value }))} style={{ width: "100%" }} />
               </div>
               <div style={{ gridColumn: "1 / -1", fontSize: 10, color: T.textSub }}>
                 Corrige a quantidade sem mexer no custo total investido — o preço médio ajusta-se automaticamente. Usa um valor positivo para adicionar (ex: encontraste mais do que tinhas registado) ou negativo para remover (ex: dust/fees em espécie).
@@ -413,13 +384,13 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
             </div>
             <div>
               <label style={labelStyle}>Data</label>
-              <input type="date" value={novaTx.data} onChange={e => setNovaTx(f => ({ ...f, data: e.target.value }))} style={inputStyle} />
+              <VeltroDatePicker value={novaTx.data} onChange={e => setNovaTx(f => ({ ...f, data: e.target.value }))} style={{ width: "100%" }} />
             </div>
           </div>
           )}
 
           {isTroca && (
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, paddingTop: 4, borderTop: "1px solid #1a1a1a", marginTop: 4 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, paddingTop: 4, borderTop: `1px solid ${T.border}`, marginTop: 4 }}>
               <div>
                 <label style={labelStyle}>Trocar por</label>
                 <DarkDropdown
@@ -441,7 +412,7 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
                 <input type="number" value={novaTx.precoDestino} onChange={e => setNovaTx(f => ({ ...f, precoDestino: e.target.value }))} placeholder="0.00" style={inputStyle} />
               </div>
               {qtdDestinoPreview != null && (
-                <div style={{ gridColumn: "1 / -1", fontSize: 10, color: "#00f0ff" }}>
+                <div style={{ gridColumn: "1 / -1", fontSize: 10, color: T.cyan }}>
                   ≈ Vais receber {qtdDestinoPreview.toLocaleString("pt-PT", { maximumFractionDigits: 6 })} {destino?.ticker}
                 </div>
               )}
@@ -455,9 +426,9 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
             </div>
           )}
 
-          <button onClick={handleAdd} style={{ padding: "11px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: "#fff", color: "#000", border: "none", borderRadius: 8, cursor: "pointer" }}>+ Adicionar Transação</button>
+          <button type="button" onClick={handleAdd} style={{ padding: "11px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: T.text, color: T.bg, border: "none", borderRadius: T.radiusSm || 8, cursor: "pointer" }}>+ Adicionar Transação</button>
         </div>
-        {erro && <div style={{ marginBottom: 16, padding: "10px 16px", background: "#ff005510", border: "1px solid #ff005330", borderRadius: 8, fontSize: 11, color: "#ff0055" }}>{erro}</div>}
+        {erro && <div role="alert" style={{ marginBottom: 16, padding: "10px 16px", background: `${T.rose}14`, border: `1px solid ${T.rose}40`, borderRadius: T.radiusSm || 8, fontSize: 11, color: T.rose }}>{erro}</div>}
 
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 24 }}>
           {ordenadas.length === 0 && (
@@ -469,12 +440,12 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
             />
           )}
           {ordenadas.map(tx => {
-            const cor = tx.tipo === "compra" ? "#00ff66" : "#ff0055";
+            const cor = tx.tipo === "compra" ? T.green : T.rose;
             const totalEur = Number(tx.quantidade) * Number(tx.preco);
             const isEditing = editingId === tx.id;
             if (isEditing) {
               return (
-                <div key={tx.id} style={{ padding: "12px 14px", background: "#0f0f0f", border: "1px solid #333", borderRadius: 8, display: "flex", flexDirection: "column", gap: 10 }}>
+                <div key={tx.id} style={{ padding: "12px 14px", background: T.bgElevated, border: `1px solid ${T.borderHover || T.border}`, borderRadius: T.radiusSm || 8, display: "flex", flexDirection: "column", gap: 10 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span style={{ fontSize: 10, fontWeight: 700, color: cor, background: `${cor}15`, border: `1px solid ${cor}30`, borderRadius: 3, padding: "2px 6px", textTransform: "uppercase" }}>{tx.tipo}</span>
                     <div style={{ display: "flex", gap: 6 }}>
@@ -490,13 +461,13 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
                           setTransacoes(prev => prev.map(t => t.id === tx.id ? { ...t, quantidade: qNum, preco: pNum, data: editDraft.data || t.data, nota: editDraft.nota } : t));
                           setEditingId(null);
                         }}
-                        style={{ padding: "4px 10px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", background: "#fff", color: "#000", border: "none", borderRadius: 5, cursor: "pointer" }}
+                        style={{ padding: "4px 10px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", background: T.text, color: T.bg, border: "none", borderRadius: 5, cursor: "pointer" }}
                       >
                         Aplicar
                       </button>
                       <button
                         onClick={() => setEditingId(null)}
-                        style={{ padding: "4px 8px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", background: "transparent", color: "#777", border: "1px solid #222", borderRadius: 5, cursor: "pointer" }}
+                        style={{ padding: "4px 8px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", background: "transparent", color: T.textSub, border: `1px solid ${T.border}`, borderRadius: 5, cursor: "pointer" }}
                       >
                         Cancelar
                       </button>
@@ -562,7 +533,7 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
                     </div>
                     <div>
                       <label style={labelStyle}>Data</label>
-                      <input type="date" value={editDraft.data} onChange={e => setEditDraft(d => ({ ...d, data: e.target.value }))} style={inputStyle} />
+                      <VeltroDatePicker value={editDraft.data} onChange={e => setEditDraft(d => ({ ...d, data: e.target.value }))} style={{ width: "100%" }} />
                     </div>
                   </div>
                   <div>
@@ -606,12 +577,11 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
         </div>
 
         <div style={{ display: "flex", gap: 10 }}>
-          <button onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: T.textSub, border: `1px solid ${T.border}`, borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
-          <button onClick={handleGuardar} disabled={saving} style={{ flex: 2, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: saving ? "#333" : "#fff", color: saving ? "#888" : "#000", border: "none", borderRadius: 10, cursor: saving ? "default" : "pointer" }}>
+          <button type="button" onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: T.textSub, border: `1px solid ${T.border}`, borderRadius: T.radiusSm || 10, cursor: "pointer" }}>Cancelar</button>
+          <button type="button" onClick={handleGuardar} disabled={saving} style={{ flex: 2, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: saving ? T.bgElevated : T.text, color: saving ? T.textMuted : T.bg, border: "none", borderRadius: T.radiusSm || 10, cursor: saving ? "default" : "pointer" }}>
             {saving ? "A guardar..." : "Guardar Transações"}
           </button>
         </div>
-      </div>
-    </div>
+    </VeltroModal>
   );
 }

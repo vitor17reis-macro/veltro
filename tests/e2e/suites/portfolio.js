@@ -125,11 +125,12 @@ async function runPortfolioSuite(win, checkRoute) {
   await irsTab.click();
   await win.waitForSelector("text=Vendas realizadas em", { timeout: 5000 });
   expect(await win.locator("body").innerText()).toContain("Ativo E2E Editado");
-  const anoSelect = win.locator("select").first();
-  await anoSelect.waitFor({ state: "visible", timeout: 5000 });
   const curYear = String(new Date().getFullYear());
-  await anoSelect.selectOption(curYear);
-  expect(await anoSelect.inputValue()).toBe(curYear);
+  const anoBtn = win.locator(`button:has-text("Ano fiscal")`).first();
+  await anoBtn.waitFor({ state: "visible", timeout: 5000 });
+  await anoBtn.click();
+  await win.locator(`button:has-text("Ano fiscal ${curYear}")`).last().click();
+  expect(await anoBtn.innerText()).toContain(curYear);
   await checkRoute("Portfólio (Fiscalidade & IRS)");
 
   // 6. Voltar a Posições e apagar Ativo E2E Editado via ModalConfirmar

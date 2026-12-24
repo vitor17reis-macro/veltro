@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useApp } from "../context/AppContext";
 import { THEME_PRESETS, ACCENT_PRESETS } from "../theme";
 import { useToast } from "../context/ToastContext";
-import { Card, Btn, PageHeader, Slicer } from "../components/ui";
+import { Card, Btn, PageHeader, PageShell, Slicer } from "../components/ui";
 import VeltroTabs from "../components/VeltroTabs";
 import DarkDropdown from "../components/DarkDropdown";
 import useModalA11y from "../hooks/useModalA11y";
@@ -295,8 +295,8 @@ export default function Configuracoes() {
   };
 
   return (
-    <div style={{ padding: "36px 44px", maxWidth: 980, margin: "0 auto", display: "flex", flexDirection: "column", gap: 24, minHeight: "100vh" }}>
-<PageHeader eyebrow="Sistema" title="CONFIGURAÇÕES" size={48} />
+    <PageShell gap={24}>
+      <PageHeader eyebrow="Sistema" title="CONFIGURAÇÕES" />
 
       <VeltroTabs
         active={aba}
@@ -640,15 +640,15 @@ export default function Configuracoes() {
           {[
             { k: "⌘ + K", d: "Abrir Command Palette" },
             { k: "⌘ + J", d: "Abrir / Fechar Copiloto Local" },
-            { k: "⌘ + P / H", d: "Esconder / Mostrar Valores" },
+            { k: "⌘ + H", d: "Esconder / Mostrar Valores" },
             { k: "⌘ + N", d: "Registar Novo Movimento" },
             { k: "Esc", d: "Fechar Assistente / Modais" },
-            { k: "⌘ + 1", d: "Ir para Início (Dashboard)" },
+            { k: "⌘ + 1", d: "Ir para Visão Geral" },
             { k: "⌘ + 2", d: "Ir para Movimentos" },
             { k: "⌘ + 3", d: "Ir para Auditoria Mensal" },
             { k: "⌘ + 4", d: "Ir para Portfólio" },
             { k: "⌘ + 5", d: "Ir para O Meu Plano" },
-            { k: "⌘ + 6", d: "Ir para Pensões PT" },
+            { k: "⌘ + 6", d: "Ir para Reforma & FIRE" },
             { k: "⌘ + 7", d: "Ir para Configurações" },
           ].map((item, idx) => (
             <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 12px", borderRadius: 10, border: `1px solid ${T.border}`, background: T.bgInput }}>
@@ -663,121 +663,6 @@ export default function Configuracoes() {
 
       {aba === "sistema" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-      <Card style={{ padding: 28 }}>
-        <div style={{ fontSize: 14, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8 }}>🕒 Versões dos Parâmetros do Plano</div>
-        <div style={{ fontSize: 12, color: T.textMuted, marginBottom: 18 }}>
-          Consulta os parâmetros atuais e restaura qualquer versão anterior sem perder o histórico.
-        </div>
-
-        {/* Versão Atual */}
-        <div style={{ padding: "14px 16px", borderRadius: 12, border: `1px solid ${T.cyan}40`, background: `${T.cyan}0d`, marginBottom: 16 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-            <span style={{ fontSize: 11, fontWeight: 800, color: T.cyan, textTransform: "uppercase", letterSpacing: "0.06em" }}>● Versão Atual em Vigor</span>
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, fontSize: 12, color: T.text }}>
-            <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Salário Base: <strong className="money-blur">{ff(appCtx.planConfig?.sal ?? appCtx.sal)}</strong></span>
-            {Number(appCtx.planConfig?.sal_novo || 0) > 0 && (
-              <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Novo Salário: <strong className="money-blur">{ff(appCtx.planConfig.sal_novo)}</strong> ({appCtx.planConfig.sal_novo_inicio || "—"})</span>
-            )}
-            {Number(appCtx.planConfig?.sub_val || 0) > 0 && (
-              <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Subsídios: <strong className="money-blur">{ff(appCtx.planConfig.sub_val)}</strong></span>
-            )}
-            <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Despesas: <strong className="money-blur">{ff(appCtx.desp)}</strong></span>
-            <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Meta FM: <strong className="money-blur">{ff(appCtx.fm_t)}</strong></span>
-            <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Meta Carro: <strong className="money-blur">{ff(appCtx.car_t)}</strong></span>
-            <span style={{ padding: "4px 8px", borderRadius: 6, background: T.bgInput }}>Meta Casa: <strong className="money-blur">{ff(appCtx.casa_v)}</strong></span>
-          </div>
-        </div>
-
-        {/* Versões Anteriores */}
-        {(() => {
-          const log = Array.isArray(appCtx.decisionLog) ? appCtx.decisionLog : [];
-          const versions = log.filter((item) => item && item.prevSnapshot);
-          if (versions.length === 0) {
-            return (
-              <div style={{ fontSize: 12, color: T.textMuted, fontStyle: "italic" }}>
-                Ainda não existem versões anteriores guardadas.
-              </div>
-            );
-          }
-          return (
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {versions.map((item) => {
-                const prev = item.prevSnapshot;
-                return (
-                  <div key={item.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "12px 14px", borderRadius: 10, border: `1px solid ${T.border}`, background: T.bgInput }}>
-                    <div style={{ flex: 1, minWidth: 240 }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: T.text, marginBottom: 6 }}>
-                        {item.date} — <span style={{ color: T.textMuted, fontWeight: 500 }}>antes de "{item.title}"</span>
-                      </div>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, fontSize: 11, color: T.textMuted }}>
-                        <span>Salário: <strong className="money-blur" style={{ color: T.text }}>{ff(prev.sal ?? 0)}</strong></span>
-                        {Number(prev.sal_novo || 0) > 0 && (
-                          <span>· Novo Salário: <strong className="money-blur" style={{ color: T.text }}>{ff(prev.sal_novo)}</strong> ({prev.sal_novo_inicio || "—"})</span>
-                        )}
-                        {Number(prev.sub_val || 0) > 0 && (
-                          <span>· Subsídios: <strong className="money-blur" style={{ color: T.text }}>{ff(prev.sub_val)}</strong></span>
-                        )}
-                        <span>· Despesas: <strong className="money-blur" style={{ color: T.text }}>{ff(prev.desp ?? 0)}</strong></span>
-                        <span>· FM: <strong className="money-blur" style={{ color: T.text }}>{ff(prev.fm_t ?? 0)}</strong></span>
-                        <span>· Carro: <strong className="money-blur" style={{ color: T.text }}>{ff(prev.car_t ?? 0)}</strong></span>
-                        {Number(prev.cas_t || 0) > 0 && (
-                          <span>· Casa: <strong className="money-blur" style={{ color: T.text }}>{ff(prev.cas_t)}</strong></span>
-                        )}
-                      </div>
-                    </div>
-                    <Btn
-                      variant="secondary"
-                      onClick={() => {
-                        if (!appCtx.savePlanConfig) return;
-                        const currSnap = {
-                          sal: Number(appCtx.planConfig?.sal ?? appCtx.sal ?? 0),
-                          sal_novo: Number(appCtx.planConfig?.sal_novo || 0),
-                          sal_novo_inicio: appCtx.planConfig?.sal_novo_inicio ?? "",
-                          salGrowthAnchorYm: appCtx.planConfig?.salGrowthAnchorYm ?? "",
-                          sub_val: Number(appCtx.planConfig?.sub_val || 0),
-                          sub_mes_1: Number(appCtx.planConfig?.sub_mes_1 ?? 7),
-                          sub_mes_2: Number(appCtx.planConfig?.sub_mes_2 ?? 12),
-                          desp: Number(appCtx.desp || 0),
-                          fm_t: Number(appCtx.fm_t || 0),
-                          car_t: Number(appCtx.car_t || 0),
-                          cas_t: Number(appCtx.casa_v || 0),
-                        };
-                        const restoreEntry = {
-                          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-                          date: new Date().toISOString().slice(0, 10),
-                          title: `Restauração de Versão (${item.date})`,
-                          note: "",
-                          prevSnapshot: currSnap,
-                          snapshot: prev,
-                        };
-                        appCtx.savePlanConfig({
-                          sal: prev.sal ?? appCtx.planConfig?.sal,
-                          sal_novo: prev.sal_novo ?? 0,
-                          sal_novo_inicio: prev.sal_novo_inicio ?? "",
-                          salGrowthAnchorYm: prev.salGrowthAnchorYm ?? "",
-                          sub_val: prev.sub_val ?? 0,
-                          sub_mes_1: prev.sub_mes_1 ?? 7,
-                          sub_mes_2: prev.sub_mes_2 ?? 12,
-                          desp: prev.desp ?? appCtx.desp,
-                          fm_t: prev.fm_t ?? appCtx.fm_t,
-                          car_t: prev.car_t ?? appCtx.car_t,
-                          casa_v: prev.cas_t > 0 ? prev.cas_t : appCtx.casa_v,
-                          decisionLog: [restoreEntry, ...log],
-                        });
-                        showToast(`↩️ Versão de ${item.date} restaurada`, "success");
-                      }}
-                    >
-                      ↩️ Restaurar esta versão
-                    </Btn>
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })()}
-      </Card>
-
       <Card style={{ padding: 28 }}>
         <div style={{ fontSize: 14, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>Base de Dados</div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0", borderBottom: `1px solid ${T.border}` }}>
@@ -901,6 +786,6 @@ export default function Configuracoes() {
           onClose={() => setModalEncriptar(null)}
         />
       )}
-    </div>
+    </PageShell>
   );
 }

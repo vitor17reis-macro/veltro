@@ -7,7 +7,7 @@ import {
 import { useApp } from "../context/AppContext";
 import { ff, ff2, fmt, pp, mLabel, idadeNoMes } from "../engine";
 import { calcNetWorthMonthlyHistory } from "../engine/netWorthHistory";
-import { PageHeader, Ring, Card, HeroCard, MetricTile, Badge, Slicer, useCountUp } from "../components/ui";
+import { PageHeader, PageShell, Ring, Card, HeroCard, MetricTile, Badge, Slicer, useCountUp } from "../components/ui";
 import VeltroChartTooltip from "../components/VeltroChartTooltip";
 import {
   getChartGridProps,
@@ -309,24 +309,26 @@ export default function Home() {
   const isReconciled = Math.abs(acc.diffReconciliacao) < 50;
 
   return (
-    <div style={{ height: "100vh", overflowY: "auto", background: T.bg, padding: `${T.sp(28)}px ${T.sp(36)}px` }}>
-      <div style={{ maxWidth: 1480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 20 }}>
+    <PageShell gap={20}>
 
         {/* ── 1. HEADER EXECUTIVO ───────────────────────────────────────── */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
-          <PageHeader eyebrow="Cockpit Executivo · Património Unificado" title="VISÃO GERAL" size={48} />
-          <div style={{ display: "flex", gap: 8 }}>
+          <PageHeader eyebrow="Cockpit Executivo · Património Unificado" title="VISÃO GERAL" />
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button
-              onClick={() => window.dispatchEvent(new CustomEvent("show-onboarding"))}
-              style={{ padding: "9px 14px", borderRadius: 8, background: T.bgCard, border: `1px solid ${T.border}`, color: T.violet, fontSize: 11, fontWeight: 700, cursor: "pointer" }}
-            >🧙 Configurar Plano / Idade</button>
+              type="button"
+              onClick={() => nav("/relatorio")}
+              style={{ padding: "9px 14px", borderRadius: T.radiusSm || 8, background: T.bgCard, border: `1px solid ${T.border}`, color: T.textSub, fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+            >Relatório PDF</button>
             <button
+              type="button"
               onClick={() => nav("/movimentos")}
-              style={{ padding: "9px 14px", borderRadius: 8, background: T.bgCard, border: `1px solid ${T.border}`, color: T.textSub, fontSize: 11, fontWeight: 700, cursor: "pointer" }}
-            >⇄ Registar Operação</button>
+              style={{ padding: "9px 14px", borderRadius: T.radiusSm || 8, background: T.bgCard, border: `1px solid ${T.border}`, color: T.textSub, fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+            >⇄ Registar Movimento</button>
             <button
+              type="button"
               onClick={() => nav("/tracker")}
-              style={{ padding: "9px 14px", borderRadius: 8, background: `${T.cyan}14`, border: `1px solid ${T.cyan}60`, color: T.cyan, fontSize: 11, fontWeight: 800, cursor: "pointer" }}
+              style={{ padding: "9px 14px", borderRadius: T.radiusSm || 8, background: `${T.cyan}14`, border: `1px solid ${T.cyan}60`, color: T.cyan, fontSize: 11, fontWeight: 800, cursor: "pointer" }}
             >⌖ Fechar Mês ({mLabel(lastKey || 1)})</button>
           </div>
         </div>
@@ -756,8 +758,6 @@ export default function Home() {
             </ResponsiveContainer>
           </Card>
         </div>
-
-      </div>
-    </div>
+    </PageShell>
   );
 }

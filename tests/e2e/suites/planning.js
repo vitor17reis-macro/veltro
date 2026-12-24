@@ -1,4 +1,5 @@
 const { expect } = require("@playwright/test");
+const { selectVeltroMonth } = require("../sharedFixture");
 
 async function runPlanningSuite(win, checkRoute) {
   await win.evaluate(() => { window.location.hash = "#/plano"; });
@@ -52,7 +53,7 @@ async function runPlanningSuite(win, checkRoute) {
   await checkRoute("O Meu Plano (RegimeHistoryPanel)");
 
   // 3. Conclusão parcial com Manter €500, split multi-destino, bloqueio >100% e Diário
-  await win.locator('input[type="month"]').fill("2027-07");
+  await selectVeltroMonth(win, "2027-07");
   await win.locator('input[placeholder="Manter €"]').first().fill("500");
 
   const f1Inputs = win.locator('div:has(> span:text-is("F1")) input[type="number"]');

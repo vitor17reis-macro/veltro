@@ -339,6 +339,9 @@ export function makeTheme(dark = true, compact = false, options = {}) {
       ? "inset 0 1px 0 rgba(255,255,255,0.04), 0 2px 8px rgba(0,0,0,0.18)"
       : "0 1px 2px rgba(15,23,42,0.05)",
     shadowHover: cardSurface.hoverBoxShadow,
+    backdrop: isDark ? "rgba(0,0,0,0.82)" : "rgba(15,23,42,0.45)",
+    onAccent: isDark ? "#05070a" : "#ffffff",
+    z: { dropdown: 1200, sticky: 1500, modal: 3000, nestedModal: 3200, command: 5000, drawer: 6000, toast: 9000, lock: 9999 },
     isDark,
     isCompact: compact,
     sidebar: { ...SURFACE, ...TEXT, bgSidebar: "transparent", border: "transparent" },
@@ -353,6 +356,8 @@ export function makeTheme(dark = true, compact = false, options = {}) {
 export function applyThemeCssVars(theme) {
   if (typeof document === "undefined" || !theme) return;
   const root = document.documentElement.style;
+  root.colorScheme = theme.isDark ? "dark" : "light";
+  root.setProperty("--v-backdrop", theme.backdrop || (theme.isDark ? "rgba(0,0,0,0.82)" : "rgba(15,23,42,0.45)"));
   root.setProperty("--v-bg", theme.bg);
   root.setProperty("--v-bg-card", theme.bgCard);
   root.setProperty("--v-bg-card-alt", theme.bgCardAlt);

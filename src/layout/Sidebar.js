@@ -13,7 +13,7 @@ const SvgIcon = ({ d, d2, circle }) => (
 
 const NAV = [
   { path: "/", icon: <SvgIcon d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />, label: "Visão Geral", shortcut: "⌘1" },
-  { path: "/movimentos", icon: <SvgIcon d="M7 16V4m0 0L3 8m4-4l4 4" d2="M17 8v12m0 0l4-4m-4 4l-4-4" />, label: "Operações", shortcut: "⌘2" },
+  { path: "/movimentos", icon: <SvgIcon d="M7 16V4m0 0L3 8m4-4l4 4" d2="M17 8v12m0 0l4-4m-4 4l-4-4" />, label: "Movimentos", shortcut: "⌘2" },
   { path: "/tracker", icon: <SvgIcon d="M9 11l3 3L22 4" d2="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />, label: "Auditoria Mensal", shortcut: "⌘3" },
   { path: "/portfolio", icon: <SvgIcon d="M3 3v18h18" d2="M7 15l4-4 4 3 5-6" />, label: "Portfólio", shortcut: "⌘4" },
   { path: "/plano", icon: <SvgIcon d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z" d2="M12 8v4l3 3" />, label: "O Meu Plano", shortcut: "⌘5" },

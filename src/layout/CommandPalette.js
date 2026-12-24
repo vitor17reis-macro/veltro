@@ -4,11 +4,12 @@ import { useApp } from "../context/AppContext";
 
 const DESTINOS = [
   { label: "Visão Geral (Cockpit)", path: "/", icon: "◱", keywords: "home inicio dashboard cockpit" },
-  { label: "Operações (CashBoard)", path: "/movimentos", icon: "⇄", keywords: "cashboard sqlite movimentos transacoes contas orcamentos recorrentes" },
+  { label: "Movimentos (CashBoard)", path: "/movimentos", icon: "⇄", keywords: "cashboard sqlite operacoes movimentos transacoes contas orcamentos recorrentes" },
   { label: "Auditoria Mensal", path: "/tracker", icon: "⌖", keywords: "tracker ledger auditoria mensal fecho" },
   { label: "Portfólio & Mercado", path: "/portfolio", icon: "◈", keywords: "ativos posicoes mercado sp500 cripto" },
   { label: "O Meu Plano (Fases & Aderência)", path: "/plano", icon: "◩", keywords: "planning estrategia fases aderencia plano" },
   { label: "Reforma & FIRE (Monte Carlo & Seg. Social)", path: "/pensoes", icon: "⚖", keywords: "reforma pensao seguranca social ias ppr fire monte carlo cenarios whatif" },
+  { label: "Relatório PDF", path: "/relatorio", icon: "▤", keywords: "relatorio pdf imprimir exportar resumo anual" },
   { label: "Configurações", path: "/configuracoes", icon: "⚙", keywords: "sistema backup encriptacao" },
 ];
 

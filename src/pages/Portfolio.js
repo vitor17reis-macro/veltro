@@ -12,7 +12,7 @@ import {
 } from "../components/charts/chartTheme";
 import { ModalForm, ModalConfirmar, ModalTransacoes } from "./GestaoPortfolio";
 import { ff, ff2, fmt, calcPosicaoFromTransacoes, calcMaisValiasRealizadas } from "../engine";
-import { PageHeader, Badge, TableHeader, TableRow, Slicer, exportChartAsPng } from "../components/ui";
+import { PageHeader, PageShell, Badge, TableHeader, TableRow, Slicer, exportChartAsPng } from "../components/ui";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -288,9 +288,8 @@ export default function Portfolio() {
   );
 
   return (
-    <div style={{ height: "100vh", background: T.bg, padding: `${T.sp(28)}px ${T.sp(36)}px`, overflowY: "auto", overflowX: "hidden" }}>
-      <div style={{ maxWidth: 1480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 22 }}>
-        <PageHeader eyebrow={`Carteira de Mercado & Alocação · ${posicoes.length} Ativos`} title="PORTFÓLIO" size={48} />
+    <PageShell gap={22}>
+        <PageHeader eyebrow={`Carteira de Mercado & Alocação · ${posicoes.length} Ativos`} title="PORTFÓLIO" />
 
         {/* ── 1. HERO PATRIMONIAL UNIFICADO + BARRA DE ALOCAÇÃO INTERATIVA ── */}
         <div style={{
@@ -843,7 +842,7 @@ export default function Portfolio() {
                 </div>
                 <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 14, padding: "16px 20px" }}>
                   <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.textSub, marginBottom: 6 }}>Mercado Tradicional após inicial</div>
-                  <div className="v-num" style={{ fontSize: 22, fontWeight: 800, color: "#00ff66" }}>€{tradApos.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                  <div className="v-num" style={{ fontSize: 22, fontWeight: 800, color: T.green }}>€{tradApos.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                 </div>
               </div>
 
@@ -860,7 +859,7 @@ export default function Portfolio() {
                     {checks.map(c => {
                       const diff = c.sqliteVal - c.portVal;
                       const ok = Math.abs(diff) <= 1;
-                      const cor = ok ? "#00ff66" : "#f59e0b";
+                      const cor = ok ? T.green : "#f59e0b";
                       return (
                         <div key={c.label} style={{ background: `${cor}0d`, border: `1px solid ${cor}35`, borderRadius: 12, padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
                           <div>
@@ -940,7 +939,7 @@ export default function Portfolio() {
                     {filtradas.map(tx => {
                       const isTroca = (tx.nota || "").toLowerCase().startsWith("troca");
                       const tipoLabel = isTroca ? "troca" : tx.tipo;
-                      const cor = isTroca ? T.cyan : (tx.tipo === "compra" ? "#00ff66" : "#ff0055");
+                      const cor = isTroca ? T.cyan : (tx.tipo === "compra" ? T.green : T.rose);
                       const totalEur = Number(tx.quantidade) * Number(tx.preco);
                       return (
                         <div
@@ -1005,8 +1004,8 @@ export default function Portfolio() {
                             {filtroTxAtivo !== "todos" && (
                               <span style={{ color: T.textSub }}>Qtd: <strong style={{ color: T.text }}>{+qtdLiquida.toFixed(8)}</strong></span>
                             )}
-                            <span style={{ color: T.textSub }}>Compras: <strong style={{ color: "#00ff66" }}>€{totalCompras.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></span>
-                            <span style={{ color: T.textSub }}>Vendas: <strong style={{ color: "#ff0055" }}>€{totalVendas.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></span>
+                            <span style={{ color: T.textSub }}>Compras: <strong style={{ color: T.green }}>€{totalCompras.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></span>
+                            <span style={{ color: T.textSub }}>Vendas: <strong style={{ color: T.rose }}>€{totalVendas.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></span>
                             <span style={{ color: T.textSub }}>Líquido: <strong style={{ color: T.cyan }}>€{liquido.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></span>
                           </div>
                         </div>
@@ -1040,14 +1039,17 @@ export default function Portfolio() {
                 <div style={{ fontSize: 12, color: T.textSub, maxWidth: 620, lineHeight: 1.5 }}>
                   Mais/menos-valias realizadas pelo método do <strong style={{ color: T.text }}>custo médio ponderado</strong>. Valores indicativos para o Anexo G do IRS — confirma sempre com o extrato da corretora.
                 </div>
-                <select value={anoFiscal} onChange={e => setAnoFiscal(Number(e.target.value))} style={{ padding: "8px 12px", fontSize: 12, background: T.bg, color: T.text, border: `1px solid ${T.border}`, borderRadius: 8, cursor: "pointer" }}>
-                  {anos.map(a => <option key={a} value={a}>Ano fiscal {a}</option>)}
-                </select>
+                <DarkDropdown
+                  value={anoFiscal}
+                  onChange={v => setAnoFiscal(Number(v))}
+                  options={anos.map(a => ({ value: a, label: `Ano fiscal ${a}` }))}
+                  buttonStyle={{ padding: "8px 12px", fontSize: 12, minWidth: 148 }}
+                />
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
                 {card("Valor de Realização", eur(totalVenda), T.text)}
                 {card("Valor de Aquisição", eur(totalCusto), T.text)}
-                {card("Saldo Mais-Valias", eur(saldo), saldo >= 0 ? "#00ff66" : "#ff0055")}
+                {card("Saldo Mais-Valias", eur(saldo), saldo >= 0 ? T.green : T.rose)}
               </div>
               <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 16, padding: "20px 24px" }}>
                 <div style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.text, marginBottom: 14 }}>
@@ -1073,7 +1075,7 @@ export default function Portfolio() {
                             <td style={{ padding: "8px 6px" }}>{eur(l.precoVenda)}</td>
                             <td style={{ padding: "8px 6px" }}>{eur(l.custoMedio * l.quantidade)}</td>
                             <td style={{ padding: "8px 6px" }}>{eur(l.precoVenda * l.quantidade)}</td>
-                            <td style={{ padding: "8px 6px", fontWeight: 700, color: l.ganho >= 0 ? "#00ff66" : "#ff0055" }}>{eur(l.ganho)}</td>
+                            <td style={{ padding: "8px 6px", fontWeight: 700, color: l.ganho >= 0 ? T.green : T.rose }}>{eur(l.ganho)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1239,7 +1241,7 @@ export default function Portfolio() {
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
                         <div style={{ background: T.bg, border: `1px solid ${T.border}`, borderRadius: 12, padding: "12px 16px" }}>
                           <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: T.textSub }}>Imposto Latente Estimado</div>
-                          <div className="v-num" style={{ fontSize: 18, fontWeight: 800, color: totalImpostoEst > 0 ? "#f59e0b" : "#00ff66", marginTop: 4 }}>
+                          <div className="v-num" style={{ fontSize: 18, fontWeight: 800, color: totalImpostoEst > 0 ? "#f59e0b" : T.green, marginTop: 4 }}>
                             €{totalImpostoEst.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </div>
                         </div>
@@ -1265,16 +1267,16 @@ export default function Portfolio() {
                               <tr key={a.id} style={{ color: T.text, borderBottom: `1px solid ${T.border}30` }}>
                                 <td style={{ padding: "8px 6px", fontWeight: 700 }}>{a.nome} <span style={{ color: T.textSub, fontWeight: 400 }}>({a.ticker})</span></td>
                                 <td style={{ padding: "8px 6px" }}>{+a.qtdTotal.toFixed(6)}</td>
-                                <td style={{ padding: "8px 6px", color: a.qtdIsenta > 0 ? "#00ff66" : T.textSub }}>
+                                <td style={{ padding: "8px 6px", color: a.qtdIsenta > 0 ? T.green : T.textSub }}>
                                   {a.qtdIsenta > 0 ? `${+a.qtdIsenta.toFixed(4)} (0%)` : "—"}
                                 </td>
                                 <td style={{ padding: "8px 6px" }}>{+a.qtdTrib.toFixed(4)}</td>
                                 <td style={{ padding: "8px 6px" }}>€{a.custoTrib.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                                 <td style={{ padding: "8px 6px" }}>€{a.valTrib.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                                <td style={{ padding: "8px 6px", fontWeight: 700, color: a.maisValiaTrib >= 0 ? "#00ff66" : "#ff0055" }}>
+                                <td style={{ padding: "8px 6px", fontWeight: 700, color: a.maisValiaTrib >= 0 ? T.green : T.rose }}>
                                   {a.maisValiaTrib >= 0 ? "+" : ""}€{a.maisValiaTrib.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </td>
-                                <td style={{ padding: "8px 6px", fontWeight: 700, color: a.impostoEst > 0 ? "#f59e0b" : "#00ff66" }}>
+                                <td style={{ padding: "8px 6px", fontWeight: 700, color: a.impostoEst > 0 ? "#f59e0b" : T.green }}>
                                   €{a.impostoEst.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </td>
                                 <td style={{ padding: "8px 6px", fontSize: 10, color: T.textSub }}>
@@ -1285,7 +1287,7 @@ export default function Portfolio() {
                                         <div key={lidx} style={{ fontSize: 10, color: T.amber, display: "flex", alignItems: "center", gap: 6 }}>
                                           <span>⏱ Lote {+lc.qtd.toFixed(4)}: faltam <strong>{lc.diasRestantes}d</strong> ({lc.data || "data N/D"})</span>
                                           <div style={{ width: 45, height: 4, background: "rgba(255,255,255,0.1)", borderRadius: 2, overflow: "hidden" }}>
-                                            <div style={{ width: `${lc.pctConcluido}%`, height: "100%", background: lc.pctConcluido >= 80 ? "#00ff66" : T.amber }} />
+                                            <div style={{ width: `${lc.pctConcluido}%`, height: "100%", background: lc.pctConcluido >= 80 ? T.green : T.amber }} />
                                           </div>
                                         </div>
                                       ))}
@@ -1343,7 +1345,7 @@ export default function Portfolio() {
                           <div>
                             <strong style={{ color: T.text }}>1. Criptoativos (Art. 10.º n.º 19 e 20 CIRS)</strong>
                             <ul style={{ paddingLeft: 16, margin: "6px 0 0" }}>
-                              <li><strong style={{ color: "#00ff66" }}>Isenção ≥ 365 dias</strong>: Ganhos na alienação de cripto detido há 1 ano ou mais ficam totalmente isentos de IRS (taxa 0%).</li>
+                              <li><strong style={{ color: T.green }}>Isenção ≥ 365 dias</strong>: Ganhos na alienação de cripto detido há 1 ano ou mais ficam totalmente isentos de IRS (taxa 0%).</li>
                               <li><strong style={{ color: T.cyan }}>Permutas Crypto-to-Crypto</strong>: Trocar uma criptomoeda por outra (ex: USDC por BTC ou ONDO) não paga imposto imediato; o custo de aquisição e a antiguidade transmitem-se para o novo ativo.</li>
                               <li><strong>Tributação &lt; 365 dias</strong>: Apenas a venda direta para moeda fiduciária (Euros) com menos de 1 ano paga taxa autónoma de 28% sobre o ganho líquido.</li>
                             </ul>
@@ -1354,7 +1356,7 @@ export default function Portfolio() {
                               <li><strong>Menos de 2 anos</strong>: Taxa autónoma padrão de <strong>28,0%</strong>.</li>
                               <li><strong>2 a 5 anos</strong>: 10% da mais-valia fica isenta ➔ Taxa efetiva de <strong>25,2%</strong>.</li>
                               <li><strong>5 a 8 anos</strong>: 20% da mais-valia fica isenta ➔ Taxa efetiva de <strong>22,4%</strong>.</li>
-                              <li><strong style={{ color: "#00ff66" }}>8 ou mais anos</strong>: 30% da mais-valia fica isenta ➔ Taxa efetiva de <strong>19,6%</strong>.</li>
+                              <li><strong style={{ color: T.green }}>8 ou mais anos</strong>: 30% da mais-valia fica isenta ➔ Taxa efetiva de <strong>19,6%</strong>.</li>
                               <li><em>Correção Monetária (Art. 50.º CIRS)</em>: Detenção &gt; 24 meses atualiza o custo de aquisição pelo coeficiente oficial de inflação publicado anualmente pelo Ministério das Finanças.</li>
                             </ul>
                           </div>
@@ -1369,7 +1371,6 @@ export default function Portfolio() {
           );
         })()}
 
-      </div>
 
       {ativoSel && <DetalheAtivo pos={ativoSel} onClose={() => setAtivoSel(null)} onEdit={setModalEditar} onRemove={setModalRemover} onDCA={setDcaAtivo} onTransacoes={setModalTransacoes} T={T} />}
       {dcaAtivo && <DCAModal pos={dcaAtivo} onClose={() => setDcaAtivo(null)} />}
@@ -1406,6 +1407,6 @@ export default function Portfolio() {
       {modalRemover && <ModalConfirmar ativo={modalRemover} onConfirm={handleRemover} onClose={() => setModalRemover(null)} />}
 
       <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
-    </div>
+    </PageShell>
   );
 }

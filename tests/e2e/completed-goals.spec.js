@@ -1,6 +1,6 @@
 const { test, expect, _electron: electron } = require("@playwright/test");
 const path = require("path");
-const { createIsolatedEnv } = require("./sharedFixture");
+const { createIsolatedEnv, selectVeltroMonth } = require("./sharedFixture");
 
 test("Concluir Objetivo Antecipadamente: testa todos os botões em perfil isolado sem PIN", async () => {
   test.setTimeout(45000);
@@ -35,14 +35,14 @@ test("Concluir Objetivo Antecipadamente: testa todos os botões em perfil isolad
     console.log("E2E: card visible");
 
     // 2. Testa o seletor de data (2027-07)
-    await win.locator('input[type="month"]').fill("2027-07");
+    await selectVeltroMonth(win, "2027-07");
 
     // 3. Testa os checkboxes FM / Carro / Casa (desliga e volta a ligar FM)
-    const fmCheck = win.locator('label:has-text("FM") input[type="checkbox"]');
-    await fmCheck.uncheck();
-    expect(await fmCheck.isChecked()).toBe(false);
-    await fmCheck.check();
-    expect(await fmCheck.isChecked()).toBe(true);
+    const fmCheck = win.getByRole("checkbox", { name: "FM", exact: true });
+    await fmCheck.click();
+    expect(await fmCheck.getAttribute("aria-checked")).toBe("false");
+    await fmCheck.click();
+    expect(await fmCheck.getAttribute("aria-checked")).toBe("true");
 
     // 4. Testa os inputs de split multi-destino por fase (F1: 50% FM + 30% S&P 500 → Livre: 20%)
     const f1Inputs = win.locator('div:has(> span:text-is("F1")) input[type="number"]');

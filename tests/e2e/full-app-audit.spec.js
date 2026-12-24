@@ -1,6 +1,6 @@
 const { test, expect, _electron: electron } = require("@playwright/test");
 const path = require("path");
-const { createIsolatedEnv } = require("./sharedFixture");
+const { createIsolatedEnv, selectVeltroMonth } = require("./sharedFixture");
 
 test("Auditoria cética E2E: todas as 7 rotas em perfil isolado (NaN, undefined, erros, botões)", async () => {
   test.setTimeout(60000);
@@ -55,7 +55,7 @@ test("Auditoria cética E2E: todas as 7 rotas em perfil isolado (NaN, undefined,
     // Testa o novo split multi-destino em #/plano
     await win.evaluate(() => { window.location.hash = "#/plano"; });
     await win.waitForSelector('text=Concluir Objetivo Antecipadamente', { timeout: 10000 });
-    await win.locator('input[type="month"]').fill("2027-07");
+    await selectVeltroMonth(win, "2027-07");
 
     // Preenche F1: 50% FM + 30% S&P 500 → deve mostrar Livre: 20%
     const f1Inputs = win.locator('div:has(> span:text-is("F1")) input[type="number"]');

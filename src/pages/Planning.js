@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, Fragment } from "react";
 import { useLocation } from "react-router-dom";
 import { useApp } from "../context/AppContext";
-import { Card, Slider, InfoTip, PageHeader, Slicer } from "../components/ui";
+import { Card, Slider, InfoTip, PageHeader, PageShell, Slicer } from "../components/ui";
 import VeltroChartTooltip from "../components/VeltroChartTooltip";
 import {
   getChartGridProps,
@@ -13,6 +13,8 @@ import {
 } from "../components/charts/chartTheme";
 import VeltroTabs from "../components/VeltroTabs";
 import DarkDropdown from "../components/DarkDropdown";
+import VeltroMonthPicker from "../components/VeltroMonthPicker";
+import VeltroCheckbox from "../components/VeltroCheckbox";
 import { RegimeHistoryPanel, DecisionJournalCard } from "../components/PlanningPanels";
 import { T as THEME } from "../theme";
 import { ff, ff2, fmt, pp, f3, mLabel, runPlan, MO, idadeNoMes } from "../engine";
@@ -610,7 +612,7 @@ export default function Planning() {
   }, [planRealista, gridFilterYr]);
 
   return (
-    <div style={{ padding: `${T.sp(28)}px ${T.sp(36)}px`, maxWidth: 1480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 22, minHeight: "100vh" }}>
+    <PageShell gap={22}>
       <style>{`
         .tab-btn { background:transparent; border:1px solid ${cSub}30; border-radius:10px; color:${cSub}; cursor:pointer; font-family:var(--v-font-ui); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; padding:9px 16px; transition:all 0.2s; }
         .tab-btn:hover { color:${cText}; background:${cSub}15; border-color:${cSub}40; }
@@ -620,8 +622,15 @@ export default function Planning() {
       `}</style>
 
       {/* ── HEADER & NAVEGAÇÃO DO PLANO ─────────────────────────────────── */}
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 16 }}>
-        <PageHeader eyebrow="Arquitetura Estratégica & Execução" title="O MEU PLANO" size={48} />
+      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
+          <PageHeader eyebrow="Arquitetura Estratégica & Execução" title="O MEU PLANO" />
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent("show-onboarding"))}
+            style={{ padding: "9px 14px", borderRadius: T.radiusSm || 8, background: T.bgCard, border: `1px solid ${T.border}`, color: T.violet, fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+          >Configurar Plano / Idade</button>
+        </div>
         <VeltroTabs
           active={mainTab}
           onChange={setMainTab}
@@ -1379,33 +1388,30 @@ export default function Planning() {
               Marca um objetivo como concluído numa data específica, indica quais saldos foram usados (ficam a €0 nesse mês) e para onde vai o % libertado. O motor reavalia a fase automaticamente.
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: Object.keys(completedGoals).length > 0 ? 14 : 0 }}>
-              <select
+              <DarkDropdown
                 value={cgDraftKey}
-                onChange={e => setCgDraftKey(e.target.value)}
-                style={{ background: "rgba(255,255,255,0.06)", color: cText, border: `1px solid ${T.border}`, borderRadius: 8, padding: "6px 10px", fontSize: 11 }}
-              >
-                <option value="car">🚗 {goalLabels.car.nome}</option>
-                <option value="fm">🛡️ {goalLabels.fm.nome}</option>
-                <option value="cas">🏡 {goalLabels.cas.nome}</option>
-              </select>
-              <input
-                type="month"
-                value={cgDraftYm}
-                onChange={e => setCgDraftYm(e.target.value)}
-                style={{ background: "rgba(255,255,255,0.06)", color: cText, border: `1px solid ${T.border}`, borderRadius: 8, padding: "6px 10px", fontSize: 11 }}
+                onChange={val => setCgDraftKey(val)}
+                options={[
+                  { value: "car", label: goalLabels.car.nome },
+                  { value: "fm", label: goalLabels.fm.nome },
+                  { value: "cas", label: goalLabels.cas.nome },
+                ]}
+                buttonStyle={{ padding: "7px 11px", fontSize: 11, minWidth: 156 }}
               />
-              <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 11, color: cSub }}>
+              <VeltroMonthPicker
+                value={cgDraftYm}
+                onChange={val => setCgDraftYm(val)}
+                ariaLabel="Mês de conclusão antecipada"
+              />
+              <div style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 11, color: cSub, flexWrap: "wrap" }}>
                 <span>Usa:</span>
                 {[["fm", "FM"], ["car", "Carro"], ["cas", "Casa"]].map(([k, lbl]) => (
-                  <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    <label style={{ display: "flex", alignItems: "center", gap: 4, cursor: "pointer", color: cText }}>
-                      <input
-                        type="checkbox"
-                        checked={!!cgDraftFunded[k]}
-                        onChange={e => setCgDraftFunded(prev => ({ ...prev, [k]: e.target.checked }))}
-                      />
-                      {lbl}
-                    </label>
+                  <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                    <VeltroCheckbox
+                      checked={!!cgDraftFunded[k]}
+                      onChange={checked => setCgDraftFunded(prev => ({ ...prev, [k]: checked }))}
+                      label={lbl}
+                    />
                     {cgDraftFunded[k] && (
                       <input
                         type="number"
@@ -1415,7 +1421,7 @@ export default function Planning() {
                         title={`Saldo residual a manter em ${lbl} (€)`}
                         value={cgDraftResidual[k] || ""}
                         onChange={e => setCgDraftResidual(prev => ({ ...prev, [k]: Math.max(0, Number(e.target.value) || 0) }))}
-                        style={{ width: 62, background: "rgba(255,255,255,0.06)", color: cText, border: `1px solid ${T.border}`, borderRadius: 5, padding: "2px 4px", fontSize: 10, textAlign: "right" }}
+                        style={{ width: 66, background: T.bgInput, color: cText, border: `1px solid ${T.border}`, borderRadius: T.radiusSm || 6, padding: "4px 6px", fontSize: 10, textAlign: "right" }}
                       />
                     )}
                   </span>
@@ -1825,7 +1831,7 @@ export default function Planning() {
         </Card>
       )}
 
-      <DecisionJournalCard decisionLog={decisionLog} savePlanConfig={savePlanConfig} T={T} />
-    </div>
+      <DecisionJournalCard decisionLog={decisionLog} savePlanConfig={savePlanConfig} currentParams={{ sal, sal_novo, sal_novo_inicio, sub_val, desp, fm_t, car_t, cas_t: casa_v }} T={T} />
+    </PageShell>
   );
 }

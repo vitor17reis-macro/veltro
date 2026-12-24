@@ -4,7 +4,7 @@ import { resolveTrackerBucket } from "../utils/trackerSync";
 import { useApp } from "../context/AppContext";
 import { ff, ff2, pp, mLabel } from "../engine";
 import makeTheme from "../theme";
-import { PageHeader, Badge } from "../components/ui";
+import { PageHeader, PageShell, Badge } from "../components/ui";
 import { useToast } from "../context/ToastContext";
 import VeltroChartTooltip from "../components/VeltroChartTooltip";
 import ConfirmModal from "../components/ConfirmModal";
@@ -408,17 +408,16 @@ function TrackerContent({ context }) {
   }, [despesasFIRE, rv, plan]);
 
   return (
-    <div style={{ height: "100vh", background: T.bg, padding: `${T.sp(28)}px ${T.sp(36)}px`, overflowY: "auto", overflowX: "hidden" }}>
+    <PageShell gap={20}>
       <style>{`
         .ledger-num-input::-webkit-outer-spin-button,
         .ledger-num-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
         .ledger-num-input { -moz-appearance: textfield; }
       `}</style>
-      <div style={{ maxWidth: 1480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 20 }}>
 
         {/* ── 1. HEADER + BARRA DE COMANDOS ─────────────────────────────── */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
-          <PageHeader eyebrow="Fecho & Reconciliação Mensal" title="AUDITORIA MENSAL" size={48} />
+          <PageHeader eyebrow="Fecho & Reconciliação Mensal" title="AUDITORIA MENSAL" />
 
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <button
@@ -877,7 +876,6 @@ function TrackerContent({ context }) {
             onClose={() => setCompareSelection([])}
           />
         )}
-      </div>
       {showChecklist && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.82)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={() => setShowChecklist(false)}>
           <div {...checklistDialogProps} aria-label={`Checklist de Fim de Mês (${mLabel(viewM)})`} style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 18, padding: 24, width: "min(480px, 92vw)", outline: "none" }} onClick={(e) => e.stopPropagation()}>
@@ -933,6 +931,6 @@ function TrackerContent({ context }) {
           await handleBatchClear();
         }}
       />
-    </div>
+    </PageShell>
   );
 }

@@ -190,4 +190,20 @@ function createIsolatedEnv(prefix = "veltro-e2e-", overrides = {}) {
   };
 }
 
-module.exports = { createMockDados, createIsolatedEnv };
+const MONTHS_SHORT_PT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+
+async function selectVeltroMonth(win, ym, ariaLabel = "Mês de conclusão antecipada") {
+  const [targetYear, targetMonth] = ym.split("-").map(Number);
+  await win.getByRole("button", { name: ariaLabel }).click();
+  const dialog = win.getByRole("dialog", { name: "Escolher mês e ano" });
+  await dialog.waitFor({ state: "visible", timeout: 5000 });
+  for (let i = 0; i < 30; i++) {
+    const curYear = Number((await dialog.locator("span.v-num").innerText()).trim());
+    if (curYear === targetYear) break;
+    const navLabel = curYear < targetYear ? "Ano seguinte" : "Ano anterior";
+    await dialog.getByRole("button", { name: navLabel }).click();
+  }
+  await dialog.getByRole("button", { name: MONTHS_SHORT_PT[targetMonth - 1], exact: true }).click();
+}
+
+module.exports = { createMockDados, createIsolatedEnv, selectVeltroMonth };

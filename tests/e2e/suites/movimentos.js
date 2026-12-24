@@ -27,7 +27,7 @@ async function runMovimentosSuite(win, checkRoute) {
   await win.locator('button:has-text("Notas, etiquetas e recorrência")').click();
   await win.locator('input[placeholder="Nota opcional..."]').fill("Nota E2E");
   await win.locator('input[placeholder*="Etiquetas"]').fill("e2e,teste");
-  await win.locator('label:has-text("Movimento Recorrente Mensal") input[type="checkbox"]').check();
+  await win.getByRole("checkbox", { name: "Movimento Recorrente Mensal" }).click();
   await win.getByRole("button", { name: "Adicionar Movimento" }).click();
   await win.waitForSelector("text=Despesa Fase1", { timeout: 5000 });
   await checkRoute("Movimentos (Despesa + Extras)");

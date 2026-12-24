@@ -45,7 +45,7 @@ function ToastContainer({ toasts, onDismiss }) {
 
   return (
     <div style={{
-      position: "fixed", bottom: 76, right: 24, zIndex: 9999,
+      position: "fixed", bottom: 76, right: 24, zIndex: 9000,
       display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-end",
       pointerEvents: "none",
     }}>

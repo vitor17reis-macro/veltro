@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import VeltroDatePicker from "../components/VeltroDatePicker";
+import VeltroCheckbox from "../components/VeltroCheckbox";
 import VeltroTabs from "../components/VeltroTabs";
 import DarkDropdown from "../components/DarkDropdown";
 import PeriodSelector from "../components/PeriodSelector";
@@ -9,7 +10,7 @@ import AmortizationEvolutionCard from "../components/AmortizationEvolutionCard";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
-import { Card, KpiCard, PageHeader, Badge, TableHeader, TableRow, ProgressBar, Slicer } from "../components/ui";
+import { Card, KpiCard, PageHeader, PageShell, Badge, TableHeader, TableRow, ProgressBar, Slicer } from "../components/ui";
 import { ff2 as ff, fData, mLabel } from "../engine";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell,
@@ -483,13 +484,12 @@ export default function Movimentos() {
   }, [dbState.transactions, activeYm]);
 
   return (
-    <div style={{ padding: `${T.sp(28)}px ${T.sp(36)}px`, maxWidth: 1560, margin: "0 auto" }}>
+    <PageShell gap={0}>
       {/* ── CABEÇALHO ────────────────────────────────────────────────────── */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16, marginBottom: T.sp(20) }}>
         <PageHeader
-          eyebrow="Motor Completo Veltro · SQLite Local"
-          title="VELTRO OPERACIONAL"
-          size={54}
+          eyebrow="CashBoard · SQLite Local"
+          title="MOVIMENTOS"
         />
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           <button
@@ -832,10 +832,11 @@ export default function Movimentos() {
                   <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 8, background: T.bgInput, padding: 10, borderRadius: 8, border: `1px solid ${T.border}` }}>
                     <input type="text" placeholder="Nota opcional..." value={notes} onChange={e => setNotes(e.target.value)} style={{ width: "100%", background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 6, padding: "7px 10px", color: T.text, fontSize: 11 }} />
                     <input type="text" placeholder="Etiquetas (separadas por vírgula)..." value={tags} onChange={e => setTags(e.target.value)} style={{ width: "100%", background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 6, padding: "7px 10px", color: T.text, fontSize: 11 }} />
-                    <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, color: T.text, cursor: "pointer" }}>
-                      <input type="checkbox" checked={isRecurring} onChange={e => setIsRecurring(e.target.checked)} />
-                      Movimento Recorrente Mensal
-                    </label>
+                    <VeltroCheckbox
+                      checked={isRecurring}
+                      onChange={setIsRecurring}
+                      label="Movimento Recorrente Mensal"
+                    />
                   </div>
                 )}
               </div>
@@ -1669,6 +1670,6 @@ export default function Movimentos() {
           if (fn) await fn();
         }}
       />
-    </div>
+    </PageShell>
   );
 }
