@@ -15,6 +15,7 @@ import {
   calcPortfolioAllocationImpact,
 } from "../engine/marketAnalytics";
 import VeltroTabs from "../components/VeltroTabs";
+import useModalA11y from "../hooks/useModalA11y";
 
 export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransacoes, T }) {
   useEffect(() => {
@@ -69,7 +70,7 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
       .then(data => setPriceHistory(data || []))
       .catch(() => setPriceHistory([]))
       .finally(() => setHistoryLoading(false));
-  }, [pos.ticker, historyRange]);
+  }, [pos.ticker, historyRange, pos.nome]);
 
   const formatHistLabel = (dateStr, range) => {
     if (["4h", "1d", "1sem"].includes(range)) return dateStr.slice(11, 16); // HH:MM
@@ -387,6 +388,7 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
 
 
 export function DCAModal({ pos, onClose }) {
+  useModalA11y(true, onClose);
   const { T, portfolio_posicoes = [], portfolioMarketTotal = 0 } = useApp();
   const [extra, setExtra] = React.useState("");
   const [precoSimulado, setPrecoSimulado] = React.useState("");
@@ -503,6 +505,7 @@ export function DCAModal({ pos, onClose }) {
 
 
 export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, jaTenho, onVerPosicao, onTrocar, minhaPosicao, portfolio_posicoes = [], range, onRangeChange }) {
+  useModalA11y(true, onClose);
   const { T } = useApp();
   const [historico, setHistorico] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -734,6 +737,7 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
 
 
 export function TrocaDiretaModal({ ativoDestino, precoDestinoAtual, minhasPosicoes, onConfirm, onClose }) {
+  useModalA11y(true, onClose);
   const { T } = useApp();
   const [origemId, setOrigemId] = useState(minhasPosicoes[0]?.id || "");
   const [quantidade, setQuantidade] = useState("");
@@ -844,6 +848,7 @@ export function TrocaDiretaModal({ ativoDestino, precoDestinoAtual, minhasPosico
 
 
 export function CompareModal({ compareTickers, onChangeTickers, onClose }) {
+  useModalA11y(true, onClose);
   const { T } = useApp();
   const [dados, setDados] = useState({});
   const [loading, setLoading] = useState(true);

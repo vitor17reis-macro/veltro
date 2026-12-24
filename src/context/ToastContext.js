@@ -37,9 +37,11 @@ function ToastContainer({ toasts, onDismiss }) {
   const COLORS = {
     success: T.green || "#34d399",
     error: T.rose || "#fb7185",
+    danger: T.rose || "#fb7185",
+    warning: T.amber || "#fbbf24",
     info: T.cyan || "#22d3ee",
   };
-  const ICONS = { success: "✓", error: "✕", info: "ℹ" };
+  const ICONS = { success: "✓", error: "✕", danger: "✕", warning: "⚠", info: "ℹ" };
 
   if (toasts.length === 0) return null;
 

@@ -66,8 +66,10 @@ export function runPlan(cfg, realOverrides = null) {
     ? Math.max(120, Math.min(720, (birthYear + horizonAge - planStartYear) * 12 + (12 - planStartMonth + 1)))
     : 417;
   const anchorMatch = /^(\d{4})-(\d{2})$/.exec(String(salGrowthAnchorYm || "").trim());
-  const anchorYr = anchorMatch ? Number(anchorMatch[1]) : null;
-  const anchorMo = anchorMatch ? Number(anchorMatch[2]) : null;
+  const rawAnchorMo = anchorMatch ? Number(anchorMatch[2]) : null;
+  const validAnchor = anchorMatch && rawAnchorMo >= 1 && rawAnchorMo <= 12;
+  const anchorYr = validAnchor ? Number(anchorMatch[1]) : null;
+  const anchorMo = validAnchor ? rawAnchorMo : null;
   const startOffset = planStartYear * 12 + (planStartMonth - 1);
   const defaultApr26 = planStartYear === 2026 && planStartMonth === 4;
   const cs_obj  = casa_v * casa_obj_pct;
@@ -111,9 +113,14 @@ export function runPlan(cfg, realOverrides = null) {
     const cur_sal = isSub ? base_sal + svSub : base_sal;
     const base    = base_sal;
 
+    const curYm = `${yr}-${String(mo).padStart(2, "0")}`;
+    const isGoalDone = (key) => !!(cgMap[key]?.ym && curYm > cgMap[key].ym);
+    const carMet = car >= car_t || isGoalDone("car");
+    const fmMet  = fm >= fm_t || isGoalDone("fm");
+
     let fmp = 0, carp = 0, casp = 0, fase = 1;
-    const f4_base = fm>=fm_t && car>=car_t;
-    const f3v_base = fm>=fm_t && car<car_t;
+    const f4_base = fmMet && carMet;
+    const f3v_base = fmMet && !carMet;
 
     if (numFases === 1) {
       fmp  = fm >= fm_t ? 0 : fm_f1;
@@ -128,7 +135,7 @@ export function runPlan(cfg, realOverrides = null) {
       fase = emFase2 ? 2 : 1;
     } else if (numFases === 3) {
       const f1Done3 = f1_end_m > 0 ? (m > f1_end_m) : (fm >= fm_t);
-      const f2Done3 = f2_end_m > 0 ? (m > f2_end_m) : (fm >= fm_t && car >= car_t);
+      const f2Done3 = f2_end_m > 0 ? (m > f2_end_m) : (fmMet && carMet);
       const emF3 = f1Done3 && f2Done3;
       const emF2 = f1Done3 && !f2Done3;
       fmp  = (emF2 || emF3) ? 0 : fm_f1;
@@ -138,7 +145,7 @@ export function runPlan(cfg, realOverrides = null) {
     } else {
       const f1Done4 = f1_end_m > 0 ? (m > f1_end_m) : (fm >= fm_lim);
       const f2Done4 = f2_end_m > 0 ? (m > f2_end_m) : (fm >= fm_t);
-      const f3Done4 = f3_end_m > 0 ? (m > f3_end_m) : (fm >= fm_t && car >= car_t);
+      const f3Done4 = f3_end_m > 0 ? (m > f3_end_m) : (fmMet && carMet);
       const f4Cur = f1Done4 && f2Done4 && f3Done4;
       const f3Cur = f1Done4 && f2Done4 && !f3Done4;
       const f2Cur = f1Done4 && !f2Done4;
@@ -159,8 +166,6 @@ export function runPlan(cfg, realOverrides = null) {
     let acrp = m <= crypto_until_m ? crypto_m : 0;
 
     // ── Realocação de % de objetivos concluídos antecipadamente ────────────
-    const curYm = `${yr}-${String(mo).padStart(2, "0")}`;
-    const isGoalDone = (key) => !!(cgMap[key]?.ym && curYm > cgMap[key].ym);
     const reallocateContribution = (amount, target) => {
       if (amount <= 0 || !target || target === "none") return;
       if (target === "fm")  afm  += amount;
@@ -201,9 +206,9 @@ export function runPlan(cfg, realOverrides = null) {
 
     if(isSub) {
       const sv = svSub;
-      if(fm<fm_t)    afm  += sv*fm_sub;
-      if(car<car_t)  acar += sv*((f3v||f4)?car_sub_hi:car_sub_lo);
-      if(cas<cs_obj) { if(f4) acas+=sv*casa_sub_f4; else if(f3v) acas+=sv*casa_sub_f3; }
+      if(fm<fm_t && !isGoalDone("fm"))    afm  += sv*fm_sub;
+      if(car<car_t && !isGoalDone("car")) acar += sv*((f3v||f4)?car_sub_hi:car_sub_lo);
+      if(cas<cs_obj && !isGoalDone("cas")) { if(f4) acas+=sv*casa_sub_f4; else if(f3v) acas+=sv*casa_sub_f3; }
     }
 
     let aextra = 0;
@@ -211,6 +216,11 @@ export function runPlan(cfg, realOverrides = null) {
     validExtraGoals.forEach(g => {
       const alvo = Number(g.alvo) || 0;
       const pct = Number(g[pctFaseKey] ?? g.pctMensal ?? 0) || 0;
+      if (isGoalDone(g.id)) {
+        if (!extraDone[g.id]) extraDone[g.id] = m;
+        if (pct > 0) applyReallocForGoal(base * pct, cgMap[g.id]);
+        return;
+      }
       if (extraAcc[g.id] < alvo && pct > 0) {
         const contrib = Math.min(alvo - extraAcc[g.id], base * pct);
         extraAcc[g.id] += contrib;
@@ -242,16 +252,17 @@ export function runPlan(cfg, realOverrides = null) {
 
     // ── Eventos de conclusão antecipada (drena contas financiadoras no mês) ─
     const completedEvents = [];
-    ["fm", "car", "cas"].forEach((gKey) => {
+    ["fm", "car", "cas", ...validExtraGoals.map((g) => g.id)].forEach((gKey) => {
       const cg = cgMap[gKey];
       if (cg?.ym && cg.ym === curYm) {
-        const fundedBy = Array.isArray(cg.fundedBy) && cg.fundedBy.length > 0 ? cg.fundedBy : [gKey];
+        const fundedBy = Array.isArray(cg.fundedBy) ? cg.fundedBy : [gKey];
         const drained = {};
         fundedBy.forEach((b) => {
           const keep = Math.max(0, Number(cg.residualByBucket?.[b]) || 0);
           if (b === "fm")  { const next = Math.min(fm, keep);  drained.fm  = fm - next;  fm  = next; }
           if (b === "car") { const next = Math.min(car, keep); drained.car = car - next; car = next; }
           if (b === "cas") { const next = Math.min(cas, keep); drained.cas = cas - next; cas = next; }
+          if (extraAcc[b] !== undefined) { const next = Math.min(extraAcc[b], keep); drained[b] = extraAcc[b] - next; extraAcc[b] = next; }
         });
         completedEvents.push({ key: gKey, ym: curYm, fundedBy, drained, reallocateTo: cg.reallocateTo || null });
       }
@@ -328,14 +339,19 @@ export function runPlanWithRegimes(regimes, realOverrides = null) {
   if (!regimes || regimes.length === 0) return null;
   const sorted = [...regimes].sort((a, b) => a.fromMonth - b.fromMonth);
 
-  const MONTHS = 417;
   const pStartYear = sorted[0]?.planStartYear ?? PLAN_START_YEAR;
   const pStartMonth = sorted[0]?.planStartMonth ?? PLAN_START_MONTH;
+  const rBirthYear = Number(sorted[0]?.birthYear) || 0;
+  const rHorizonAge = Number(sorted[0]?.horizonAge) || 67;
+  const MONTHS = rBirthYear > 0
+    ? Math.max(120, Math.min(720, (rBirthYear + rHorizonAge - pStartYear) * 12 + (12 - pStartMonth + 1)))
+    : 417;
   const startOffset = pStartYear * 12 + (pStartMonth - 1);
   const defaultApr26 = pStartYear === 2026 && pStartMonth === 4;
 
   let fm = 0, car = 0, cas = 0, sp = 0, crypto = 0;
   let base_sal = sorted[0].sal;
+  let prevFase = 1;
   let regimeIdx = 0;
   const cgMap = (sorted[0]?.completedGoals && typeof sorted[0].completedGoals === "object") ? sorted[0].completedGoals : {};
   const monthly = [];
@@ -475,9 +491,9 @@ export function runPlanWithRegimes(regimes, realOverrides = null) {
 
     if (isSub) {
       const sv = svSub;
-      if (fm<fm_t)    afm  += sv*fm_sub;
-      if (car<car_t)  acar += sv*((f3v||f4)?car_sub_hi:car_sub_lo);
-      if (cas<cs_obj) { if(f4) acas+=sv*casa_sub_f4; else if(f3v) acas+=sv*casa_sub_f3; }
+      if (fm<fm_t && !isGoalDone("fm"))    afm  += sv*fm_sub;
+      if (car<car_t && !isGoalDone("car")) acar += sv*((f3v||f4)?car_sub_hi:car_sub_lo);
+      if (cas<cs_obj && !isGoalDone("cas")) { if(f4) acas+=sv*casa_sub_f4; else if(f3v) acas+=sv*casa_sub_f3; }
     }
 
     const validExtraGoals = Array.isArray(extraGoals) ? extraGoals.filter(g => g && Number(g.alvo) > 0) : [];
@@ -488,6 +504,11 @@ export function runPlanWithRegimes(regimes, realOverrides = null) {
       if (extraDone[g.id] === undefined) extraDone[g.id] = null;
       const alvo = Number(g.alvo) || 0;
       const pct = Number(g[pctFaseKey] ?? g.pctMensal ?? 0) || 0;
+      if (isGoalDone(g.id)) {
+        if (!extraDone[g.id]) extraDone[g.id] = m;
+        if (pct > 0) applyReallocForGoal(base * pct, cgMap[g.id]);
+        return;
+      }
       if (extraAcc[g.id] < alvo && pct > 0) {
         const contrib = Math.min(alvo - extraAcc[g.id], base * pct);
         extraAcc[g.id] += contrib;
@@ -986,9 +1007,8 @@ export function calcMaxDrawdown(portfolio_historico) {
   // Recovery: dias estimados para recuperar ao peak
   const current = vals[vals.length-1];
   const peakVal = vals[ddStart];
-  const avgDailyReturn = meanR > 0 ? meanR : 0.001;
-  const daysToRecovery = current < peakVal && avgDailyReturn > 0
-    ? Math.round(Math.log(peakVal/current) / Math.log(1+avgDailyReturn))
+  const daysToRecovery = current < peakVal
+    ? (meanR > 0 ? Math.round(Math.log(peakVal/current) / Math.log(1+meanR)) : null)
     : 0;
 
   return {
@@ -1064,7 +1084,8 @@ export function calcInflationAdjusted(plan, inflationData = null) {
   // Série anual (1 ponto por ano) com valor nominal e valor real (poder de compra de hoje).
   const yearlySeries = [];
   const lastMonth = plan.monthly.length;
-  for (let yr = 1; yr <= 34; yr++) {
+  const totalYears = Math.ceil(lastMonth / 12);
+  for (let yr = 1; yr <= totalYears; yr++) {
     const idx = Math.min(yr*12, lastMonth) - 1;
     const row = plan.monthly[idx];
     if (!row) continue;
@@ -1594,7 +1615,7 @@ function taxaEfetivaFiscal(categoria, dias) {
   const anos = dias / 365;
   if (anos >= 8) return 0.196;
   if (anos >= 5) return 0.224;
-  if (anos >= 2) return 0.252;
+  if (anos > 2) return 0.252;
   return 0.28;
 }
 
@@ -2159,7 +2180,7 @@ export function calcSequenceRisk(baseCfg) {
   }
 
   const spEarlyShock = runWithShock(1);
-  const spLateShock = runWithShock(MONTHS - badYears*12);
+  const spLateShock = runWithShock(MONTHS - badYears*12 + 1);
   const spNoShock = (() => {
     const cfg = baseCfg;
     const monthlyRet = Math.pow(1 + cfg.sp_ret, 1/12) - 1;

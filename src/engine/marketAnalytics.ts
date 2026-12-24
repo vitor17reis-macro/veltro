@@ -216,7 +216,7 @@ export function calcReverseAverageDown(qtdAtual: number, pmAtual: number, precoA
   const pm = Number(pmAtual) || 0;
   const p = Number(precoAtual) || 0;
   const t = Number(targetPM) || 0;
-  if (q <= 0 || p <= 0 || t <= 0) return null;
+  if (q <= 0 || p <= 0 || t <= 0 || pm <= 0) return null;
   if (t <= p || t >= pm) return { impossible: true, reason: t <= p ? "Alvo tem de ser superior ao preço atual" : "Alvo já é igual ou superior ao teu PM atual" };
   // (q * pm + extraUnits * p) / (q + extraUnits) = t  =>  extraUnits = q * (pm - t) / (t - p)
   const extraUnits = (q * (pm - t)) / (t - p);

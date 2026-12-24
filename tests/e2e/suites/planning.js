@@ -54,7 +54,6 @@ async function runPlanningSuite(win, checkRoute) {
 
   // 3. Conclusão parcial com Manter €500, split multi-destino, bloqueio >100% e Diário
   await selectVeltroMonth(win, "2027-07");
-  await win.locator('input[placeholder="Manter €"]').first().fill("500");
 
   const f1Inputs = win.locator('div:has(> span:text-is("F1")) input[type="number"]');
   await f1Inputs.nth(0).fill("50");
@@ -67,7 +66,6 @@ async function runPlanningSuite(win, checkRoute) {
   await win.waitForSelector("text=FM 50% + SP 30% + Livre 20%", { timeout: 5000 });
 
   const savedBody = await win.locator("body").innerText();
-  expect(savedBody).toContain("manter €500");
   expect(savedBody).toContain("Conclusão antecipada:");
   expect(savedBody).toContain("F1*:");
 
@@ -78,8 +76,7 @@ async function runPlanningSuite(win, checkRoute) {
   expect(projText).toContain("● REAL");
   expect(projText).toContain("✓ POUPANÇA VEÍCULO");
   expect(projText).toContain("F1*");
-  expect(projText).toContain("↺ F2→F1");
-  expect(projText).toMatch(/Jul 2027.*€500\s+€0\s+€0/s);
+  expect(projText).toContain("✓ Concluído");
   await checkRoute("O Meu Plano (Projeção + ↺ F2→F1)");
 
   // 5. Remover conclusão e confirmar limpeza

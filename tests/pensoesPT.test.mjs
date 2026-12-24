@@ -7,6 +7,7 @@ import {
   calcParcelasEstatutarias,
   simularPensaoPortugal,
   calcFireBridgeSimulation,
+  estimarTaxaEfetivaIRS,
 } from "../src/engine/pensoesPT.js";
 
 test("calcIdadePessoalReforma reduz 4 meses por ano acima de 40 com minimo de 60", () => {
@@ -114,3 +115,44 @@ test("calcFireBridgeSimulation calcula transicao FIRE Bridge e alivio de SWR com
   assert.ok(vpw.trajeto.length > 0);
 });
 
+
+test("flexibilizacao com >= 40 anos aos 60 fica isenta de Fator de Sustentabilidade", () => {
+  const flex = simularPensaoPortugal({
+    idadeAtual: 30,
+    idadeInicioDescontos: 19,
+    idadeReforma: 62,
+    salarioBrutoMensal: 2000,
+    aplicarFatorSustentabilidade: true,
+    cenarioAgeingReport: false,
+  });
+  assert.equal(flex.elegivelFlexibilizacao, true);
+  assert.equal(flex.elegivelNaIdade, true);
+  assert.equal(flex.fsAplicado, 1);
+});
+
+test("estimarTaxaEfetivaIRS e progressiva e monotona sem degraus bruscos (OE 2026)", () => {
+  assert.equal(estimarTaxaEfetivaIRS(900), 0);
+  const t1500 = estimarTaxaEfetivaIRS(1500);
+  const t2500 = estimarTaxaEfetivaIRS(2500);
+  const t5000 = estimarTaxaEfetivaIRS(5000);
+  assert.ok(t1500 > 0 && t1500 < t2500 && t2500 < t5000 && t5000 < 0.48);
+});
+
+test("calcFireBridgeSimulation preserva identidade contabilistica anual e VPW actuarial", () => {
+  const sim = calcFireBridgeSimulation({
+    idadeAtual: 30,
+    idadeFIRE: 45,
+    idadeSegSocial: 67,
+    despesaMensalAlvo: 1800,
+    pensaoLiquidaMensal12: 1100,
+    capitalNoFIRE: 600000,
+    retornoReal: 0.05,
+    estrategiaSWR: "vpw",
+    taxaIRS: 0.196,
+  });
+  const y0 = sim.trajeto[0];
+  const y1 = sim.trajeto[1];
+  const expectedNext = Math.max(0, y0.saldoInicial - y0.levantamentoBruto + y0.rendimentoCarteira);
+  assert.ok(Math.abs(y1.saldoInicial - expectedNext) < 1.5);
+  assert.ok(sim.curvaIdades === undefined && sim.capitalNoFIRE === 600000);
+});

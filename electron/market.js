@@ -220,37 +220,39 @@ async function getEurUsdRate() {
 
   eurUsdInFlight = (async () => {
     try {
-      const bRes = await fetchWithTimeout(
-        'https://api.binance.com/api/v3/ticker/price?symbol=EURUSDT',
-        { headers: { 'User-Agent': 'Mozilla/5.0' } },
-        2000
-      );
-      if (bRes.ok) {
-        const bJson = await bRes.json();
-        const bRate = parseFloat(bJson?.price);
-        if (Number.isFinite(bRate) && bRate > 0.5 && bRate < 2.5) {
-          eurUsdCache = { rate: bRate, fetchedAt: Date.now() };
-          return eurUsdCache.rate;
+      try {
+        const bRes = await fetchWithTimeout(
+          'https://api.binance.com/api/v3/ticker/price?symbol=EURUSDT',
+          { headers: { 'User-Agent': 'Mozilla/5.0' } },
+          2000
+        );
+        if (bRes.ok) {
+          const bJson = await bRes.json();
+          const bRate = parseFloat(bJson?.price);
+          if (Number.isFinite(bRate) && bRate > 0.5 && bRate < 2.5) {
+            eurUsdCache = { rate: bRate, fetchedAt: Date.now() };
+            return eurUsdCache.rate;
+          }
         }
-      }
-    } catch {}
+      } catch {}
 
-    try {
-      const url = 'https://query1.finance.yahoo.com/v8/finance/chart/EURUSD=X?interval=1d&range=1d';
-      const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }, 2500);
-      if (res.ok) {
-        const json = await res.json();
-        const rate = json?.chart?.result?.[0]?.meta?.regularMarketPrice;
-        if (Number.isFinite(rate) && rate > 0) {
-          eurUsdCache = { rate, fetchedAt: Date.now() };
+      try {
+        const url = 'https://query1.finance.yahoo.com/v8/finance/chart/EURUSD=X?interval=1d&range=1d';
+        const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }, 2500);
+        if (res.ok) {
+          const json = await res.json();
+          const rate = json?.chart?.result?.[0]?.meta?.regularMarketPrice;
+          if (Number.isFinite(rate) && rate > 0) {
+            eurUsdCache = { rate, fetchedAt: Date.now() };
+          }
         }
+      } catch (e) {
+        console.error('Erro a obter taxa EUR/USD, a usar cache/fallback:', e.message);
       }
-    } catch (e) {
-      console.error('Erro a obter taxa EUR/USD, a usar cache/fallback:', e.message);
+      return eurUsdCache.rate;
     } finally {
       eurUsdInFlight = null;
     }
-    return eurUsdCache.rate;
   })();
 
   return eurUsdInFlight;

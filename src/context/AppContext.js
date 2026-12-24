@@ -240,7 +240,7 @@ export const AppProvider = ({ children }) => {
     // ── Saldos acumulados (stock) a partir dos aportes mensais (flow) ─────────
     // O campo "sp" do último mês é substituído pelo valor de mercado real do ETF,
     // quando disponível no portfólio (em vez da soma simples de aportes).
-    const accumRealData = useMemo_inline(realData, realKeys, sp500MarketValue);
+    const accumRealData = computeInline(realData, realKeys, sp500MarketValue);
 
     // ── Widget na barra de menu do macOS (#37) ────────────────────────────────
     // Sempre que o património líquido acumulado muda, envia o valor formatado
@@ -354,8 +354,10 @@ export const AppProvider = ({ children }) => {
         const merged = { ...base, preferencias: { ...preferencias, ...(base.preferencias || {}), ...novasPrefs } };
         await persistData(merged);
         setRaw(merged);
+        return true;
       } catch (err) {
         console.error("Erro ao guardar preferências:", err);
+        return false;
       }
     };
 
@@ -636,7 +638,7 @@ export const AppProvider = ({ children }) => {
 };
 
 // Helper puro: calcula saldos acumulados a partir de aportes mensais brutos
-function useMemo_inline(realData, realKeys, sp500MarketValue) {
+function computeInline(realData, realKeys, sp500MarketValue) {
   const accum = {};
   realKeys.forEach((k, i) => {
     accum[k] = { ...realData[k] };

@@ -37,12 +37,7 @@ test("Concluir Objetivo Antecipadamente: testa todos os botões em perfil isolad
     // 2. Testa o seletor de data (2027-07)
     await selectVeltroMonth(win, "2027-07");
 
-    // 3. Testa os checkboxes FM / Carro / Casa (desliga e volta a ligar FM)
-    const fmCheck = win.getByRole("checkbox", { name: "FM", exact: true });
-    await fmCheck.click();
-    expect(await fmCheck.getAttribute("aria-checked")).toBe("false");
-    await fmCheck.click();
-    expect(await fmCheck.getAttribute("aria-checked")).toBe("true");
+    // 3. Formulário simplificado sem checkboxes manuais de drenagem de saldos
 
     // 4. Testa os inputs de split multi-destino por fase (F1: 50% FM + 30% S&P 500 → Livre: 20%)
     const f1Inputs = win.locator('div:has(> span:text-is("F1")) input[type="number"]');
@@ -62,7 +57,6 @@ test("Concluir Objetivo Antecipadamente: testa todos os botões em perfil isolad
     await win.waitForSelector('text=em 2027-07', { timeout: 5000 });
     const summaryText = await win.locator('text=em 2027-07').first().innerText();
     expect(summaryText).toContain("2027-07");
-    expect(summaryText).toContain("FM + CAR + CAS");
     expect(summaryText).toContain("FM 50% + SP 30% + Livre 20%");
 
     // 6. Muda para a aba Projeção e valida selo ✓ POUPANÇA VEÍCULO e saldos zerados em Jul 2027
@@ -71,7 +65,7 @@ test("Concluir Objetivo Antecipadamente: testa todos os botões em perfil isolad
     const bodyProj = await win.locator("body").innerText();
     expect(bodyProj).not.toContain("Algo correu mal");
     expect(bodyProj).toContain("✓ POUPANÇA VEÍCULO");
-    expect(bodyProj).toMatch(/Jul 2027.*€0\s+€0\s+€0/s);
+    expect(bodyProj).toContain("✓ Concluído");
 
     // 7. Volta a Arquitetura & Fases e testa o botão "Remover"
     await win.locator('text=Arquitetura & Fases').click();

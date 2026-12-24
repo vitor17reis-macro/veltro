@@ -15,16 +15,17 @@ function mapCategoryToTrackerBucket(catName = '') {
 
 function mapInvestmentToTrackerBucket(catName = '', accName = '', toAccName = '') {
   const combined = `${catName} ${accName} ${toAccName}`.toLowerCase();
-  if (/cripto|crypto|btc|eth/.test(combined)) return 'crypto';
-  if (/carro|ve[ií]culo|auto/.test(combined)) return 'car';
-  if (/casa|im[oó]vel|imobili/.test(combined)) return 'cas';
-  if (/maneio|emerg[eê]ncia|reserva|poupan[cç]a/.test(combined) && !/carro|casa/.test(combined)) return 'fm';
+  if (/cripto|crypto|\bbtc\b|\beth\b/.test(combined)) return 'crypto';
+  if (/carro|ve[ií]culo|\bauto\b/.test(combined)) return 'car';
+  if (/\bcasa\b|im[oó]vel|imobili/.test(combined)) return 'cas';
+  if (/maneio|emerg[eê]ncia|reserva|poupan[cç]a/.test(combined) && !/carro|\bcasa\b/.test(combined)) return 'fm';
   return 'sp';
 }
 
 function computeCashboardAggregates(accounts = [], categories = [], transactions = [], options = {}) {
   const planStartYear = Number(options.planStartYear) || 2026;
-  const planStartMonth = Number(options.planStartMonth) || 4;
+  const rawStartM = Number(options.planStartMonth);
+  const planStartMonth = Number.isInteger(rawStartM) && rawStartM >= 1 && rawStartM <= 12 ? rawStartM : 4;
   const safeAccounts = Array.isArray(accounts) ? accounts : [];
   const safeCategories = Array.isArray(categories) ? categories : [];
   const safeTransactions = Array.isArray(transactions) ? transactions : [];
@@ -77,7 +78,7 @@ function computeCashboardAggregates(accounts = [], categories = [], transactions
     if (planM >= 1 && planM <= 1200) targets.push(ensureBucket(byPlanM, planM));
 
     for (const b of targets) {
-      b.txCount += 1;
+      if (tx.type !== 'transfer') b.txCount += 1;
       if (tx.type === 'income') {
         b.sal_real = r2(b.sal_real + amt);
       } else if (tx.type === 'expense') {

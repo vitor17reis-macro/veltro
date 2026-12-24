@@ -8,5 +8,5 @@ import type { Account } from "@/lib/types"
 export function emergencyCoveredBalance(accounts: Account[]): number {
   return accounts
     .filter(a => a.type === "checking" || a.type === "cash" || a.type === "savings")
-    .reduce((s, a) => s + a.balance, 0)
+    .reduce((s, a) => s + (Number(a.balance) || 0), 0)
 }

@@ -157,3 +157,55 @@ test("realocacao para sp aumenta aporte mensal em S&P 500 apos conclusao", () =>
   assert.equal(aug27.fase, 2);
   assert.equal(aug27.faseDrop, null);
 });
+
+test("conclusao com fundedBy: [] nao zera saldos artificialmente, bloqueia subsidios no objetivo concluido e permite avancar de fase", () => {
+  const resPlan = runPlan({
+    ...BASE_MOCK_CFG,
+    completedGoals: {
+      car: {
+        ym: "2027-07",
+        fundedBy: [],
+        residualByBucket: {},
+        reallocateSplitByPhase: { F2: { fm: 0, sp: 100, cas: 0, car: 0 } },
+      },
+    },
+  });
+  const jul27 = resPlan.monthly.find(r => r.yr === 2027 && r.mo === 7);
+  const dec27 = resPlan.monthly.find(r => r.yr === 2027 && r.mo === 12);
+  assert.ok(jul27.fm > 0, "FM nao deve ser zerado quando fundedBy e []");
+  assert.ok(jul27.cas > 0, "Casa nao deve ser zerada quando fundedBy e []");
+  assert.equal(dec27.acar, 0, "Mes de subsidio (Dez) nao deve adicionar aporte ao carro ja concluido");
+  const afterFmFull = resPlan.monthly.find(r => r.yr >= 2028 && r.fm >= BASE_MOCK_CFG.fm_t);
+  assert.ok(afterFmFull, "FM deve eventualmente atingir a meta");
+  const nextMonth = resPlan.monthly.find(r => r.m === afterFmFull.m + 1);
+  assert.equal(nextMonth.fase, 4, "Com FM completo e Carro concluido antecipadamente, deve avancar para Fase 4");
+});
+
+test("conclusao antecipada de extraGoal trava aportes e realoca % libertado para S&P 500", () => {
+  const extraGoals = [
+    { id: "viagem_e2e", nome: "Viagem", alvo: 10000, init: 0, pctMensal: 0.10 },
+  ];
+  const basePlan = runPlan({ ...BASE_MOCK_CFG, extraGoals });
+  const donePlan = runPlan({
+    ...BASE_MOCK_CFG,
+    extraGoals,
+    completedGoals: {
+      viagem_e2e: {
+        ym: "2027-07",
+        fundedBy: [],
+        reallocateSplitByPhase: {
+          F1: { fm: 0, sp: 100, cas: 0, car: 0 },
+          F2: { fm: 0, sp: 100, cas: 0, car: 0 },
+          F3: { fm: 0, sp: 100, cas: 0, car: 0 },
+          F4: { fm: 0, sp: 100, cas: 0, car: 0 },
+        },
+      },
+    },
+  });
+  const jul27 = donePlan.monthly.find(r => r.yr === 2027 && r.mo === 7);
+  const aug27Base = basePlan.monthly.find(r => r.yr === 2027 && r.mo === 8);
+  const aug27Done = donePlan.monthly.find(r => r.yr === 2027 && r.mo === 8);
+  assert.ok(jul27.completedEvents?.some(e => e.key === "viagem_e2e"));
+  assert.equal(aug27Done.aextra, 0);
+  assert.ok(aug27Done.asp > aug27Base.asp);
+});

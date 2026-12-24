@@ -14,7 +14,6 @@ import {
 import VeltroTabs from "../components/VeltroTabs";
 import DarkDropdown from "../components/DarkDropdown";
 import VeltroMonthPicker from "../components/VeltroMonthPicker";
-import VeltroCheckbox from "../components/VeltroCheckbox";
 import { RegimeHistoryPanel, DecisionJournalCard } from "../components/PlanningPanels";
 import { T as THEME } from "../theme";
 import { ff, ff2, fmt, pp, f3, mLabel, runPlan, MO, idadeNoMes } from "../engine";
@@ -224,16 +223,39 @@ export default function Planning() {
       ? planConfig.completedGoals
       : {}
   ));
+  const concludableGoals = useMemo(() => {
+    const list = [];
+    if ((Number(car_t) || 0) > 0) {
+      list.push({ value: "car", label: goalLabels.car?.nome || "Poupança Veículo", icon: goalLabels.car?.icon || "🚗" });
+    }
+    if ((Number(casa_v) || 0) > 0) {
+      list.push({ value: "cas", label: goalLabels.cas?.nome || "Entrada Imóvel", icon: goalLabels.cas?.icon || "🏡" });
+    }
+    (Array.isArray(extraGoals) ? extraGoals : []).forEach((eg) => {
+      if (eg?.id && (Number(eg.alvo) || 0) > 0) {
+        list.push({ value: eg.id, label: eg.nome || eg.id, icon: eg.icon || "🎯" });
+      }
+    });
+    if (list.length === 0) {
+      list.push({ value: "car", label: goalLabels.car?.nome || "Poupança Veículo", icon: "🚗" });
+    }
+    return list;
+  }, [car_t, casa_v, goalLabels, extraGoals]);
+
   const [cgDraftKey, setCgDraftKey] = useState("car");
   const [cgDraftYm, setCgDraftYm] = useState("2027-07");
-  const [cgDraftFunded, setCgDraftFunded] = useState({ fm: true, car: true, cas: true });
-  const [cgDraftResidual, setCgDraftResidual] = useState({ fm: 0, car: 0, cas: 0 });
   const [cgDraftSplitByPhase, setCgDraftSplitByPhase] = useState({
     F1: { fm: 0, sp: 0, cas: 0, car: 0 },
     F2: { fm: 0, sp: 0, cas: 0, car: 0 },
     F3: { fm: 0, sp: 0, cas: 0, car: 0 },
     F4: { fm: 0, sp: 0, cas: 0, car: 0 },
   });
+
+  useEffect(() => {
+    if (!concludableGoals.some(g => g.value === cgDraftKey) && concludableGoals[0]) {
+      setCgDraftKey(concludableGoals[0].value);
+    }
+  }, [concludableGoals, cgDraftKey]);
 
   useEffect(() => {
     if (planConfig?.completedGoals && typeof planConfig.completedGoals === "object") {
@@ -243,38 +265,35 @@ export default function Planning() {
 
   const hasSplitOverflow = Array.from({ length: numFases }, (_, i) => `F${i + 1}`).some((fk) => {
     const row = cgDraftSplitByPhase[fk] || {};
-    const sum = (Number(row.fm) || 0) + (Number(row.sp) || 0) + (Number(row.cas) || 0) + (Number(row.car) || 0);
+    const sum = ["fm", "sp", "cas", "car"].reduce((acc, dk) => acc + (dk === cgDraftKey ? 0 : (Number(row[dk]) || 0)), 0);
     return sum > 100;
   });
 
   const handleSaveCompletedGoal = () => {
-    const fundedBy = Object.entries(cgDraftFunded).filter(([, on]) => on).map(([k]) => k);
-    if (!/^\d{4}-\d{2}$/.test(cgDraftYm) || fundedBy.length === 0 || hasSplitOverflow) return;
+    if (!/^\d{4}-\d{2}$/.test(cgDraftYm) || hasSplitOverflow) return;
+    const cleanSplit = {};
+    Array.from({ length: numFases }, (_, i) => `F${i + 1}`).forEach((fk) => {
+      const row = { ...(cgDraftSplitByPhase[fk] || {}) };
+      row[cgDraftKey] = 0;
+      cleanSplit[fk] = row;
+    });
     const next = {
       ...completedGoals,
       [cgDraftKey]: {
         ym: cgDraftYm,
-        fundedBy,
-        residualByBucket: {
-          fm: Math.max(0, Number(cgDraftResidual.fm) || 0),
-          car: Math.max(0, Number(cgDraftResidual.car) || 0),
-          cas: Math.max(0, Number(cgDraftResidual.cas) || 0),
-        },
-        reallocateSplitByPhase: JSON.parse(JSON.stringify(cgDraftSplitByPhase)),
+        fundedBy: [],
+        residualByBucket: {},
+        reallocateSplitByPhase: cleanSplit,
       },
     };
     setCompletedGoals(next);
-    const goalNome = goalLabels[cgDraftKey]?.nome || cgDraftKey;
-    const fundedDesc = fundedBy.map((x) => {
-      const keep = Math.max(0, Number(cgDraftResidual[x]) || 0);
-      return keep > 0 ? `${x.toUpperCase()} (manter €${keep})` : x.toUpperCase();
-    }).join(" + ");
+    const goalNome = concludableGoals.find(g => g.value === cgDraftKey)?.label || goalLabels[cgDraftKey]?.nome || cgDraftKey;
     const splitDesc = Array.from({ length: numFases }, (_, i) => `F${i + 1}`).map((fk) => {
-      const row = cgDraftSplitByPhase[fk] || {};
+      const row = cleanSplit[fk] || {};
       const parts = [["fm", "FM"], ["sp", "SP"], ["cas", "CAS"], ["car", "CAR"]]
-        .filter(([dk]) => (Number(row[dk]) || 0) > 0)
+        .filter(([dk]) => dk !== cgDraftKey && (Number(row[dk]) || 0) > 0)
         .map(([dk, lbl]) => `${lbl} ${Number(row[dk])}%`);
-      const used = ["fm", "sp", "cas", "car"].reduce((s, dk) => s + (Number(row[dk]) || 0), 0);
+      const used = ["fm", "sp", "cas", "car"].reduce((s, dk) => s + (dk === cgDraftKey ? 0 : (Number(row[dk]) || 0)), 0);
       if (used < 100) parts.push(`Livre ${100 - used}%`);
       return `${fk}*: ${parts.join(" + ")}`;
     }).join(" · ");
@@ -283,8 +302,8 @@ export default function Planning() {
       date: new Date().toISOString().slice(0, 10),
       type: "decision",
       title: `Conclusão antecipada: ${goalNome} (${cgDraftYm})`,
-      note: `Financiado por ${fundedDesc}. Fases reconfiguradas (F*): ${splitDesc}.`,
-      changes: [{ field: `completedGoals.${cgDraftKey}`, from: "ativo", to: `concluído em ${cgDraftYm}` }],
+      note: `Conclusão registada (${cgDraftYm}; saldos reais refletidos via Movimentos). Fases reconfiguradas (F*): ${splitDesc}.`,
+      changes: [{ field: `completedGoals.${cgDraftKey}`, from: "ativo", to: `concluído (${cgDraftYm})` }],
     };
     const nextLog = [entry, ...(Array.isArray(decisionLog) ? decisionLog : [])];
     if (savePlanConfig) savePlanConfig({ ...(planConfig || {}), completedGoals: next, decisionLog: nextLog });
@@ -1382,98 +1401,120 @@ export default function Planning() {
             </Card>
           </div>
 
-          <Card style={{ padding: 20 }}>
-            <div className="sec-title" style={{ marginBottom: 6 }}>🎯 Concluir Objetivo Antecipadamente & Realocar %</div>
-            <div style={{ fontSize: 11, color: cSub, marginBottom: 14 }}>
-              Marca um objetivo como concluído numa data específica, indica quais saldos foram usados (ficam a €0 nesse mês) e para onde vai o % libertado. O motor reavalia a fase automaticamente.
-            </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: Object.keys(completedGoals).length > 0 ? 14 : 0 }}>
-              <DarkDropdown
-                value={cgDraftKey}
-                onChange={val => setCgDraftKey(val)}
-                options={[
-                  { value: "car", label: goalLabels.car.nome },
-                  { value: "fm", label: goalLabels.fm.nome },
-                  { value: "cas", label: goalLabels.cas.nome },
-                ]}
-                buttonStyle={{ padding: "7px 11px", fontSize: 11, minWidth: 156 }}
-              />
-              <VeltroMonthPicker
-                value={cgDraftYm}
-                onChange={val => setCgDraftYm(val)}
-                ariaLabel="Mês de conclusão antecipada"
-              />
-              <div style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 11, color: cSub, flexWrap: "wrap" }}>
-                <span>Usa:</span>
-                {[["fm", "FM"], ["car", "Carro"], ["cas", "Casa"]].map(([k, lbl]) => (
-                  <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                    <VeltroCheckbox
-                      checked={!!cgDraftFunded[k]}
-                      onChange={checked => setCgDraftFunded(prev => ({ ...prev, [k]: checked }))}
-                      label={lbl}
-                    />
-                    {cgDraftFunded[k] && (
-                      <input
-                        type="number"
-                        min={0}
-                        step={50}
-                        placeholder="Manter €"
-                        title={`Saldo residual a manter em ${lbl} (€)`}
-                        value={cgDraftResidual[k] || ""}
-                        onChange={e => setCgDraftResidual(prev => ({ ...prev, [k]: Math.max(0, Number(e.target.value) || 0) }))}
-                        style={{ width: 66, background: T.bgInput, color: cText, border: `1px solid ${T.border}`, borderRadius: T.radiusSm || 6, padding: "4px 6px", fontSize: 10, textAlign: "right" }}
-                      />
-                    )}
-                  </span>
-                ))}
+          <Card style={{ padding: 22 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap", marginBottom: 16 }}>
+              <div style={{ minWidth: 220, flex: 1 }}>
+                <div className="sec-title" style={{ marginBottom: 4 }}>🎯 Concluir Objetivo Antecipadamente & Realocar %</div>
+                <div style={{ fontSize: 11, color: cSub, lineHeight: 1.5 }}>
+                  Marca um objetivo concluído numa data específica e escolhe para onde vai o % mensal libertado. Os saldos de sobra das contas são atualizados automaticamente pelos teus movimentos reais em Movimentos.
+                </div>
               </div>
               <button
+                type="button"
                 className="tab-btn cyan on"
                 disabled={hasSplitOverflow}
-                style={{ padding: "6px 12px", fontSize: 10, opacity: hasSplitOverflow ? 0.45 : 1, cursor: hasSplitOverflow ? "not-allowed" : "pointer" }}
+                style={{ padding: "9px 16px", fontSize: 11, fontWeight: 800, whiteSpace: "nowrap", opacity: hasSplitOverflow ? 0.45 : 1, cursor: hasSplitOverflow ? "not-allowed" : "pointer" }}
                 onClick={handleSaveCompletedGoal}
               >
                 Registar Conclusão
               </button>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 12px", borderRadius: 8, background: "rgba(255,255,255,0.03)", border: `1px solid ${T.border}`, marginBottom: Object.keys(completedGoals).length > 0 ? 12 : 0 }}>
-              <span style={{ fontSize: 10, color: cSub, fontWeight: 700, textTransform: "uppercase" }}>Distribuir % libertado por fase (o restante fica como Livre):</span>
+
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "flex-end", marginBottom: 16 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 200 }}>
+                <span style={{ fontSize: 10, fontWeight: 700, color: cSub, textTransform: "uppercase", letterSpacing: "0.06em" }}>Objetivo a Concluir</span>
+                <DarkDropdown
+                  value={cgDraftKey}
+                  onChange={val => setCgDraftKey(val)}
+                  options={concludableGoals.map(g => ({ value: g.value, label: g.label }))}
+                  buttonStyle={{ padding: "8px 12px", fontSize: 12, minWidth: 200 }}
+                />
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                <span style={{ fontSize: 10, fontWeight: 700, color: cSub, textTransform: "uppercase", letterSpacing: "0.06em" }}>Mês de Conclusão</span>
+                <VeltroMonthPicker
+                  value={cgDraftYm}
+                  onChange={val => setCgDraftYm(val)}
+                  ariaLabel="Mês de conclusão antecipada"
+                />
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "14px 16px", borderRadius: 12, background: "rgba(255,255,255,0.025)", border: `1px solid ${T.border}`, marginBottom: Object.keys(completedGoals).length > 0 ? 14 : 0 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                <span style={{ fontSize: 10, color: cSub, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                  Distribuir % libertado por fase (o restante fica como Livre)
+                </span>
+                <span style={{ fontSize: 10, color: T.textMuted }}>
+                  Fundo de Maneio é a Fase 1 do plano e pode receber realocação
+                </span>
+              </div>
               {Array.from({ length: numFases }, (_, i) => `F${i + 1}`).map((fk) => {
                 const row = cgDraftSplitByPhase[fk] || { fm: 0, sp: 0, cas: 0, car: 0 };
-                const sum = (Number(row.fm) || 0) + (Number(row.sp) || 0) + (Number(row.cas) || 0) + (Number(row.car) || 0);
+                const destCols = [["fm", "FM"], ["sp", "S&P 500"], ["cas", "Casa"], ["car", "Carro"]].filter(([dk]) => dk !== cgDraftKey);
+                const sum = destCols.reduce((acc, [dk]) => acc + (Number(row[dk]) || 0), 0);
                 const livrePct = Math.max(0, 100 - sum);
                 return (
-                  <div key={fk} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 11, color: cText }}>
-                    <span style={{ fontWeight: 800, color: cViolet, minWidth: 24 }}>{fk}</span>
-                    {[["fm", "FM"], ["sp", "S&P 500"], ["cas", "Casa"], ["car", "Carro"]].map(([dk, dlbl]) => (
-                      <label key={dk} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 10, color: cSub }}>
-                        <span>{dlbl}</span>
-                        <input
-                          type="number"
-                          min={0}
-                          max={100}
-                          step={5}
-                          value={row[dk] ?? 0}
-                          onChange={e => {
-                            const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
-                            setCgDraftSplitByPhase(prev => ({
-                              ...prev,
-                              [fk]: { ...(prev[fk] || {}), [dk]: val },
-                            }));
-                          }}
-                          style={{ width: 48, background: "rgba(255,255,255,0.06)", color: cText, border: `1px solid ${T.border}`, borderRadius: 6, padding: "3px 5px", fontSize: 10, textAlign: "right" }}
-                        />
-                        <span>%</span>
+                  <div
+                    key={fk}
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: `42px repeat(${destCols.length}, minmax(110px, 1fr)) minmax(105px, auto)`,
+                      alignItems: "center",
+                      gap: 10,
+                      padding: "8px 10px",
+                      borderRadius: 8,
+                      background: "rgba(255,255,255,0.02)",
+                      border: `1px solid ${sum > 100 ? `${cRose}50` : "rgba(255,255,255,0.05)"}`,
+                      fontSize: 11,
+                      color: cText,
+                    }}
+                  >
+                    <span style={{ fontWeight: 800, color: cViolet, fontSize: 12 }}>{fk}</span>
+                    {destCols.map(([dk, dlbl]) => (
+                      <label key={dk} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, fontSize: 11, color: cSub, background: "rgba(255,255,255,0.03)", border: `1px solid ${T.border}`, borderRadius: 8, padding: "4px 8px" }}>
+                        <span style={{ whiteSpace: "nowrap", fontWeight: 600 }}>{dlbl}</span>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            step={5}
+                            value={row[dk] ?? 0}
+                            onChange={e => {
+                              const val = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                              setCgDraftSplitByPhase(prev => ({
+                                ...prev,
+                                [fk]: { ...(prev[fk] || {}), [dk]: val },
+                              }));
+                            }}
+                            style={{ width: 42, background: "transparent", color: cText, border: "none", outline: "none", fontSize: 11, fontWeight: 700, textAlign: "right" }}
+                          />
+                          <span style={{ fontSize: 10, color: T.textMuted }}>%</span>
+                        </span>
                       </label>
                     ))}
-                    <span style={{ fontSize: 10, fontWeight: 700, color: sum > 100 ? cRose : cCyan, marginLeft: 4 }}>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: sum > 100 ? cRose : cCyan,
+                        textAlign: "right",
+                        whiteSpace: "nowrap",
+                        padding: "4px 8px",
+                        borderRadius: 6,
+                        background: sum > 100 ? `${cRose}14` : `${cCyan}12`,
+                      }}
+                    >
                       {sum > 100 ? `Excede 100% (${sum}%)` : `Livre: ${livrePct}%`}
                     </span>
                   </div>
                 );
               })}
             </div>
+
             {Object.entries(completedGoals).map(([k, cg]) => {
+              const resolvedName = concludableGoals.find(g => g.value === k)?.label || goalLabels[k]?.nome || k;
               const phaseSummary = cg.reallocateSplitByPhase
                 ? Array.from({ length: numFases }, (_, i) => `F${i + 1}`).map((fk) => {
                     const row = cg.reallocateSplitByPhase[fk] || {};
@@ -1491,15 +1532,15 @@ export default function Planning() {
                       .join(" · ")
                   : `→ ${(cg.reallocateTo || "none").toUpperCase()}`;
               return (
-                <div key={k} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", borderRadius: 8, background: "rgba(0,245,212,0.06)", border: "1px solid rgba(0,245,212,0.2)", marginTop: 6, fontSize: 11 }}>
-                  <div>
-                    <strong style={{ color: cCyan }}>✓ {goalLabels[k]?.nome || k}</strong>
-                    <span style={{ color: cSub }}> · em {cg.ym} · financiado por {(cg.fundedBy || []).map(x => {
+                <div key={k} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 14px", borderRadius: 10, background: "rgba(0,245,212,0.06)", border: "1px solid rgba(0,245,212,0.22)", marginTop: 8, fontSize: 11 }}>
+                  <div style={{ lineHeight: 1.5 }}>
+                    <strong style={{ color: cCyan }}>✓ {resolvedName}</strong>
+                    <span style={{ color: cSub }}> · em {cg.ym}{(cg.fundedBy || []).length > 0 ? ` · financiado por ${(cg.fundedBy || []).map(x => {
                       const keep = Number(cg.residualByBucket?.[x]) || 0;
                       return keep > 0 ? `${x.toUpperCase()} (manter €${keep})` : x.toUpperCase();
-                    }).join(" + ")} · {phaseSummary}</span>
+                    }).join(" + ")}` : ""} · {phaseSummary}</span>
                   </div>
-                  <button className="tab-btn" style={{ padding: "4px 8px", fontSize: 10 }} onClick={() => handleRemoveCompletedGoal(k)}>
+                  <button type="button" className="tab-btn" style={{ padding: "5px 10px", fontSize: 10 }} onClick={() => handleRemoveCompletedGoal(k)}>
                     Remover
                   </button>
                 </div>
@@ -1818,9 +1859,20 @@ export default function Planning() {
                       </td>
                       <td className="money-blur" style={{ padding: "9px 8px", color: T.green, fontWeight: 700 }}>{isReal ? ff2(realData?.[r.m]?.sal_real ?? r.sal) : ff(r.sal)}</td>
                       <td className="money-blur" style={{ padding: "9px 8px", color: cCyan, fontWeight: 700 }} title={isReal && spMarketReal != null ? `Valor de mercado no fim do mês (investido: ${ff(spInvestedReal)})` : undefined}>{ff(displaySp)}</td>
-                      <td className="money-blur" style={{ padding: "9px 8px", color: fmDonePrev ? cSub : cViolet }}>{fmDonePrev ? "—" : ff(displayFm)}</td>
-                      <td className="money-blur" style={{ padding: "9px 8px", color: carDonePrev ? cSub : cOrange }}>{carDonePrev ? "—" : ff(displayCar)}</td>
-                      <td className="money-blur" style={{ padding: "9px 8px", color: casDonePrev ? cSub : cYellow }}>{casDonePrev ? "—" : ff(displayCas)}</td>
+                      {(() => {
+                        const rowYm = `${r.yr}-${String(r.mo).padStart(2, "0")}`;
+                        const fmDoneEarly = !!(completedGoals?.fm?.ym && rowYm >= completedGoals.fm.ym);
+                        const carDoneEarly = !!(completedGoals?.car?.ym && rowYm >= completedGoals.car.ym);
+                        const casDoneEarly = !!(completedGoals?.cas?.ym && rowYm >= completedGoals.cas.ym);
+                        const doneBadge = <span style={{ color: T.green, fontWeight: 700, fontSize: 10 }}>✓ Concluído</span>;
+                        return (
+                          <>
+                            <td className="money-blur" style={{ padding: "9px 8px", color: fmDonePrev ? cSub : cViolet }}>{fmDoneEarly ? doneBadge : fmDonePrev ? "—" : ff(displayFm)}</td>
+                            <td className="money-blur" style={{ padding: "9px 8px", color: carDonePrev ? cSub : cOrange }}>{carDoneEarly ? doneBadge : carDonePrev ? "—" : ff(displayCar)}</td>
+                            <td className="money-blur" style={{ padding: "9px 8px", color: casDonePrev ? cSub : cYellow }}>{casDoneEarly ? doneBadge : casDonePrev ? "—" : ff(displayCas)}</td>
+                          </>
+                        );
+                      })()}
                       <td className="v-num money-blur" style={{ padding: "9px 8px", color: cText, fontWeight: 800 }}>{ff(displayRich)}</td>
                     </tr>
                   );

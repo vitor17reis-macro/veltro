@@ -24,6 +24,7 @@ import VeltroTabs from "../components/VeltroTabs";
 import { ScoreConcentracao, Alocacao, Rebalanceamento, FIREContributionTable, CoreSatellite, MercadoView } from "./PortfolioPaineis";
 import { RiskPanel, PLDistribution, EfficientFrontierChart, BenchmarkChart, Heatmap } from "./PortfolioCharts";
 import DarkDropdown from "../components/DarkDropdown";
+import useModalA11y from "../hooks/useModalA11y";
 
 function DraggableRow({ id, dragEnabled, dragHandleColor, children }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !dragEnabled });
@@ -56,7 +57,8 @@ export default function Portfolio() {
   const [filtroTxTipo, setFiltroTxTipo] = useState("todos");
   const [filtroTxAtivo, setFiltroTxAtivo] = useState("todos");
   const [pesquisaTx, setPesquisaTx] = useState("");
-  const [alocarPick, setAlocarPick] = useState(null); // { tipo: "crypto"|"trad", valor }
+  const [alocarPick, setAlocarPick] = useState(null);
+  const { dialogProps: alocarDialogProps } = useModalA11y(!!alocarPick, () => setAlocarPick(null)); // { tipo: "crypto"|"trad", valor }
   const [alocarValor, setAlocarValor] = useState(null);
   const [anoFiscal, setAnoFiscal] = useState(new Date().getFullYear());
   const [sort, setSort] = useState("valor");
@@ -171,9 +173,17 @@ export default function Portfolio() {
   const guardarPosicoes = async (novas) => {
     try {
       const dados = await window.electronAPI.loadData();
-      await window.electronAPI.saveData({ ...dados, portfolio_posicoes: novas });
+      const res = await window.electronAPI.saveData({ ...dados, portfolio_posicoes: novas });
+      if (res && res.ok === false) {
+        showToast(res.error || "Erro ao guardar posições", "error");
+        return false;
+      }
       if (onPortfolioUpdate) onPortfolioUpdate(novas);
-    } catch (e) { showToast("Erro ao guardar", "error"); }
+      return true;
+    } catch (e) {
+      showToast("Erro ao guardar", "error");
+      return false;
+    }
   };
 
   const defaultAlvos = useMemo(() => {
@@ -202,7 +212,8 @@ export default function Portfolio() {
     const novas = existe
       ? portfolio_posicoes.map(p => p.id === ativo.id ? ativo : p)
       : [...portfolio_posicoes, ativo];
-    await guardarPosicoes(novas);
+    const ok = await guardarPosicoes(novas);
+    if (!ok) return;
     showToast(existe ? `✓ ${ativo.nome} atualizado` : `✓ ${ativo.nome} adicionado`, "success");
     setModalNovo(false); setModalEditar(null); setAtivoSel(null); setPrefilNovo(null);
   };
@@ -290,6 +301,19 @@ export default function Portfolio() {
   return (
     <PageShell gap={22}>
         <PageHeader eyebrow={`Carteira de Mercado & Alocação · ${posicoes.length} Ativos`} title="PORTFÓLIO" />
+
+        {/* ── 2. SUB-ABAS UNIFORMIZADAS (VeltroTabs) ── */}
+        <VeltroTabs
+          active={vista}
+          onChange={setVista}
+          tabs={[
+            { id: "posicoes",   label: "Posições",          badge: posicoes.length || undefined },
+            { id: "alocacao",   label: "Alocação & Risco" },
+            { id: "mercado",    label: "Radar & Simulador" },
+            { id: "transacoes", label: "Transações",        badge: posicoes.reduce((s, p) => s + (p.transacoes?.length || 0), 0) || undefined },
+            { id: "irs",        label: "Fiscalidade & IRS" },
+          ]}
+        />
 
         {/* ── 1. HERO PATRIMONIAL UNIFICADO + BARRA DE ALOCAÇÃO INTERATIVA ── */}
         <div style={{
@@ -418,18 +442,6 @@ export default function Portfolio() {
           )}
         </div>
 
-        {/* ── 2. SUB-ABAS UNIFORMIZADAS (VeltroTabs) ── */}
-        <VeltroTabs
-          active={vista}
-          onChange={setVista}
-          tabs={[
-            { id: "posicoes",   label: "Posições",          badge: posicoes.length || undefined },
-            { id: "alocacao",   label: "Alocação & Risco" },
-            { id: "mercado",    label: "Radar & Simulador" },
-            { id: "transacoes", label: "Transações",        badge: posicoes.reduce((s, p) => s + (p.transacoes?.length || 0), 0) || undefined },
-            { id: "irs",        label: "Fiscalidade & IRS" },
-          ]}
-        />
 
         {/* ══════════════════════════════════════════════════════════════════
             ABA 1: AS MINHAS POSIÇÕES (TABELA NO TOPO + EVOLUÇÃO + ALOCAÇÃO)
@@ -1117,7 +1129,7 @@ export default function Portfolio() {
                           let imposto = Math.max(0, mv) * 0.28;
                           if (isCrypto) {
                             if (dias >= 365) {
-                              anexo = "Anexo G1 (Isento Art. 10.º n.º 19)";
+                              anexo = "Anexo G1 (Isento Art. 10.º n.º 22 CIRS)";
                               regime = "Isento 0% (>= 365 dias)";
                               imposto = 0;
                             } else {
@@ -1128,7 +1140,7 @@ export default function Portfolio() {
                             const anos = dias / 365.25;
                             if (anos >= 8) { regime = "Lei 31/2024 (19,6% - >= 8 anos)"; imposto = Math.max(0, mv) * 0.196; }
                             else if (anos >= 5) { regime = "Lei 31/2024 (22,4% - 5 a 8 anos)"; imposto = Math.max(0, mv) * 0.224; }
-                            else if (anos >= 2) { regime = "Lei 31/2024 (25,2% - 2 a 5 anos)"; imposto = Math.max(0, mv) * 0.252; }
+                            else if (anos > 2) { regime = "Lei 31/2024 (25,2% - > 2 a 5 anos)"; imposto = Math.max(0, mv) * 0.252; }
                           }
                           linhas.push([
                             anexo, p.ticker, `"${p.nome}"`, p.categoria, q.toFixed(6), `"${regime}"`,
@@ -1163,7 +1175,7 @@ export default function Portfolio() {
                     const anos = dias / 365.25;
                     if (anos >= 8) return { taxa: 0.196, isencao: "30% (≥8a)", label: "19,6%" };
                     if (anos >= 5) return { taxa: 0.224, isencao: "20% (5-8a)", label: "22,4%" };
-                    if (anos >= 2) return { taxa: 0.252, isencao: "10% (2-5a)", label: "25,2%" };
+                    if (anos > 2) return { taxa: 0.252, isencao: "10% (>2-5a)", label: "25,2%" };
                     return { taxa: 0.28, isencao: "0% (<2a)", label: "28,0%" };
                   };
 
@@ -1330,7 +1342,7 @@ export default function Portfolio() {
                             <div style={{ fontSize: 10, fontWeight: 800, color: T.text }}>3. HIFO (Highest In, First Out)</div>
                             <div style={{ fontSize: 10, color: T.cyan, marginTop: 4, fontWeight: 700 }}>Minimização de Ganho</div>
                             <div style={{ fontSize: 10, color: T.textSub, marginTop: 4, lineHeight: 1.4 }}>
-                              Selecionar lotes adquiridos no topo de mercado para minimizar ou gerar menos-valias dedutíveis aos 5 anos seguintes.
+                              Informativo apenas quando deténs o mesmo ativo em corretoras distintas: em Portugal a AT impõe FIFO obrigatório por intermediário (Art. 43.º, n.º 8, al. d) CIRS).
                             </div>
                           </div>
                         </div>
@@ -1343,11 +1355,11 @@ export default function Portfolio() {
                         </div>
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16, fontSize: 11, color: T.textSub, lineHeight: 1.6 }}>
                           <div>
-                            <strong style={{ color: T.text }}>1. Criptoativos (Art. 10.º n.º 19 e 20 CIRS)</strong>
+                            <strong style={{ color: T.text }}>1. Criptoativos (Art. 10.º n.º 22 CIRS · DL n.º 97/2026)</strong>
                             <ul style={{ paddingLeft: 16, margin: "6px 0 0" }}>
                               <li><strong style={{ color: T.green }}>Isenção ≥ 365 dias</strong>: Ganhos na alienação de cripto detido há 1 ano ou mais ficam totalmente isentos de IRS (taxa 0%).</li>
                               <li><strong style={{ color: T.cyan }}>Permutas Crypto-to-Crypto</strong>: Trocar uma criptomoeda por outra (ex: USDC por BTC ou ONDO) não paga imposto imediato; o custo de aquisição e a antiguidade transmitem-se para o novo ativo.</li>
-                              <li><strong>Tributação &lt; 365 dias</strong>: Apenas a venda direta para moeda fiduciária (Euros) com menos de 1 ano paga taxa autónoma de 28% sobre o ganho líquido.</li>
+                              <li><strong>Tributação &lt; 365 dias</strong>: A venda para moeda fiduciária (Euros) com menos de 1 ano paga taxa autónoma de 28% (ou englobamento obrigatório no último escalão de IRS — Art. 72.º, n.º 14 CIRS).</li>
                             </ul>
                           </div>
                           <div>

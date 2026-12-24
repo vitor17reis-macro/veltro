@@ -176,12 +176,12 @@ function guardarDados(dados) {
   // encriptados com algo que não conseguimos re-encriptar correctamente.
   if (encriptado && !cachedKey) {
     console.error('Gravação recusada: dados encriptados sem chave em memória.');
-    return;
+    return false;
   }
 
   if (!dados || typeof dados !== 'object' || Array.isArray(dados)) {
     console.error('Gravação recusada: payload inválido.');
-    return;
+    return false;
   }
 
   let anterior = null;
@@ -433,14 +433,16 @@ async function fetchPrice(ticker, nome = null, opts = {}) {
     const ccMap = await opts.cryptoComparePromise;
     const ccEntry = ccMap?.[symbol]?.[currency] || ccMap?.[rawSymbol]?.[currency];
     if (ccEntry && Number.isFinite(ccEntry.price) && ccEntry.price > 0) {
-      const prevClose = ccEntry.price / (1 + (ccEntry.change24 || 0) / 100);
+      const ccFactor = 1 + (ccEntry.change24 || 0) / 100;
+      const prevClose = ccFactor > 0 ? (ccEntry.price / ccFactor) : ccEntry.price;
       return { price: ccEntry.price, prevClose, change24: ccEntry.change24 || 0, time: Math.floor(Date.now() / 1000), source: 'cryptocompare' };
     }
   }
 
-  // 4) Yahoo Finance (ignorar tickers com colisão conhecida como BLOCK-EUR)
+  // 4) Yahoo Finance (ignorar tickers com colisão conhecida como BLOCK-EUR/BLOCK-USD)
+  let yahooResult = null;
   if (!/^BLOCK-(EUR|USD)$/i.test(ticker)) {
-    const yahooResult = await fetchYahooPrice(ticker);
+    yahooResult = await fetchYahooPrice(ticker);
     if (yahooResult && !isStalePrice(yahooResult.time)) return yahooResult;
   }
 
@@ -675,7 +677,7 @@ async function fetchPriceHistory(ticker, range = '3mo', nome = null) {
   const cfg = RANGE_CONFIG[range] || RANGE_CONFIG['3mo'];
 
   // 1º: mapeamento manual explícito (casos especiais conhecidos)
-  const mappedGeckoId = COINGECKO_MAP[ticker];
+  const mappedGeckoId = getKnownGeckoId(ticker);
   if (mappedGeckoId) {
     const currency = ticker.endsWith('-EUR') ? 'eur' : 'usd';
     return fetchCoinGeckoHistory(mappedGeckoId, currency, cfg.geckoDays);
@@ -770,8 +772,9 @@ async function getInflationDataCached() {
 
   const fresh = await fetchInflationData();
   if (fresh) {
-    dados.inflationData = fresh;
-    guardarDados(dados);
+    const latestDados = lerDados();
+    latestDados.inflationData = fresh;
+    guardarDados(latestDados);
     return fresh;
   }
   return cached || null; // se a busca falhar, usa cache antiga se existir
@@ -908,7 +911,8 @@ app.whenReady().then(() => {
   getInflationDataCached().catch(e => console.error('Erro inflação no arranque:', e.message));
 });
 
-ipcMain.on('update-tray', (_, info) => {
+ipcMain.on('update-tray', (event, info) => {
+  try { assertTrustedSender(event); } catch { return; }
   if (tray) tray.setContextMenu(buildTrayMenu(info));
 });
 
@@ -922,7 +926,8 @@ ipcMain.handle('save-data', async (event, dados) => {
     console.error('Gravação recusada: payload inválido.');
     return { ok: false, error: 'Payload inválido' };
   }
-  guardarDados(dados);
+  const saved = guardarDados(dados);
+  if (saved === false) return { ok: false, error: 'Gravação recusada (sessão bloqueada ou payload inválido)' };
   return { ok: true };
 });
 
@@ -995,29 +1000,51 @@ async function refreshPricesLogic() {
     })
   );
 
+  const priceById = new Map();
+  const priceByTicker = new Map();
   const failedTickers = [];
+  const nowIso = new Date().toISOString();
   results.forEach((result, i) => {
     const pos = posicoes[i];
-    if (result) {
-      pos.precoAnterior = pos.precoActual;
-      pos.precoActual   = result.price;
-      pos.change24      = result.change24;
-      pos.priceSource   = result.source || null;
-      pos.priceUpdatedAt = new Date().toISOString();
-      if (result.geckoId && !pos.geckoId) pos.geckoId = result.geckoId;
+    if (result && pos) {
+      const patch = {
+        precoActual: result.price,
+        change24: result.change24,
+        priceSource: result.source || null,
+        priceUpdatedAt: nowIso,
+        geckoId: result.geckoId || pos.geckoId || null,
+      };
+      if (pos.id != null) priceById.set(String(pos.id), patch);
+      if (pos.ticker) priceByTicker.set(String(pos.ticker).toUpperCase(), patch);
       updated++;
     } else if (pos?.ticker) {
       failedTickers.push(pos.ticker);
     }
   });
 
-  dados.portfolio_posicoes = posicoes;
-  dados.quotes_last_update = new Date().toISOString();
+  // Re-ler dados frescos antes de gravar para nunca perder ativos/alterações feitos durante o refresh
+  const latestDados = lerDados();
+  const latestPosicoes = Array.isArray(latestDados.portfolio_posicoes) ? latestDados.portfolio_posicoes : [];
+  latestPosicoes.forEach((pos) => {
+    const patch = (pos.id != null && priceById.get(String(pos.id)))
+      || (pos.ticker && priceByTicker.get(String(pos.ticker).toUpperCase()));
+    if (patch) {
+      pos.precoAnterior = pos.precoActual;
+      pos.precoActual   = patch.precoActual;
+      pos.change24      = patch.change24;
+      pos.priceSource   = patch.priceSource;
+      pos.priceUpdatedAt = patch.priceUpdatedAt;
+      if (patch.geckoId && !pos.geckoId) pos.geckoId = patch.geckoId;
+    }
+  });
+
+  latestDados.portfolio_posicoes = latestPosicoes;
+  latestDados.quotes_last_update = nowIso;
 
   // Snapshot histórico — guarda valor total do dia
-  const valorTotal = posicoes.reduce((s, p) => s + (p.precoActual || 0) * (p.quantidade || 0), 0);
-  const hoje = new Date().toISOString().slice(0, 10);
-  const historico = dados.portfolio_historico || [];
+  const valorTotal = latestPosicoes.reduce((s, p) => s + (p.precoActual || 0) * (p.quantidade || 0), 0);
+  const hoje = nowIso.slice(0, 10);
+  const historico = latestDados.portfolio_historico || [];
   const ultimoIdx = historico.findIndex(h => h.data === hoje);
   if (ultimoIdx >= 0) {
     historico[ultimoIdx].valor = Math.round(valorTotal);
@@ -1025,9 +1052,9 @@ async function refreshPricesLogic() {
     historico.push({ data: hoje, valor: Math.round(valorTotal) });
   }
   // Manter apenas os últimos 365 dias
-  dados.portfolio_historico = historico.slice(-365);
+  latestDados.portfolio_historico = historico.slice(-365);
 
-  guardarDados(dados);
+  guardarDados(latestDados);
   const durationMs = Date.now() - startedAt;
   return { ok: true, updated, total: posicoes.length, durationMs, failedTickers };
 }
@@ -1345,7 +1372,8 @@ ipcMain.handle('export-pdf', async (event) => {
 ipcMain.handle('export-encrypted-backup', async (event) => {
   assertTrustedSender(event);
   try {
-    const encPath = path.join(os.homedir(), '.cashboard', 'cashboard.db.enc');
+    try { syncEncryptedSqlite(); } catch {}
+    const encPath = CASHBOARD_ENC_PATH;
     if (!fs.existsSync(encPath)) {
       return { ok: false, error: 'Base de dados encriptada não encontrada' };
     }
@@ -1433,7 +1461,12 @@ function closeSharedSqliteDb() {
 function cleanupTempSqlite() {
   closeSharedSqliteDb();
   initializedPortfolioHistoryPaths.clear();
-  try { syncEncryptedSqlite(); } catch {}
+  try {
+    syncEncryptedSqlite();
+  } catch (e) {
+    console.error('Erro ao sincronizar SQLite encriptado antes de limpar ficheiro temporário:', e.message);
+    return;
+  }
   try {
     if (unlockedSqliteTmpPath) {
       for (const suffix of ['', '-wal', '-shm']) {
@@ -1761,7 +1794,7 @@ ipcMain.handle('cashboard-add-tx', async (event, tx) => {
         stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance - ?, 2) WHERE id = ?', params: [amt, accId] });
       }
     }
-    if (toAccId && amt !== 0) {
+    if (toAccId && amt !== 0 && type !== 'income' && toAccId !== accId) {
       stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?', params: [amt, toAccId] });
     }
     sqliteRunTx(stmts);
@@ -1834,7 +1867,7 @@ ipcMain.handle('cashboard-update-tx', async (event, tx) => {
         stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?', params: [oldAmt, old.account_id] });
       }
     }
-    if (old.to_account_id && oldAmt !== 0) {
+    if (old.to_account_id && oldAmt !== 0 && old.type !== 'income' && old.to_account_id !== old.account_id) {
       stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance - ?, 2) WHERE id = ?', params: [oldAmt, old.to_account_id] });
     }
     // Atualizar linha
@@ -1868,7 +1901,7 @@ ipcMain.handle('cashboard-update-tx', async (event, tx) => {
         stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance - ?, 2) WHERE id = ?', params: [newAmt, accId] });
       }
     }
-    if (toAccId && newAmt !== 0) {
+    if (toAccId && newAmt !== 0 && type !== 'income' && toAccId !== accId) {
       stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?', params: [newAmt, toAccId] });
     }
     sqliteRunTx(stmts);
@@ -1957,11 +1990,19 @@ ipcMain.handle('cashboard-save-rule', async (event, r) => {
   try {
     const id = r.id || crypto.randomUUID();
     const userId = '00000000-0000-0000-0000-000000000000';
-    sqliteRunTx([{
-      sql: `INSERT OR REPLACE INTO rules (id, user_id, name, condition_field, condition_operator, condition_value, action_type, action_value, is_active)
-            VALUES (?, ?, ?, 'description', 'contains', ?, 'category', ?, 1)`,
-      params: [id, userId, r.name || 'Regra', r.keyword ?? null, r.categoryId ?? null],
-    }]);
+    const existingRule = r.id ? sqliteQueryJson('SELECT id FROM rules WHERE id = ?', [r.id])[0] : null;
+    if (existingRule) {
+      sqliteRunTx([{
+        sql: `UPDATE rules SET name = ?, condition_value = ?, action_value = ? WHERE id = ?`,
+        params: [r.name || 'Regra', r.keyword ?? null, r.categoryId ?? null, id],
+      }]);
+    } else {
+      sqliteRunTx([{
+        sql: `INSERT INTO rules (id, user_id, name, condition_field, condition_operator, condition_value, action_type, action_value, is_active)
+              VALUES (?, ?, ?, 'description', 'contains', ?, 'category', ?, 1)`,
+        params: [id, userId, r.name || 'Regra', r.keyword ?? null, r.categoryId ?? null],
+      }]);
+    }
     notifyCashboardChange();
     return { ok: true, id };
   } catch (e) {

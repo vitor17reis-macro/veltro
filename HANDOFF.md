@@ -1,3 +1,34 @@
+Última atualização: 2026-12-24 (Auditoria Completa de Lógica, Bugfixes, Reconstrução Reforma & FIRE e Regra Sub-Abas)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-24 — Auditoria Lógica, Bugfixes & Reforma & FIRE v2)
+
+## 1. BUGS CORRIGIDOS (AUDITORIA COMPLETA)
+- **Cotações & Mercado (`electron.js`, `electron/market.js`):**
+  - Corrigido `ReferenceError: yahooResult is not defined` em `fetchPrice()` quando `BLOCK-EUR`/`BLOCK-USD` saltava o bloco Yahoo Finance ou todas as fontes cripto falhavam.
+  - Corrigido leak permanente de `eurUsdInFlight` em `getEurUsdRate()` (o `return` no `try` da Binance saltava o `finally { eurUsdInFlight = null }`, congelando o câmbio até reiniciar a app).
+  - `fetchPriceHistory()` passa a usar `getKnownGeckoId(ticker)` (evitando fallback Yahoo para `BLOCK-USD`); `fetchBinanceHistory()` respeita moeda alvo (`EUR` vs `USD`); guarda de divisão por zero em `prevClose`.
+- **SQLite, Segurança & Sincronização (`electron.js`, `electron/sqlite.js`, `src/utils/trackerSync.js`):**
+  - `guardarDados()` devolve `boolean` e `save-data` propaga `{ ok: false, error }` em vez de falso `{ ok: true }`.
+  - `export-encrypted-backup` usa `CASHBOARD_ENC_PATH` e sincroniza antes de validar existência; `cleanupTempSqlite()` aborta remoção se `syncEncryptedSqlite()` falhar; `update-tray` validado com `assertTrustedSender(event)`.
+  - `cashboard-add-tx` / `cashboard-update-tx` protegem `to_account_id` contra `type === 'income'` e `toAccId === accId`; `cashboard-save-rule` faz `UPDATE` em vez de `INSERT OR REPLACE` (preserva `created_at`/`is_active`).
+  - `computeCashboardAggregates()` deixa de incrementar `txCount` em `transfer` (meses só com transferências deixam de parecer preenchidos); word boundaries (`\bbtc\b`, `\beth\b`, `\bauto\b`) em `mapInvestmentToTrackerBucket()`.
+  - `resolveTrackerBucket()` só usa fallback `byPlanM` quando `byYearMonth` está ausente ou o plano arranca em `2026-04`.
+- **Motor Financeiro & Bibliotecas (`src/engine/index.js`, `src/engine/pensoesPT.js`, `src/engine/marketAnalytics.ts`, `src/engine/netWorthHistory.js`, `lib/*.ts`, `src/copilot/copilotExecutor.js`):**
+  - **Conclusão antecipada (`completedGoals`):** `fundedBy: []` respeitado sem zerar saldos artificialmente; `isGoalDone("car")` reconhecido nas transições de fase (evita ficar preso na F3); `isSub` bloqueia subsídios em objetivos concluídos; paridade completa em `runPlanWithRegimes` (`MONTHS` dinâmico, `completedEvents`, `faseDrop`).
+  - Guardas anti-`NaN`/`Infinity` em `fmt()`, `salGrowthAnchorYm` (`1..12`), `calcScore`, `calcFIREMetrics`, `calcMonteCarloFIRE`, `simularPensaoPortugal` (e fix `idadeReformaDesejada` → `idadeReforma` em `copilotExecutor.js`), `calcFireBridgeSimulation`, `calcEMA`, `calcRSI` (série plana devolve `50`), `calcReverseAverageDown`, `computeAmortizationSlices` e `emergencyCoveredBalance`.
+  - `netWorthHistory.js`: elimina dupla contagem de contas em `ordemIds` já classificadas como FM/Carro/Casa e respeita sinal negativo em transações `ajuste`.
+- **Estado, Modais & UX (`src/context/AppContext.js`, `src/pages/*.js`):**
+  - `saveRealData` usa `planStartYear`/`planStartMonth` dinâmicos; `savePreferencias` e `guardarPosicoes` devolvem `boolean` para toasts honestos; validação dos parâmetros PT em `Configuracoes.js`; `useModalA11y` (`Escape`) nos modais de `Portfolio.js` e `PortfolioModais.js`.
+  - **Conclusão antecipada simplificada (`Planning.js`):** removido bloco `Usa: FM/Carro/Casa [Manter €]`; objetivo concluído escondido dos destinos de realocação; tabela **Projeção** mostra `✓ Concluído` na coluna do objetivo concluído e o saldo real de sobra nas restantes contas.
+
+## 2. RECONSTRUÇÃO DE RAIZ: REFORMA & FIRE (`src/pages/PensoesPT.js`)
+- Reconstruída com hierarquia executiva (4 KPIs ligados em tempo real ao `Plano`, `Portfólio` e `Configurações`), 4 sub-abas (`FIRE & Monte Carlo`, `FIRE Bridge & SWR`, `Pensão Seg. Social PT`, `Laboratório "E Se..."`), zero valores *hardcoded* (lê `PT_PENSION_CONSTANTS` ao vivo), comparação direta **Cenário Base vs. Ageing Report**, veredito Monte Carlo em linguagem simples com Solver 90%, suporte total a `.money-blur` e controlos 100% Design System.
+
+## 3. REGRA OBRIGATÓRIA DE SUB-ABAS (`VeltroTabs`)
+- Verificadas todas as 7 páginas: `<VeltroTabs>` corrigido e posicionado **imediatamente abaixo de `<PageHeader>`** em `PensoesPT.js` e `Portfolio.js` (alinhado com `Movimentos.js`, `Planning.js` e `Configuracoes.js`; `Home.js` e `Tracker.js` não usam sub-abas).
+
+---
+
 Última atualização: 2026-12-23 (Auditoria E2E & Cobertura Total) - Auditoria completa Passo 0 (12 páginas/componentes + 10 ficheiros de teste), eliminação de todos os `if (isVisible())` silenciosos em `tests/e2e/all-in-one.spec.js` e `tests/e2e/suites/*.js`, cobertura E2E estrita numa única janela Electron para Movimentos (editar data/mês, conta origem c/ estorno+débito, regras automáticas + auto-categorização, editar/apagar Conta E2E e Meta E2E), Portfólio (editar/apagar Ativo E2E, compra/venda em `ModalTransacoes`, persistência cross-tab em `Rebalanceamento`, troca de `anoFiscal` em `Fiscalidade & IRS`), O Meu Plano (sliders + registo no Diário, `extraGoal` add/remove, `RegimeHistoryPanel`, validação visual `↺ F2→F1` na tabela Projeção) e Configurações/Segurança (Tema, Cor de destaque, Tipo de letra via `DarkDropdown` com validação cross-tab, todos os 6 controlos `Slicer`, fluxo visual completo de `LockScreen` com PIN errado → `123456` → desativar, parâmetros PT c/ toast e botões Backup/PDF). Corrigidos 5 blocos de bugs reais no código fonte (schema SQLite da fixture, `cashboard-delete-account`/`cashboard-delete-goal`, `Escape` em 8 modais, toasts nos Parâmetros PT e remoção de `useApp()` redundante em IIFE). **Validação local pendente no Mac** (VM sem Electron/GUI e Node 18 sem `node:sqlite`).
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-23 — Auditoria E2E & Bugfixes)
@@ -214,3 +245,12 @@ Estado atual: `main` limpo e sincronizado com `origin/main` (`627d6a1`), build e
 
 ## 7. Próximo Passo Exato
 Confirmar com o utilizador qual a próxima prioridade (ex.: corrigir/validar o botão `"Auto-Preencher SQLite"` em Auditoria Mensal, gerar release `.dmg`/`.exe` no GitHub Releases, ou gravar GIF/vídeo demo para `vitoreis.vercel.app`) e verificar `git status` em `/Users/vitorreis/Documents/VeltroPRO`.
+
+- **Race condition em `refreshPricesLogic()` e `getInflationDataCached()` (`electron.js`):** re-leitura de `lerDados()` imediatamente antes de `guardarDados()` e merge apenas dos campos de preço por `id`/`ticker`, impedindo que um refresh de cotações em background sobrescreva ativos adicionados ou editados concorrentemente.
+
+## Auditoria Multi-Agente v6 (Finanças · Fiscalidade PT · Código & QA · Reforma PT · FIRE)
+- **FIRE Bridge (`PensoesPT.js` + `pensoesPT.js`)**: Corrigidos os nomes de props passados a `calcFireBridgeSimulation` (`capitalNoFIRE`, `pensaoLiquidaMensal12`, `retornoReal`, `idadeSegSocial: idadeReforma`), fórmula actuarial exata PMT no VPW, coerência contabilística anual e sanitização de `fracaoSafe`/`irsSafe`.
+- **Segurança Social PT (`pensoesPT.js` + `PensoesPT.js` + `Relatorio.js`)**: Isenção de Fator de Sustentabilidade no regime de flexibilização (60a + ≥40a aos 60), RR pelos melhores 40 anos (Art. 29.º DL 187/2007), bonificação a partir da idade pessoal (Art. 37.º), IRS progressivo OE2026 (dedução específica `8,54 × IAS`), constantes Portaria n.º 583/2026/1 (`FS_2027`, `IDADE_NORMAL_2028_ANOS`), série 12m alinhada no gráfico e `ReferenceLine` corrigida.
+- **FIRE & Monte Carlo (`PensoesPT.js` + `engine/index.js`)**: Corrigida assinatura `calcFIREMetrics`, `fireN1NominalAtEnd`, idade dinâmica no Coast FIRE, toggles de inflação no alvo e modo de retorno (`aritmetico`/`cagr`) no Monte Carlo, barras com `<Cell>` semânticas, off-by-one no `calcSequenceRisk`, horizonte dinâmico em `calcInflationAdjusted` e `daysToRecovery: null` quando retorno médio ≤ 0.
+- **Fiscalidade PT (`engine/index.js` + `Portfolio.js` + `PensoesPT.js`)**: Fronteira estrita `> 2 anos` (Lei 31/2024), referência atualizada `Art. 10.º n.º 22 CIRS (DL n.º 97/2026)`, nota legal FIFO obrigatório por corretora (Art. 43.º n.º 8 al. d) CIRS) e englobamento `< 365d` (Art. 72.º n.º 14 CIRS), amortização CH em sistema francês com comissão + 4% Imposto do Selo.
+- **Motor & QA (`engine/index.js` + `Planning.js` + `Relatorio.js` + `ToastContext.js`)**: Suporte completo a conclusão antecipada de `extraGoals` no motor, correção de `hasSplitOverflow` fantasma, suporte a `cancelled`/`canceled` na exportação PDF, aliases `danger`/`warning` nos toasts e novos testes de regressão (97/97 unitários).

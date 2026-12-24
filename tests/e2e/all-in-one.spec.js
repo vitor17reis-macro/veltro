@@ -64,13 +64,28 @@ test("Suíte E2E unificada: 1 janela Electron, cobertura estrita aba por aba", a
     await checkRoute("Visão Geral (hover tooltip)");
 
     // Clica estritamente num botão de navegação da Home (ex.: Registar Operação →)
-    const navBtn = win.locator('button:has-text("Registar Operação")').first();
+    const navBtn = win.locator('button:has-text("Registar Movimento")').first();
     await navBtn.waitFor({ state: "visible", timeout: 5000 });
     await navBtn.click();
     await win.waitForTimeout(250);
     await checkRoute("Visão Geral (navegação CTA)");
     await win.evaluate(() => { window.location.hash = "#/"; });
     await win.waitForTimeout(200);
+
+    // Valida Relatório PDF: abre, tem scroll vertical, botões Descarregar PDF / Imprimir e Voltar funciona
+    const pdfBtn = win.locator('button:has-text("Relatório PDF")').first();
+    await pdfBtn.waitFor({ state: "visible", timeout: 5000 });
+    await pdfBtn.click();
+    await win.waitForSelector('button:has-text("Descarregar PDF")', { timeout: 5000 });
+    await win.waitForSelector('button:has-text("Voltar")', { timeout: 5000 });
+    const hasScroll = await win.evaluate(() => {
+      const el = document.querySelector(".veltro-report-viewport");
+      return Boolean(el && getComputedStyle(el).overflowY === "auto");
+    });
+    expect(hasScroll).toBe(true);
+    await checkRoute("Relatório PDF");
+    await win.locator('button:has-text("Voltar")').first().click();
+    await win.waitForSelector('text=/VISÃO GERAL/i', { timeout: 5000 });
 
     // ── 2. MOVIMENTOS (#/movimentos) ─────────────────────────────────────────
     await runMovimentosSuite(win, checkRoute);

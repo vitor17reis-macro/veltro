@@ -17,8 +17,10 @@
 export const PT_PENSION_CONSTANTS = {
   IAS_2026: 537.13,
   FS_2026: 0.8237,
+  FS_2027: 0.8196, // Portaria n.º 583/2026/1
   IDADE_NORMAL_2026_ANOS: 66 + 9 / 12,
-  IDADE_NORMAL_2027_ANOS: 66 + 11 / 12,
+  IDADE_NORMAL_2027_ANOS: 66 + 11 / 12, // Portaria n.º 476/2025/1
+  IDADE_NORMAL_2028_ANOS: 67, // Portaria n.º 583/2026/1
   MESES_POR_ANO_PENSAO: 14,
   TSU_TRABALHADOR: 0.11,
   TSU_ENTIDADE: 0.2375,
@@ -207,7 +209,14 @@ export function simularCarreiraReal({
     });
   }
 
-  const rrMensal = anosTotais > 0 ? somaSalariosReais / anosTotais : 0;
+  // Art. 29.º DL 187/2007: média dos melhores 40 anos de remunerações revalorizadas (quando carreira > 40 anos)
+  const melhores40 = series
+    .map((s) => s.salarioRevalorizado)
+    .sort((a, b) => b - a)
+    .slice(0, 40);
+  const rrMensal = melhores40.length > 0
+    ? melhores40.reduce((acc, v) => acc + v, 0) / melhores40.length
+    : 0;
   const anosAos60 = Math.max(0, 60 - idadeIni);
 
   return {
@@ -227,14 +236,32 @@ export function simularCarreiraReal({
  * Estima IRS + TSU simplificados em Portugal para comparar rendimento líquido ativo vs. pensão líquida.
  * (No ativo incide 11% TSU + IRS efetivo estimado; na pensão não incide TSU.)
  */
+// Escalões marginais progressivos IRS Portugal (OE 2026, Art. 68.º CIRS) + dedução específica 8,54 × IAS
 export function estimarTaxaEfetivaIRS(rendimentoMensal14x) {
-  const anual = rendimentoMensal14x * 14;
-  if (anual <= 11500) return 0;
-  if (anual <= 18000) return 0.08;
-  if (anual <= 28000) return 0.145;
-  if (anual <= 45000) return 0.215;
-  if (anual <= 75000) return 0.285;
-  return 0.34;
+  const anual = Math.max(0, Number(rendimentoMensal14x) || 0) * 14;
+  if (anual <= 12880) return 0; // Mínimo de existência 2026
+  const dedEsp = 8.54 * PT_PENSION_CONSTANTS.IAS_2026; // 4 587,09 € em 2026 (Cat. A / Cat. H)
+  const coletavel = Math.max(0, anual - dedEsp);
+  const escaloes = [
+    [8342, 0.125],
+    [12587, 0.157],
+    [17838, 0.212],
+    [23089, 0.241],
+    [29397, 0.311],
+    [43090, 0.349],
+    [46566, 0.431],
+    [86634, 0.446],
+    [Infinity, 0.48],
+  ];
+  let imposto = 0;
+  let prev = 0;
+  for (const [lim, taxa] of escaloes) {
+    if (coletavel <= prev) break;
+    const parcela = Math.min(coletavel, lim) - prev;
+    imposto += parcela * taxa;
+    prev = lim;
+  }
+  return anual > 0 ? Math.min(0.48, Math.max(0, imposto / anual)) : 0;
 }
 
 /**
@@ -313,6 +340,10 @@ export function simularPensaoPortugal(params) {
     ias,
   });
 
+  // Elegibilidade para flexibilização (60 anos + >= 40 anos de descontos aos 60 -> isento de FS)
+  const elegivelFlexibilizacao = carreira.anosAos60 >= 40;
+  const elegivelNaIdade = base.elegivel && (idadeReforma >= idadePessoal || (idadeReforma >= 60 && elegivelFlexibilizacao));
+
   // Penalização por antecipação ou bonificação por adiamento
   const diffMeses = Math.round((idadeReforma - idadePessoal) * 12);
   let fatorAjusteIdade = 1;
@@ -324,16 +355,17 @@ export function simularPensaoPortugal(params) {
     fatorAjusteIdade = 0;
   } else if (diffMeses < 0) {
     mesesAntecipacao = Math.abs(diffMeses);
-    // 0.5% por mês de antecipação (Art. 36.º)
+    // 0.5% por mês de antecipação face à idade pessoal (Art. 36.º)
     fatorAjusteIdade = Math.max(0.2, 1 - 0.005 * mesesAntecipacao);
-    // Fator de Sustentabilidade aplica-se em reformas antecipadas (salvo salvaguardas)
-    if (aplicarFatorSustentabilidade) {
+    // Regime de flexibilização (60a + >=40a aos 60) está ISENTO do Fator de Sustentabilidade
+    if (aplicarFatorSustentabilidade && !elegivelFlexibilizacao) {
       fsAplicado = fatorSustentabilidade;
     }
-  } else if (idadeReforma > idadeNormal) {
-    // Adiamento além da idade normal (Art. 37.º, até aos 70 anos)
+  } else if (diffMeses > 0) {
+    // Adiamento além da idade pessoal/normal (Art. 37.º, até aos 70 anos)
+    const idadeBaseBonif = Math.min(idadePessoal, idadeNormal);
     const idadeTetoBonif = Math.min(idadeReforma, 70);
-    mesesAdiamento = Math.max(0, Math.round((idadeTetoBonif - idadeNormal) * 12));
+    mesesAdiamento = Math.max(0, Math.round((idadeTetoBonif - idadeBaseBonif) * 12));
     const taxaBonif = getBonificacaoMensal(carreira.anosTotais);
     fatorAjusteIdade = 1 + taxaBonif * mesesAdiamento;
   }
@@ -373,13 +405,14 @@ export function simularPensaoPortugal(params) {
 
   // Projeção da carteira complementar até à idade de reforma (em termos reais)
   const mesesAteReforma = Math.max(0, Math.round((idadeReforma - idadeAtual) * 12));
-  const rMensal = Math.pow(1 + retornoRealCarteira, 1 / 12) - 1;
+  const safeRetReal = Math.max(-0.9999, Number(retornoRealCarteira) || 0);
+  const rMensal = Math.pow(1 + safeRetReal, 1 / 12) - 1;
 
   let capAtualProj = capitalAtualComplementar;
   const trajetoCarteira = [];
   let tsuCapitalizadoEquiv = 0;
 
-  for (let ano = 0; ano <= Math.max(1, Math.round(idadeReforma - idadeAtual)); ano++) {
+  for (let ano = 0; ano <= Math.max(0, Math.round(idadeReforma - idadeAtual)); ano++) {
     const idade = idadeAtual + ano;
     trajetoCarteira.push({
       idade,
@@ -446,15 +479,16 @@ export function simularPensaoPortugal(params) {
     const dM = Math.round((age - idadePessoal) * 12);
     let fAge = 1;
     let fsA = 1;
+    const idadeBaseBonifAge = Math.min(idadePessoal, idadeNormal);
     if (!bAge.elegivel) fAge = 0;
     else if (dM < 0) {
       fAge = Math.max(0.2, 1 - 0.005 * Math.abs(dM));
-      if (aplicarFatorSustentabilidade) fsA = fatorSustentabilidade;
-    } else if (age > idadeNormal) {
-      fAge = 1 + getBonificacaoMensal(cAge.anosTotais) * Math.round((age - idadeNormal) * 12);
+      if (aplicarFatorSustentabilidade && !elegivelFlexibilizacao) fsA = fatorSustentabilidade;
+    } else if (dM > 0) {
+      fAge = 1 + getBonificacaoMensal(cAge.anosTotais) * Math.max(0, Math.round((Math.min(age, 70) - idadeBaseBonifAge) * 12));
     }
     let pLegal = bAge.pensaoBaseMensal * fAge * fsA;
-    if (age > idadeNormal && cAge.rrMensal > 0) pLegal = Math.min(pLegal, cAge.rrMensal * 0.92);
+    if (dM > 0 && cAge.rrMensal > 0) pLegal = Math.min(pLegal, cAge.rrMensal * 0.92);
     const pAgeing = pLegal * compressaoAgeingFator;
     // Capital complementar acumulado exatamente até esta idade `age`
     const mesesAteAge = Math.max(0, Math.round((age - idadeAtual) * 12));
@@ -465,6 +499,9 @@ export function simularPensaoPortugal(params) {
           : aporteMensalAtual * mesesAteAge)
       : capitalAtualComplementar;
     const rendaCarteira14 = ((capAge * swrAnual) / 14);
+    const rendaCarteira12 = ((capAge * swrAnual) / 12);
+    const pLegal12 = (pLegal * 14) / 12;
+    const pAgeing12 = (pAgeing * 14) / 12;
     curvaIdades.push({
       idade: `${age}a`,
       idadeNum: age,
@@ -472,6 +509,9 @@ export function simularPensaoPortugal(params) {
       pensaoLegal: round2(pLegal),
       pensaoAgeing: round2(pAgeing),
       pensaoComCarteira: round2((cenarioAgeingReport ? pAgeing : pLegal) + rendaCarteira14),
+      pensaoLegal12: round2(pLegal12),
+      pensaoAgeing12: round2(pAgeing12),
+      pensaoComCarteira12: round2((cenarioAgeingReport ? pAgeing12 : pLegal12) + rendaCarteira12),
     });
   }
 
@@ -479,6 +519,8 @@ export function simularPensaoPortugal(params) {
     carreira,
     idadeNormal,
     idadePessoal,
+    elegivelFlexibilizacao,
+    elegivelNaIdade,
     base,
     mesesAntecipacao,
     mesesAdiamento,
@@ -546,11 +588,14 @@ export function calcFireBridgeSimulation({
   taxaIRS = 0.196,
 }) {
   const anosPonte = Math.max(0, round2(idadeSegSocial - idadeFIRE));
-  const despesaAnualLiquida = despesaMensalAlvo * 12;
+  const despesaMensalSafe = Math.max(0, Number(despesaMensalAlvo) || 0);
+  const fracaoSafe = Math.max(0, Math.min(1, Number(fracaoMaisValia) || 0));
+  const irsSafe = Math.max(0, Math.min(0.95, Number(taxaIRS) || 0));
+  const despesaAnualLiquida = despesaMensalSafe * 12;
 
   // Gross-up fiscal: para ter 1€ líquido após IRS sobre a fração de mais-valia:
-  // Liquido = Bruto * (1 - fracaoMaisValia * taxaIRS)
-  const fatorImposto = 1 - (fracaoMaisValia * taxaIRS);
+  // Liquido = Bruto * (1 - fracaoSafe * irsSafe)
+  const fatorImposto = 1 - (fracaoSafe * irsSafe);
   const fatorGrossUp = fatorImposto > 0 ? 1 / fatorImposto : 1;
   const despesaAnualBrutaFase1 = round2(despesaAnualLiquida * fatorGrossUp);
 
@@ -596,9 +641,11 @@ export function calcFireBridgeSimulation({
         }
         levantamentoAno = emFasePonte ? levantamentoAnualBruto : Math.min(levantamentoAnualBruto, despesaAnualBrutaFase2);
       } else if (estrategiaSWR === "vpw") {
-        // Variable Percentage Withdrawal adaptado: percentagem crescente conforme os anos restantes
-        const anosRestantes = Math.max(1, anosSimulados - ano);
-        const taxaVPW = (1 / anosRestantes) + (r / 2);
+        // Variable Percentage Withdrawal actuarial (fórmula PMT exata de anuidade)
+        const anosRestantes = Math.max(1, anosSimulados - ano + 1);
+        const taxaVPW = Math.abs(r) < 1e-6
+          ? (1 / anosRestantes)
+          : Math.max(0, r / (1 - Math.pow(1 + r, -anosRestantes)));
         const alvoNecessario = emFasePonte ? despesaAnualBrutaFase1 : despesaAnualBrutaFase2;
         levantamentoAno = Math.min(saldo * taxaVPW, alvoNecessario * 1.2);
       } else {
@@ -608,7 +655,7 @@ export function calcFireBridgeSimulation({
     }
 
     const swrEfetivo = saldo > 0 ? round2((levantamentoAno / saldo) * 100) : 0;
-    const impostoEstimadoAno = round2(levantamentoAno * fracaoMaisValia * taxaIRS);
+    const impostoEstimadoAno = round2(levantamentoAno * fracaoSafe * irsSafe);
     const levantamentoLiquido = round2(levantamentoAno - impostoEstimadoAno);
 
     trajeto.push({
@@ -616,7 +663,7 @@ export function calcFireBridgeSimulation({
       idade,
       fase: emFasePonte ? "Ponte FIRE" : "FIRE + Seg. Social",
       saldoInicial: round2(saldo),
-      rendimentoCarteira: round2(saldo * r),
+      rendimentoCarteira: round2(Math.max(0, saldo - levantamentoAno) * r),
       levantamentoBruto: round2(levantamentoAno),
       impostoEstimado: impostoEstimadoAno,
       levantamentoLiquido,
@@ -649,8 +696,8 @@ export function calcFireBridgeSimulation({
     swrFase2,
     alivioSWR,
     fatorGrossUp: round2(fatorGrossUp),
-    taxaIRSEfetiva: round2(taxaIRS * 100),
-    poupançaFiscalAnual: round2((despesaAnualLiquida / (1 - fracaoMaisValia * 0.28)) - (despesaAnualLiquida * fatorGrossUp)),
+    taxaIRSEfetiva: round2(irsSafe * 100),
+    poupançaFiscalAnual: round2((despesaAnualLiquida / (1 - fracaoSafe * 0.28)) - (despesaAnualLiquida * fatorGrossUp)),
     capitalEsgotadoIdade,
     sucessoAteAos90: capitalEsgotadoIdade === null || capitalEsgotadoIdade >= (idadeFIRE + anosHorizonteTotal),
     trajeto,
