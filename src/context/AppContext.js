@@ -173,6 +173,9 @@ export const AppProvider = ({ children }) => {
     // paramHistory guarda blocos de parâmetros que entram em vigor a partir
     // de um certo mês do plano. Ex: salário sobe para €1500 a partir do mês 13.
     // Os meses anteriores ao regime mantêm os pressupostos antigos.
+    const effectiveBirthYear = Number(preferencias.birthYear || cfg.birthYear || 2001);
+    const effectiveHorizonAge = Math.max(67, Math.min(95, Number(preferencias.horizonAge || cfg.horizonAge || 85)));
+    const effectiveSalGrowthAnchorYm = cfg.salGrowthAnchorYm || (Number(cfg.sal_novo) > 0 && cfg.sal_novo_inicio ? cfg.sal_novo_inicio : "");
     const paramHistory = raw.paramHistory || [];
     const regimes = paramHistory.length > 0
       ? paramHistory
@@ -188,14 +191,16 @@ export const AppProvider = ({ children }) => {
             f3_end_m: cfg.f3_end_m ?? 0,
             sal_novo: cfg.sal_novo ?? 0,
             sal_novo_inicio: cfg.sal_novo_inicio ?? "",
-            salGrowthAnchorYm: cfg.salGrowthAnchorYm ?? "",
+            salGrowthAnchorYm: effectiveSalGrowthAnchorYm,
             sub_val: cfg.sub_val ?? 0,
             sub_mes_1: cfg.sub_mes_1 ?? 7,
             sub_mes_2: cfg.sub_mes_2 ?? 12,
+            birthYear: effectiveBirthYear,
+            horizonAge: effectiveHorizonAge,
             ...r.params,
             fromMonth: r.planMonthFrom || 1,
           }))
-      : [{ ...DEFAULTS, ...cfg, fromMonth: 1 }];
+      : [{ ...DEFAULTS, ...cfg, salGrowthAnchorYm: effectiveSalGrowthAnchorYm, birthYear: effectiveBirthYear, horizonAge: effectiveHorizonAge, fromMonth: 1 }];
 
     const plan = regimes.length > 1
       ? runPlanWithRegimes(regimes)
@@ -209,7 +214,7 @@ export const AppProvider = ({ children }) => {
     const curPlanMonth = plan?.monthly?.find(
       (m) => m.yr === nowDate.getFullYear() && m.mo === nowDate.getMonth() + 1
     );
-    const sal   = curPlanMonth?.base ?? cfg.sal;
+    const sal   = curPlanMonth?.base_sal ?? cfg.sal;
     const desp  = cfg.desp;
     const fm_t  = cfg.fm_t;
     const car_t = cfg.car_t;
@@ -491,6 +496,7 @@ export const AppProvider = ({ children }) => {
         cas: { ...DEFAULT_GOAL_LABELS.cas, ...(cfg.goalLabels?.cas || {}), ativo: (cfg.casa_v ?? 300000) > 0 },
       },
       portfolio_posicoes,
+      portfolio_v2: raw.portfolio_v2 || null,
       onPortfolioUpdate: setPortfolioOverride,
       T,
       plan,

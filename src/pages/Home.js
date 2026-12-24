@@ -83,6 +83,7 @@ export default function Home() {
   } = useApp();
   const { showToast } = useToast();
   const nav = useNavigate();
+  const [chartHorizonAge, setChartHorizonAge] = useState(75);
 
   // Garante sincronização imediata dos saldos SQLite ao navegar para o Dashboard
   useEffect(() => {
@@ -139,19 +140,42 @@ export default function Home() {
   };
 
   const yearlyDataRealista = useMemo(() => {
-    if (!planRealista?.monthly) return [];
+    const monthly = planRealista?.monthly;
+    if (!Array.isArray(monthly) || monthly.length === 0) return [];
+    const maxAgeTarget = Math.max(40, Math.min(95, Number(chartHorizonAge) || 75));
+    const totalYears = Math.ceil(monthly.length / 12);
     const out = [];
-    for (let yr = 1; yr <= 34; yr++) {
-      const row = planRealista.monthly[Math.min(yr * 12, 417) - 1];
-      if (row) out.push(row);
+    for (let yr = 1; yr <= totalYears; yr++) {
+      const row = monthly[Math.min(yr * 12, monthly.length) - 1];
+      if (!row) continue;
+      const age = Number(idadeNoMes(row.m));
+      if (!Number.isFinite(age)) continue;
+      if (out.length > 0 && age > maxAgeTarget) break;
+      if (out.length === 0 || out[out.length - 1].m !== row.m) {
+        out.push({ ...row, _age: age });
+      }
     }
     return out;
-  }, [planRealista]);
+  }, [planRealista, chartHorizonAge]);
 
-  const wData = useMemo(
-    () => yearlyDataRealista.filter((_, i) => i % 2 === 0).map(y => ({ label: `${idadeNoMes(y.m)}a`, Riqueza: y.rich, SP500: y.sp })),
-    [yearlyDataRealista]
-  );
+  const wData = useMemo(() => {
+    const n = yearlyDataRealista.length;
+    if (n === 0) return [];
+    const step = n > 42 ? 3 : n > 18 ? 2 : 1;
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      if (i === 0 || i === n - 1 || i % step === 0) {
+        const y = yearlyDataRealista[i];
+        pts.push({
+          label: `${y._age}a`,
+          age: y._age,
+          Riqueza: Math.round(Number(y.rich) || 0),
+          SP500: Math.round(Number(y.sp) || 0),
+        });
+      }
+    }
+    return pts;
+  }, [yearlyDataRealista]);
 
   const eventMarkers = useMemo(() => {
     if (!eventos || !Array.isArray(eventos) || wData.length === 0) return [];
@@ -728,9 +752,33 @@ export default function Home() {
                 </div>
                 <div style={{ fontSize: 10, color: T.textMuted, marginTop: 2 }}>Projeção realista combinando os meses auditados com o plano futuro</div>
               </div>
-              <div style={{ display: "flex", gap: 14, alignItems: "center", fontSize: 10, color: T.textSub }}>
-                <span style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: T.text }} /> Riqueza Total</span>
-                <span style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: K_META.sp.c }} /> S&P 500</span>
+              <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", gap: 4, alignItems: "center" }} aria-label="Horizonte de idade">
+                  {[55, 67, 75, 85].map(ageOpt => {
+                    const active = chartHorizonAge === ageOpt;
+                    return (
+                      <button
+                        key={ageOpt}
+                        type="button"
+                        onClick={() => setChartHorizonAge(ageOpt)}
+                        style={{
+                          padding: "3px 8px",
+                          borderRadius: 6,
+                          border: `1px solid ${active ? T.cyan : T.border}`,
+                          background: active ? `${T.cyan}1c` : "transparent",
+                          color: active ? T.cyan : T.textMuted,
+                          fontSize: 10,
+                          fontWeight: active ? 800 : 600,
+                          cursor: "pointer",
+                        }}
+                      >{ageOpt}a</button>
+                    );
+                  })}
+                </div>
+                <div style={{ display: "flex", gap: 12, alignItems: "center", fontSize: 10, color: T.textSub }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: T.text }} /> Riqueza Total</span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 5 }}><span style={{ width: 8, height: 8, borderRadius: "50%", background: K_META.sp.c }} /> S&P 500</span>
+                </div>
               </div>
             </div>
             <ResponsiveContainer width="100%" height={225}>

@@ -166,6 +166,10 @@ export default function Configuracoes() {
   const appCtx = useApp();
   const { T, preferencias, savePreferencias } = appCtx;
   const [aba, setAba] = useState("geral");
+  const [editPerfil, setEditPerfil] = useState(false);
+  const [perfilNome, setPerfilNome] = useState("");
+  const [perfilIdade, setPerfilIdade] = useState(25);
+  const [perfilMesNasc, setPerfilMesNasc] = useState(8);
   const [ptIas, setPtIas] = useState(String(preferencias?.ptPensionOverrides?.IAS_2026 ?? 537.13));
   const [ptFs, setPtFs] = useState(String(preferencias?.ptPensionOverrides?.FS_2026 ?? 0.8237));
   const [ptIdade, setPtIdade] = useState(String(preferencias?.ptPensionOverrides?.IDADE_NORMAL_2027_ANOS ?? 66.92));
@@ -318,7 +322,36 @@ export default function Configuracoes() {
         const now = new Date();
         const bYear = Number(preferencias?.birthYear || 2001);
         const bMonth = Number(preferencias?.birthMonth || 8);
-        const idade = now.getFullYear() - bYear - ((now.getMonth() + 1) < bMonth ? 1 : 0);
+        const idade = Math.max(16, Math.min(95, now.getFullYear() - bYear - ((now.getMonth() + 1) < bMonth ? 1 : 0)));
+
+        const abrirEdicaoPerfil = () => {
+          setPerfilNome(nome);
+          setPerfilIdade(idade);
+          setPerfilMesNasc(Math.max(1, Math.min(12, bMonth)));
+          setEditPerfil(true);
+        };
+
+        const guardarPerfilRapido = async () => {
+          const nomeLimpo = String(perfilNome || "").trim() || "Utilizador Veltro";
+          const idadeNum = Math.max(16, Math.min(95, Math.round(Number(perfilIdade) || idade)));
+          const mesNum = Math.max(1, Math.min(12, Math.round(Number(perfilMesNasc) || bMonth)));
+          const hadBirthday = (now.getMonth() + 1) >= mesNum;
+          const novoBirthYear = now.getFullYear() - idadeNum - (hadBirthday ? 0 : 1);
+          const prevPensoes = preferencias?.pensoesPT || {};
+          await savePreferencias({
+            ...preferencias,
+            nomeUtilizador: nomeLimpo,
+            birthYear: novoBirthYear,
+            birthMonth: mesNum,
+            pensoesPT: {
+              ...prevPensoes,
+              idadeAtual: Math.max(18, Math.min(65, idadeNum)),
+            },
+          });
+          setEditPerfil(false);
+          showToast("✓ Perfil atualizado (nome e idade sincronizados)", "success");
+        };
+
         return (
           <Card style={{ padding: 28, border: `1px solid ${T.cyan}35` }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
@@ -334,10 +367,60 @@ export default function Configuracoes() {
                   </div>
                 </div>
               </div>
-              <Btn variant="primary" onClick={() => window.dispatchEvent(new Event("show-onboarding"))}>
-                🧙 Editar Perfil &amp; Plano
-              </Btn>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <Btn variant="ghost" onClick={abrirEdicaoPerfil}>
+                  ✏️ Editar Nome / Idade
+                </Btn>
+                <Btn variant="primary" onClick={() => window.dispatchEvent(new Event("show-onboarding"))}>
+                  🧙 Editar Plano Completo
+                </Btn>
+              </div>
             </div>
+
+            {editPerfil && (
+              <div style={{ marginTop: 18, padding: 16, borderRadius: 12, background: T.bgInput, border: `1px solid ${T.cyan}40`, display: "grid", gridTemplateColumns: "minmax(180px, 2fr) minmax(100px, 1fr) minmax(130px, 1fr) auto", gap: 12, alignItems: "end" }}>
+                <div>
+                  <label style={{ display: "block", fontSize: 10, fontWeight: 700, color: T.textSub, textTransform: "uppercase", marginBottom: 6 }}>Nome</label>
+                  <input
+                    type="text"
+                    aria-label="Nome do utilizador"
+                    value={perfilNome}
+                    onChange={e => setPerfilNome(e.target.value)}
+                    placeholder="O teu nome"
+                    style={{ width: "100%", background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 12px", fontSize: 13, color: T.text, outline: "none", boxSizing: "border-box" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: 10, fontWeight: 700, color: T.textSub, textTransform: "uppercase", marginBottom: 6 }}>Idade (anos)</label>
+                  <input
+                    type="number"
+                    aria-label="Idade do utilizador"
+                    min={16}
+                    max={95}
+                    value={perfilIdade}
+                    onChange={e => setPerfilIdade(e.target.value)}
+                    style={{ width: "100%", background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 12px", fontSize: 13, color: T.text, outline: "none", boxSizing: "border-box" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: 10, fontWeight: 700, color: T.textSub, textTransform: "uppercase", marginBottom: 6 }}>Mês Nascimento</label>
+                  <select
+                    aria-label="Mês de nascimento"
+                    value={perfilMesNasc}
+                    onChange={e => setPerfilMesNasc(Number(e.target.value))}
+                    style={{ width: "100%", background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 10px", fontSize: 13, color: T.text, outline: "none", boxSizing: "border-box" }}
+                  >
+                    {["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"].map((m, idx) => (
+                      <option key={m} value={idx + 1}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <Btn variant="primary" onClick={guardarPerfilRapido}>Guardar</Btn>
+                  <Btn variant="ghost" onClick={() => setEditPerfil(false)}>Cancelar</Btn>
+                </div>
+              </div>
+            )}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12, marginTop: 20, paddingTop: 16, borderTop: `1px solid ${T.border}` }}>
               <div>
                 <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Salário Líquido Base</div>

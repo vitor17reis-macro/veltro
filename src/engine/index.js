@@ -65,7 +65,8 @@ export function runPlan(cfg, realOverrides = null) {
   const MONTHS = birthYear > 0
     ? Math.max(120, Math.min(720, (birthYear + horizonAge - planStartYear) * 12 + (12 - planStartMonth + 1)))
     : 417;
-  const anchorMatch = /^(\d{4})-(\d{2})$/.exec(String(salGrowthAnchorYm || "").trim());
+  const resolvedAnchorStr = String(salGrowthAnchorYm || (Number(sal_novo) > 0 && sal_novo_inicio ? sal_novo_inicio : "")).trim();
+  const anchorMatch = /^(\d{4})-(\d{2})$/.exec(resolvedAnchorStr);
   const rawAnchorMo = anchorMatch ? Number(anchorMatch[2]) : null;
   const validAnchor = anchorMatch && rawAnchorMo >= 1 && rawAnchorMo <= 12;
   const anchorYr = validAnchor ? Number(anchorMatch[1]) : null;

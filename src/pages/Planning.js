@@ -217,6 +217,7 @@ export default function Planning() {
   const [sub_mes_1, setSubMes1] = useState(planConfig?.sub_mes_1 ?? 7);
   const [sub_mes_2, setSubMes2] = useState(planConfig?.sub_mes_2 ?? 12);
   const [gridFilterYr, setGridFilterYr] = useState("all");
+  const [gridGranularity, setGridGranularity] = useState("trimestral");
   const [etfPriceHistory, setEtfPriceHistory] = useState({});
   const [completedGoals, setCompletedGoals] = useState(() => (
     planConfig?.completedGoals && typeof planConfig.completedGoals === "object"
@@ -626,9 +627,58 @@ export default function Planning() {
   }, [planRealista]);
 
   const filteredMonthlyRows = useMemo(() => {
-    if (gridFilterYr === "all") return planRealista.monthly.filter((_, idx) => idx % 3 === 0 || idx < 24);
-    return planRealista.monthly.filter(r => String(r.yr) === String(gridFilterYr));
-  }, [planRealista, gridFilterYr]);
+    const rows = planRealista?.monthly || [];
+    if (gridFilterYr !== "all") {
+      return rows.filter(r => String(r.yr) === String(gridFilterYr));
+    }
+    if (gridGranularity === "mensal") return rows;
+    if (gridGranularity === "anual") {
+      return rows.filter((r, idx) => r.mo === 12 || idx === 0 || idx === rows.length - 1);
+    }
+    return rows.filter((_, idx) => idx % 3 === 0 || idx === rows.length - 1);
+  }, [planRealista, gridFilterYr, gridGranularity]);
+
+  // Eixo X escalável (1 a 120+ meses): mostra sempre o mês atual e evita colisões em 10+ anos
+  const compareXAxis = useMemo(() => {
+    const n = compareData.length;
+    if (n === 0) return { ticks: undefined, formatter: (v) => v };
+    if (n <= 12) {
+      return {
+        ticks: compareData.map(d => d.label),
+        formatter: (v) => {
+          if (n <= 6) return v;
+          const parts = String(v || "").split(" ");
+          return parts.length === 2 ? `${parts[0]} '${parts[1].slice(-2)}` : v;
+        },
+      };
+    }
+    const step = n <= 24 ? 3 : n <= 60 ? 6 : 12;
+    const ticks = [];
+    for (let i = 0; i < n; i++) {
+      if (i === 0 || i === n - 1 || i % step === 0) {
+        const lbl = compareData[i].label;
+        if (!ticks.includes(lbl)) ticks.push(lbl);
+      }
+    }
+    // Evitar sobreposição entre penúltimo e último tick quando muito próximos
+    if (ticks.length >= 2 && n > 12) {
+      const lastIdx = n - 1;
+      const prevLbl = ticks[ticks.length - 2];
+      const prevIdx = compareData.findIndex(d => d.label === prevLbl);
+      if (prevIdx >= 0 && lastIdx - prevIdx < Math.ceil(step * 0.55)) {
+        ticks.splice(ticks.length - 2, 1);
+      }
+    }
+    return {
+      ticks,
+      formatter: (v) => {
+        const parts = String(v || "").split(" ");
+        if (parts.length !== 2) return v;
+        if (n > 72) return parts[1];
+        return `${parts[0]} '${parts[1].slice(-2)}`;
+      },
+    };
+  }, [compareData]);
 
   return (
     <PageShell gap={22}>
@@ -656,7 +706,7 @@ export default function Planning() {
           tabs={[
             { id: "plan",    label: "Arquitetura & Fases" },
             { id: "compare", label: "Real vs. Plano", badge: `${compareData.length}m` },
-            { id: "grid",    label: "Projeção",       badge: "417m" },
+            { id: "grid",    label: "Projeção",       badge: `${planRealista?.monthly?.length || 417}m` },
           ]}
         />
       </div>
@@ -1613,11 +1663,11 @@ export default function Planning() {
                   <ResponsiveContainer width="100%" height={230}>
                     <LineChart data={compareData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
-                      <XAxis dataKey="label" tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} />
+                      <XAxis dataKey="label" ticks={compareXAxis.ticks} tickFormatter={compareXAxis.formatter} interval={0} tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} padding={{ left: 6, right: 6 }} />
                       <YAxis tickFormatter={fM} tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} width={45} />
                       <Tooltip content={<Tip T={T} />} />
                       <Line type="monotone" dataKey="SP500 Plano" stroke="rgba(0,245,212,0.4)" strokeWidth={2} strokeDasharray="5 5" dot={false} />
-                      <Line type="monotone" dataKey="SP500 Real" stroke={cCyan} strokeWidth={3} dot={{ fill: cCyan, r: 4 }} />
+                      <Line type="monotone" dataKey="SP500 Real" stroke={cCyan} strokeWidth={3} dot={compareData.length <= 24 ? { fill: cCyan, r: 4 } : false} activeDot={{ r: 5, fill: cCyan }} />
                     </LineChart>
                   </ResponsiveContainer>
                 </Card>
@@ -1627,11 +1677,11 @@ export default function Planning() {
                   <ResponsiveContainer width="100%" height={230}>
                     <LineChart data={compareData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.03)" vertical={false} />
-                      <XAxis dataKey="label" tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} />
+                      <XAxis dataKey="label" ticks={compareXAxis.ticks} tickFormatter={compareXAxis.formatter} interval={0} tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} padding={{ left: 6, right: 6 }} />
                       <YAxis tickFormatter={fM} tick={{ fill: cSub, fontSize: 10, fontWeight: 700 }} axisLine={false} tickLine={false} width={45} />
                       <Tooltip content={<Tip T={T} />} />
                       <Line type="monotone" dataKey="Riqueza Plano" stroke="rgba(155,93,229,0.4)" strokeWidth={2} strokeDasharray="5 5" dot={false} />
-                      <Line type="monotone" dataKey="Riqueza Real" stroke={cViolet} strokeWidth={3} dot={{ fill: cViolet, r: 4 }} />
+                      <Line type="monotone" dataKey="Riqueza Real" stroke={cViolet} strokeWidth={3} dot={compareData.length <= 24 ? { fill: cViolet, r: 4 } : false} activeDot={{ r: 5, fill: cViolet }} />
                     </LineChart>
                   </ResponsiveContainer>
                 </Card>
@@ -1767,21 +1817,29 @@ export default function Planning() {
         <Card style={{ padding: 26 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18, flexWrap: "wrap", gap: 12 }}>
             <div>
-              <div className="sec-title" style={{ marginBottom: 4 }}>📅 Calendário Completo do Plano (417 Meses · {planStartYear}–{plan.final?.yr || planStartYear + 34})</div>
-              <div style={{ fontSize: 11, color: cSub }}>Filtra por ano para inspecionar todos os meses, salários, subsídios, fase ativa e saldos acumulados</div>
+              <div className="sec-title" style={{ marginBottom: 4 }}>📅 Calendário Completo do Plano ({planRealista.monthly.length} Meses · {planStartYear}–{planRealista.final?.yr || plan.final?.yr || planStartYear + 34})</div>
+              <div style={{ fontSize: 11, color: cSub }}>Alterna entre vista mensal, trimestral ou anual, ou filtra por um ano específico ({filteredMonthlyRows.length} linhas visíveis)</div>
             </div>
             <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-              <button
-                className={`tab-btn cyan ${gridFilterYr === "all" ? "on" : ""}`}
-                style={{ padding: "6px 12px", fontSize: 10 }}
-                onClick={() => setGridFilterYr("all")}
-              >Resumo Trimestral</button>
+              {[
+                { id: "anual", label: "Anual" },
+                { id: "trimestral", label: "Trimestral" },
+                { id: "mensal", label: "Mensal" },
+              ].map(mode => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  className={`tab-btn cyan ${gridFilterYr === "all" && gridGranularity === mode.id ? "on" : ""}`}
+                  style={{ padding: "6px 11px", fontSize: 10 }}
+                  onClick={() => { setGridFilterYr("all"); setGridGranularity(mode.id); }}
+                >{mode.label}</button>
+              ))}
               <DarkDropdown
                 value={gridFilterYr}
                 onChange={v => setGridFilterYr(v)}
                 T={T}
                 options={[
-                  { value: "all", label: "Escolher Ano Específico..." },
+                  { value: "all", label: "Todos os Anos" },
                   ...yearsList.map(yr => ({ value: yr, label: `Ano ${yr} (12 meses)` })),
                 ]}
                 buttonStyle={{ padding: "7px 12px", fontSize: 11, fontWeight: 700 }}

@@ -14,3 +14,7 @@ veltro-copilot-wasm/target/
 src/.DS_Store
 *.enc
 *.db
+test-results/
+playwright-report/
+*.db-wal
+*.db-shm

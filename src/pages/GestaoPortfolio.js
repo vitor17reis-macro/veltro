@@ -9,11 +9,15 @@ import VeltroDatePicker from "../components/VeltroDatePicker";
 const CATEGORIAS = ["Crypto", "ETF", "Acoes", "Outro"];
 const MOEDAS = ["EUR", "USD", "GBP"];
 
+const GEOGRAFIAS = ["Global", "EUA", "Europa", "Portugal", "Emergentes", "Cripto / Descentralizado", "Outro"];
+const SETORES = ["Índice Amplo", "Tecnologia", "Finanças", "Saúde", "Energia", "Ativo Digital", "Obrigações", "Outro"];
+
 const EMPTY_FORM = {
   nome: "", ticker: "", categoria: "Crypto", moeda: "EUR",
   quantidade: "", precoMedio: "", precoActual: "",
   dataAquisicao: "",
   precoAlvoCima: "", precoAlvoBaixo: "",
+  isin: "", geografia: "", setor: "", alvoPct: "", tese: "",
 };
 
 function Campo({ label, value, onChange, type = "text", placeholder = "", options = null, hint = "" }) {
@@ -73,7 +77,10 @@ export function ModalForm({ ativo, prefil, onSave, onClose }) {
     moeda: ativo.moeda || "EUR", quantidade: String(ativo.quantidade),
     precoMedio: String(ativo.precoMedio), precoActual: String(ativo.precoActual || ""),
     precoAlvoCima: String(ativo.precoAlvoCima || ""), precoAlvoBaixo: String(ativo.precoAlvoBaixo || ""),
+    isin: ativo.isin || "", geografia: ativo.geografia || "", setor: ativo.setor || "",
+    alvoPct: ativo.alvoPct != null ? String(ativo.alvoPct) : "", tese: ativo.tese || "",
   } : { ...EMPTY_FORM, ...(prefil || {}), precoActual: prefil?.precoActual ? String(prefil.precoActual) : "" });
+  const [showMeta, setShowMeta] = useState(Boolean(ativo?.isin || ativo?.tese || ativo?.alvoPct != null));
   const [erro, setErro] = useState("");
   const [saving, setSaving] = useState(false);
   const set = (k) => (v) => setForm(f => ({ ...f, [k]: v }));
@@ -112,6 +119,11 @@ export function ModalForm({ ativo, prefil, onSave, onClose }) {
       change24: ativo?.change24 || 0,
       precoAlvoCima: form.precoAlvoCima ? Number(form.precoAlvoCima) : null,
       precoAlvoBaixo: form.precoAlvoBaixo ? Number(form.precoAlvoBaixo) : null,
+      isin: form.isin?.trim().toUpperCase() || "",
+      geografia: form.geografia || undefined,
+      setor: form.setor || undefined,
+      alvoPct: form.alvoPct !== "" && !isNaN(Number(form.alvoPct)) ? Number(form.alvoPct) : null,
+      tese: form.tese?.trim() || "",
       transacoes: transacoesIniciais,
     });
     setSaving(false);
@@ -162,6 +174,46 @@ export function ModalForm({ ativo, prefil, onSave, onClose }) {
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
             <Campo label="Alerta acima de (€)" value={form.precoAlvoCima} onChange={set("precoAlvoCima")} type="number" placeholder="Opcional" hint="Take-profit" />
             <Campo label="Alerta abaixo de (€)" value={form.precoAlvoBaixo} onChange={set("precoAlvoBaixo")} type="number" placeholder="Opcional" hint="Stop-loss" />
+          </div>
+          <div style={{ borderTop: `1px solid ${T.border}`, paddingTop: 12 }}>
+            <button
+              type="button"
+              onClick={() => setShowMeta(v => !v)}
+              style={{
+                width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center",
+                background: "transparent", border: "none", padding: "4px 0", cursor: "pointer",
+                fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: T.cyan,
+              }}
+            >
+              <span>Metadados &amp; Tese de Investimento (Opcional)</span>
+              <span>{showMeta ? "▲ Ocultar" : "▼ Expandir"}</span>
+            </button>
+            {showMeta && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 12 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                  <Campo label="ISIN" value={form.isin} onChange={set("isin")} placeholder="ex: IE00B5BMR087" />
+                  <Campo label="Alvo na Carteira (%)" value={form.alvoPct} onChange={set("alvoPct")} type="number" placeholder="ex: 25" hint="Peso alvo opcional" />
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                  <Campo label="Geografia" value={form.geografia || "Global"} onChange={set("geografia")} options={GEOGRAFIAS} />
+                  <Campo label="Setor" value={form.setor || "Índice Amplo"} onChange={set("setor")} options={SETORES} />
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  <label style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700 }}>Tese / Notas do Investidor</label>
+                  <textarea
+                    value={form.tese}
+                    onChange={e => set("tese")(e.target.value)}
+                    rows={2}
+                    placeholder="Porque deténs este ativo? Ex: Core S&P 500 de acumulação a longo prazo..."
+                    style={{
+                      width: "100%", background: T.bgInput, border: `1px solid ${T.border}`,
+                      borderRadius: T.radiusSm || 8, padding: "10px 14px", fontSize: 12, color: T.text,
+                      outline: "none", boxSizing: "border-box", fontFamily: "inherit", resize: "vertical",
+                    }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </div>
         {form.quantidade && form.precoMedio && (

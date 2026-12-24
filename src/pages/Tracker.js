@@ -83,10 +83,17 @@ function CompactLedgerRow({ icon, label, value, planValue, onChange, disabled, c
         <input
           className="ledger-num-input v-num money-blur"
           aria-label={label}
-          type="number"
+          type={disabled || isReadOnly ? "text" : "number"}
+          step="0.01"
           inputMode="decimal"
           disabled={disabled || isReadOnly}
-          value={value ?? ""}
+          value={
+            disabled || isReadOnly
+              ? (value !== "" && value != null && Number.isFinite(Number(value))
+                  ? Number(value).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                  : "")
+              : (value ?? "")
+          }
           onChange={(e) => onChange && onChange(e.target.value)}
           placeholder="0.00"
           style={{
@@ -371,15 +378,16 @@ function TrackerContent({ context }) {
     return curr;
   }, [mPlan, prevPlan, viewM]);
 
-  const totalSubCats = useMemo(() => DESP_CATS.reduce((acc, cat) => acc + (Number(rv[cat.k]) || 0), 0), [rv]);
-  const despFinal = totalSubCats > 0 ? totalSubCats : (Number(rv.desp_real) || 0);
+  const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  const totalSubCats = useMemo(() => round2(DESP_CATS.reduce((acc, cat) => acc + (Number(rv[cat.k]) || 0), 0)), [rv]);
+  const despFinal = round2(totalSubCats > 0 ? totalSubCats : (Number(rv.desp_real) || 0));
 
   const audit = useMemo(() => {
-    const sal = Number(rv.sal_real) || 0;
-    const inv = INV_CATS_STATIC.reduce((acc, cat) => acc + (Number(rv[cat.k]) || 0), 0);
-    const livre = Number(rv.livre) || 0;
-    const totalOut = despFinal + inv + livre;
-    const desvio = sal - totalOut;
+    const sal = round2(rv.sal_real);
+    const inv = round2(INV_CATS_STATIC.reduce((acc, cat) => acc + (Number(rv[cat.k]) || 0), 0));
+    const livre = round2(rv.livre);
+    const totalOut = round2(despFinal + inv + livre);
+    const desvio = round2(sal - totalOut);
     const isBalanced = Math.abs(desvio) < 1;
     const sr = sal > 0 ? ((inv / sal) * 100) : 0;
     return { sal, despFinal, inv, livre, desvio, isBalanced, sr };

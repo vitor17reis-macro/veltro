@@ -4,6 +4,8 @@ import {
   calcSMA, calcEMA, calcRSI, calcBollinger, analyzePriceSeries,
   calcDCABacktest, calcReverseAverageDown, calcCryptoTaxExemption,
   detectETFOverlap, calcPortfolioAllocationImpact,
+  analyzePortfolioHealth,
+  calcTaxOpportunitiesPT,
 } from "../src/engine/marketAnalytics.ts";
 
 test("calcSMA e calcBollinger calculam medias e bandas sem NaN", () => {
@@ -72,4 +74,31 @@ test("calcDCABacktest, calcReverseAverageDown, calcCryptoTaxExemption, detectETF
   ]);
   assert.equal(Math.round(imp.pctBefore), 50);
   assert.equal(Math.round(imp.pctAfter), 60);
+});
+
+test("analyzePortfolioHealth e calcTaxOpportunitiesPT calculam HHI, drift, harvesting e janelas fiscais PT", () => {
+  const posicoes = [
+    {
+      ticker: "VUAA.DE", nome: "S&P 500 UCITS", categoria: "ETF",
+      current: 6000, invested: 5000, pl: 1000, precoActual: 100,
+      transacoes: [{ tipo: "compra", data: "2025-01-10", quantidade: 60, preco: 83.33 }],
+    },
+    {
+      ticker: "BTC-EUR", nome: "Bitcoin", categoria: "Crypto",
+      current: 4000, invested: 4500, pl: -500, precoActual: 80000,
+      transacoes: [{ tipo: "compra", data: "2026-02-01", quantidade: 0.05, preco: 90000 }],
+    },
+  ];
+  const h = analyzePortfolioHealth(posicoes, { ETF: 80, Crypto: 20 });
+  assert.ok(h.score >= 15 && h.score <= 100);
+  assert.ok(h.effectivePositions > 1 && h.effectivePositions <= 2);
+  assert.equal(h.maxWeightTicker, "VUAA.DE");
+  assert.equal(h.maxDriftPct, 20);
+  assert.ok(h.actions.length >= 1);
+
+  const tax = calcTaxOpportunitiesPT(posicoes, new Date("2026-12-24T00:00:00Z"));
+  assert.equal(tax.harvesting.length, 1);
+  assert.equal(tax.harvesting[0].ticker, "BTC-EUR");
+  assert.equal(tax.harvesting[0].poupancaIrs28, 140);
+  assert.ok(tax.upcomingWindows.some(w => w.ticker === "BTC-EUR" && w.diasRestantes <= 60));
 });

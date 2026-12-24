@@ -164,6 +164,12 @@ export default function PensoesPT() {
     if (mcTimerRef.current) clearTimeout(mcTimerRef.current);
   }, []);
 
+  // Sincroniza idadeAtual quando o utilizador altera o perfil (Nome/Idade) em Configurações
+  useEffect(() => {
+    const nextAge = clamp(preferencias?.pensoesPT?.idadeAtual ?? idadeDerivada, 18, 65);
+    setIdadeAtual(prev => (prev !== nextAge ? nextAge : prev));
+  }, [preferencias?.birthYear, preferencias?.birthMonth, preferencias?.pensoesPT?.idadeAtual, idadeDerivada]);
+
   // ── Cálculos Core ───────────────────────────────────────────────────────────
   const fireMetrics = useMemo(() => {
     if (!activePlan) return null;
@@ -655,7 +661,7 @@ export default function PensoesPT() {
                 subtitle={`Património final projetado em ${mcResultado.nSims?.toLocaleString("pt-PT")} simulações com volatilidade anual de ${mcVol}%.`}
                 T={T}
               />
-              <div style={{ width: "100%", height: 220 }}>
+              <div className="money-blur" style={{ width: "100%", height: 220 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart
                     data={[
@@ -735,7 +741,7 @@ export default function PensoesPT() {
                       </div>
                     </div>
                     <div style={{ fontSize: 11, color: T.textSub, lineHeight: 1.55 }}>
-                      Com inflação média de <strong style={{ color: T.text }}>{infPct.toFixed(1)}%/ano</strong>, os {fmt(nominalFim)} em {lastInf.yr} compram o equivalente a <strong className="money-blur" style={{ color: T.cyan }}>{fmt(realFim)}</strong> hoje{fireNominalFim > 0 ? ` (e o teu alvo FIRE equivale a ${fmt(fireNominalFim)} nominais nessa data)` : ""}.
+                      Com inflação média de <strong style={{ color: T.text }}>{infPct.toFixed(1)}%/ano</strong>, os <span className="money-blur">{fmt(nominalFim)}</span> em {lastInf.yr} compram o equivalente a <strong className="money-blur" style={{ color: T.cyan }}>{fmt(realFim)}</strong> hoje{fireNominalFim > 0 ? (<> (e o teu alvo FIRE equivale a <span className="money-blur">{fmt(fireNominalFim)}</span> nominais nessa data)</>) : ""}.
                     </div>
                   </Card>
                 )}
@@ -808,7 +814,7 @@ export default function PensoesPT() {
                 subtitle="A linha vertical marca a entrada da Pensão Seg. Social PT, reduzindo o esforço sobre a carteira."
                 T={T}
               />
-              <div style={{ width: "100%", height: 320 }}>
+              <div className="money-blur" style={{ width: "100%", height: 320 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={fireBridge?.trajeto || []} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                     <CartesianGrid {...getChartGridProps(T)} />
@@ -945,7 +951,7 @@ export default function PensoesPT() {
                 }
                 T={T}
               />
-              <div style={{ width: "100%", height: 290 }}>
+              <div className="money-blur" style={{ width: "100%", height: 290 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={simSS?.curvaIdades || []} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                     <CartesianGrid {...getChartGridProps(T)} />

@@ -156,3 +156,44 @@ test("calcFireBridgeSimulation preserva identidade contabilistica anual e VPW ac
   assert.ok(Math.abs(y1.saldoInicial - expectedNext) < 1.5);
   assert.ok(sim.curvaIdades === undefined && sim.capitalNoFIRE === 600000);
 });
+
+
+test("Edge cases Pensões PT: carreira curta (<15a), reforma antecipada extrema e SWR zero/baixo sem NaN", () => {
+  const shortCareer = simularPensaoPortugal({
+    idadeAtual: 55,
+    idadeInicioDescontos: 48,
+    idadeReforma: 60,
+    salarioBrutoMensal: 1400,
+    swrAnual: 0,
+    capitalAtualComplementar: 20000,
+    aporteMensalAtual: 200,
+  });
+  for (const k of ["pensaoEfetivaBruta14", "pensaoEfetiva12", "fossoMensal12", "capitalNecessario", "esforcoAdicionalMes"]) {
+    assert.ok(Number.isFinite(shortCareer[k]), `${k} deve ser finito em carreira curta + SWR 0`);
+  }
+
+  const lowSwr = simularPensaoPortugal({
+    idadeAtual: 25,
+    idadeInicioDescontos: 22,
+    idadeReforma: 60,
+    salarioBrutoMensal: 2000,
+    swrAnual: 0.005,
+    capitalAtualComplementar: 10000,
+    aporteMensalAtual: 300,
+  });
+  assert.ok(Number.isFinite(lowSwr.capitalNecessario) && lowSwr.capitalNecessario >= 0);
+
+  const extremeBridge = calcFireBridgeSimulation({
+    idadeFIRE: 35,
+    idadeSS: 67,
+    capitalNoFIRE: 350000,
+    despesaMensalLiquida: 1400,
+    pensaoMensalLiquida12: 750,
+    retornoRealCarteira: 0.04,
+    estrategia: "guyton",
+    taxaIRS: 0.196,
+    anosHorizonteTotal: 55,
+  });
+  assert.ok(Array.isArray(extremeBridge.trajeto) && extremeBridge.trajeto.length >= 50);
+  assert.ok(extremeBridge.trajeto.every(r => Number.isFinite(r.saldoInicial) && Number.isFinite(r.levantamentoBruto)));
+});

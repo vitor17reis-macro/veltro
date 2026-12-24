@@ -116,7 +116,18 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
               <span className="font-syne" style={{ fontSize: 32, fontWeight: 800, color: T.text }}>{pos.nome}</span>
               <Badge color={catColor} filled>{pos.categoria}</Badge>
             </div>
-            <div style={{ fontSize: 12, color: T.textMuted }}>{pos.ticker} · {pos.moeda}</div>
+            <div style={{ fontSize: 12, color: T.textMuted, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <span>{pos.ticker} · {pos.moeda}</span>
+              {pos.isin && <span>· ISIN {pos.isin}</span>}
+              {pos.geografia && <span>· {pos.geografia}</span>}
+              {pos.setor && <span>· {pos.setor}</span>}
+              {pos.alvoPct != null && <span style={{ color: T.cyan, fontWeight: 700 }}>· Alvo {pos.alvoPct}%</span>}
+            </div>
+            {pos.tese && (
+              <div style={{ marginTop: 8, fontSize: 12, color: T.textSub, background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 12px", maxWidth: 520, lineHeight: 1.5 }}>
+                <strong style={{ color: T.text }}>Tese:</strong> {pos.tese}
+              </div>
+            )}
           </div>
           <div style={{ display: "flex", gap: T.sp(8), alignItems: "center" }}>
             <button onClick={() => { onClose(); setTimeout(() => onDCA && onDCA(pos), 50); }} style={{ padding: `${T.sp(8)}px ${T.sp(16)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: `${T.cyan}14`, color: T.cyan, border: `1px solid ${T.cyan}45`, borderRadius: 8, cursor: "pointer" }}>DCA</button>

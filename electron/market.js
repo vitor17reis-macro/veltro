@@ -63,6 +63,7 @@ const COINGECKO_SYMBOL_MAP = {
 
 const COINGECKO_MAP = {
   'BLOCK-EUR': 'blockasset',
+  'BLOCK-USD': 'blockasset',
   'NEAR-EUR': 'near',
   'PENDLE-EUR': 'pendle',
   'RNDR-EUR': 'render-token',
