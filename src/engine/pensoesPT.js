@@ -704,3 +704,156 @@ export function calcFireBridgeSimulation({
   };
 }
 
+
+
+/**
+ * Single Source of Truth (SSOT) para Reforma & FIRE.
+ * Liga diretamente o plano financeiro ativo ("O Meu Plano"), o património investido real,
+ * e os pressupostos de inflação/retorno para garantir coerência numérica total entre:
+ *  - Rota FIRE
+ *  - Monte Carlo
+ *  - Risco de Crash (Sequence of Returns)
+ *  - Poder de Compra Real vs. Nominal
+ *  - FIRE Bridge & SWR
+ *  - Pensão Seg. Social PT
+ */
+export function buildUnifiedFireAssumptions({
+  cfg = {},
+  activePlan = null,
+  accumRealData = {},
+  realKeys = [],
+  portfolioMarketTotal = 0,
+  sp500MarketValue = 0,
+  inflationAdjusted = null,
+  preferencias = {},
+  horizonteModo = "reforma", // "reforma" (67a) | "fire" (data FIRE do plano)
+} = {}) {
+  const safeN = (v, fb = 0) => (Number.isFinite(Number(v)) ? Number(v) : fb);
+  const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, safeN(v, lo)));
+
+  const nowYear = new Date().getFullYear();
+  const birthYear = safeN(preferencias?.birthYear, nowYear - 30);
+  const idadeAtual = clampN(nowYear - birthYear, 18, 65);
+  const idadeReformaLegal = Math.round(PT_PENSION_CONSTANTS.IDADE_NORMAL_2027_ANOS);
+
+  const meses = Array.isArray(activePlan?.monthly) ? activePlan.monthly : [];
+  const totalMesesPlano = meses.length;
+
+  // Último mês real confirmado
+  const ks = (realKeys || []).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+  const ksValidas = ks.filter(k => accumRealData?.[k]?.sp != null);
+  const ultimoMesReal = ksValidas.length ? ksValidas[ksValidas.length - 1] : 0;
+
+  // Capital investido atual (única fonte de verdade)
+  const pTotal = safeN(portfolioMarketTotal, 0);
+  const spTotal = safeN(sp500MarketValue, 0);
+  const lastRealSp = ultimoMesReal > 0 ? safeN(accumRealData[ultimoMesReal]?.sp, 0) : 0;
+  let capitalAtual = 0;
+  let origemCapital = "O Meu Plano (mês 1)";
+  if (pTotal > 0) {
+    capitalAtual = pTotal;
+    origemCapital = "Portfólio Real (valor de mercado)";
+  } else if (spTotal > 0) {
+    capitalAtual = spTotal;
+    origemCapital = "Posição S&P 500 Real";
+  } else if (lastRealSp > 0) {
+    capitalAtual = lastRealSp;
+    origemCapital = "Auditoria Mensal (último mês confirmado)";
+  } else if (meses.length > 0) {
+    capitalAtual = safeN(meses[0]?.sp, 0);
+  }
+
+  // Aporte mensal projetado (média dos próximos 12 meses de O Meu Plano)
+  let aporteMensalPlano = Math.round(safeN(cfg?.sal, 1500) * safeN(cfg?.sp_pct, 0.15));
+  if (meses.length > 0) {
+    const startIdx = Math.min(ultimoMesReal, Math.max(0, meses.length - 1));
+    const slice = meses.slice(startIdx, Math.min(meses.length, startIdx + 12));
+    if (slice.length > 0) {
+      const avgAsp = slice.reduce((acc, r) => acc + safeN(r?.asp, 0), 0) / slice.length;
+      if (avgAsp > 0) aporteMensalPlano = Math.round(avgAsp);
+    }
+  }
+
+  // Taxas nominais, inflação e retorno real (equação exata de Fisher)
+  const retornoNominalAnual = clampN(cfg?.sp_ret ?? 0.08, 0.01, 0.18);
+  const inflacaoAnual = clampN(inflationAdjusted?.projectionRate ?? 0.023, 0, 0.08);
+  const retornoRealAnual = Math.max(0.005, (1 + retornoNominalAnual) / (1 + inflacaoAnual) - 1);
+  const crescSalRealAnual = clampN(cfg?.grow ?? 0.02, 0, 0.08);
+  const salarioLiquidoPlano = Math.max(500, safeN(cfg?.sal, 1500));
+  const salarioBrutoEstimado = clampN(Math.round((salarioLiquidoPlano / 0.76) / 50) * 50, 870, 15000);
+  const despesaMensalFire = clampN(cfg?.fire_desp ?? cfg?.desp ?? 1500, 400, 10000);
+
+  // Alvo FIRE (Preços de Hoje — real)
+  const alvoFireReal = Math.max(1000, safeN(activePlan?.fire_n1, despesaMensalFire * 12 * 25));
+  const alvoFireComCasaReal = Math.max(1000, safeN(activePlan?.fire_n2, safeN(cfg?.fire_desp2, despesaMensalFire * 0.8) * 12 * 25));
+
+  // Idade e mês FIRE do plano
+  const mesFirePlano = activePlan?.ms?.fnc?.m ?? null;
+  const idadeFirePlano = activePlan?.ms?.fnc?.age ?? Math.min(idadeReformaLegal, idadeAtual + 25);
+
+  // Horizonte de avaliação unificado (evita compounding absurdo até aos 85 anos / 2086!)
+  const mesesAteReforma = Math.max(60, Math.round((idadeReformaLegal - idadeAtual) * 12));
+  let horizonteMeses = totalMesesPlano > 0 ? Math.min(totalMesesPlano, ultimoMesReal + mesesAteReforma) : mesesAteReforma;
+  if (horizonteModo === "fire" && mesFirePlano != null && mesFirePlano > ultimoMesReal + 12) {
+    horizonteMeses = Math.min(totalMesesPlano || mesFirePlano, mesFirePlano);
+  }
+  horizonteMeses = Math.max(ultimoMesReal + 12, horizonteMeses);
+  if (totalMesesPlano > 0) horizonteMeses = Math.min(totalMesesPlano, horizonteMeses);
+
+  const mesesFuturos = Math.max(1, horizonteMeses - ultimoMesReal);
+  const anosFuturos = mesesFuturos / 12;
+  const deflatorHorizonte = Math.pow(1 + inflacaoAnual, anosFuturos);
+
+  const rowHorizonte = totalMesesPlano > 0 ? meses[Math.min(totalMesesPlano - 1, Math.max(0, horizonteMeses - 1))] : null;
+  const horizonteAno = rowHorizonte?.yr ?? (nowYear + Math.round(anosFuturos));
+  const horizonteIdade = Math.round(idadeAtual + anosFuturos);
+
+  const alvoFireNominalHorizonte = alvoFireReal * deflatorHorizonte;
+  const spPlanoHorizonteNominal = safeN(rowHorizonte?.sp, 0);
+  const spPlanoHorizonteReal = spPlanoHorizonteNominal / deflatorHorizonte;
+  const richPlanoHorizonteNominal = safeN(rowHorizonte?.rich, spPlanoHorizonteNominal);
+  const richPlanoHorizonteReal = richPlanoHorizonteNominal / deflatorHorizonte;
+
+  const origemDados = [
+    { id: "capital", campo: "Capital Investido Atual", valor: capitalAtual, formato: "eur", origem: origemCapital },
+    { id: "aporte", campo: "Aporte Mensal (Média 12m)", valor: aporteMensalPlano, formato: "eurMes", origem: "O Meu Plano (fases ativas)" },
+    { id: "retornoNom", campo: "Retorno Nominal Anual", valor: retornoNominalAnual * 100, formato: "pct", origem: "O Meu Plano (S&P 500)" },
+    { id: "inflacao", campo: "Inflação Anual Projetada", valor: inflacaoAnual * 100, formato: "pct", origem: inflationAdjusted?.source || "Eurostat / Pressuposto PT" },
+    { id: "retornoReal", campo: "Retorno Real Anual (Fisher)", valor: retornoRealAnual * 100, formato: "pct", origem: "(1 + Nominal) / (1 + Inflação) − 1" },
+    { id: "alvoFire", campo: "Alvo FIRE (Preços de Hoje)", valor: alvoFireReal, formato: "eur", origem: `O Meu Plano (${Math.round(despesaMensalFire)} €/mês × 12 × 25)` },
+    { id: "horizonte", campo: "Horizonte de Avaliação", valor: `${horizonteAno} (${horizonteIdade} anos)`, formato: "text", origem: horizonteModo === "fire" ? "Data FIRE prevista no Plano" : `Idade legal de reforma PT (${idadeReformaLegal}a)` },
+  ];
+
+  return {
+    idadeAtual,
+    idadeReformaLegal,
+    idadeFirePlano,
+    mesFirePlano,
+    ultimoMesReal,
+    horizonteModo,
+    horizonteMeses,
+    mesesFuturos,
+    anosFuturos,
+    horizonteAno,
+    horizonteIdade,
+    capitalAtual,
+    origemCapital,
+    aporteMensalPlano,
+    retornoNominalAnual,
+    inflacaoAnual,
+    retornoRealAnual,
+    crescSalRealAnual,
+    salarioLiquidoPlano,
+    salarioBrutoEstimado,
+    despesaMensalFire,
+    alvoFireReal,
+    alvoFireComCasaReal,
+    alvoFireNominalHorizonte,
+    deflatorHorizonte,
+    spPlanoHorizonteNominal,
+    spPlanoHorizonteReal,
+    richPlanoHorizonteNominal,
+    richPlanoHorizonteReal,
+    origemDados,
+  };
+}

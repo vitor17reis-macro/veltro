@@ -1438,21 +1438,27 @@ export function calcMonteCarloFIRE(plan, cfg, accumRealData, realKeys, opts = {}
     fatorAporte = 1,
     inflacaoAnual = 0,
     seed = 20260920,
+    horizonteMeses = null,
+    spInicialOverride = null,
   } = opts;
   if (!plan?.monthly?.length || !plan?.fire_n1) return null;
 
   const meses = plan.monthly;
-  const horizonte = meses.length;
+  // Só o FUTURO é aleatório: arranca do último mês real com S&P500 confirmado.
+  const ks = (realKeys || []).map(Number).sort((a, b) => a - b);
+  const ksValidas = ks.filter(k => accumRealData?.[k]?.sp != null);
+  const ultimoMesReal = ksValidas.length ? ksValidas[ksValidas.length - 1] : 0;
+  const horizonte = horizonteMeses != null && Number.isFinite(Number(horizonteMeses))
+    ? Math.max(ultimoMesReal + 1, Math.min(meses.length, Math.round(Number(horizonteMeses))))
+    : meses.length;
   const spRetAnual = cfg?.sp_ret ?? 0.10;
   const sM = volatilidadeAnual / Math.sqrt(12);
   // E[G] = exp(mu + s²/2). Aritmético: E[G] = (1+r)^(1/12). CAGR: mediana de G^12 = 1+r.
   const muLog = Math.log(1 + spRetAnual) / 12 - (modoRetorno === "cagr" ? 0 : (sM * sM) / 2);
 
-  // Só o FUTURO é aleatório: arranca do último mês real com S&P500 confirmado.
-  const ks = (realKeys || []).map(Number).sort((a, b) => a - b);
-  const ksValidas = ks.filter(k => accumRealData?.[k]?.sp != null);
-  const ultimoMesReal = ksValidas.length ? ksValidas[ksValidas.length - 1] : 0;
-  const spInicial = ultimoMesReal > 0 ? accumRealData[ultimoMesReal].sp : 0;
+  const spInicial = spInicialOverride != null && Number.isFinite(Number(spInicialOverride)) && Number(spInicialOverride) >= 0
+    ? Number(spInicialOverride)
+    : (ultimoMesReal > 0 ? accumRealData[ultimoMesReal].sp : 0);
   const passos = horizonte - ultimoMesReal;
   if (passos <= 0) return null;
 
@@ -1502,12 +1508,24 @@ export function calcMonteCarloFIRE(plan, cfg, accumRealData, realKeys, opts = {}
   let acima = 0;
   for (let s = 0; s < nSims; s++) if (finais[s] >= alvos[horizonte]) acima++;
 
+  const deflatorFim = Math.pow(1 + Math.max(0, inflacaoAnual), passos / 12);
+  const p10Nom = pf(0.10);
+  const p50Nom = pf(0.50);
+  const p90Nom = pf(0.90);
+
   return {
     nSims, seed, probabilidade, ic95,
     probFinal: acima / nSims,
     p10: mk(percentil(0.10)), p50: mk(percentil(0.50)), p90: mk(percentil(0.90)),
-    patrimonioFinal: { p10: pf(0.10), p50: pf(0.50), p90: pf(0.90) },
+    patrimonioFinal: { p10: p10Nom, p50: p50Nom, p90: p90Nom },
+    patrimonioFinalReal: { p10: p10Nom / deflatorFim, p50: p50Nom / deflatorFim, p90: p90Nom / deflatorFim },
     alvoFinal: alvos[horizonte],
+    alvoFinalReal: plan.fire_n1,
+    horizonteMeses: horizonte,
+    horizonteAno: meses[horizonte - 1]?.yr ?? null,
+    horizonteIdade: idadeNoMes(horizonte),
+    spInicial,
+    deflatorFim,
     volatilidadeAnual, modoRetorno, fatorAporte, inflacaoAnual,
   };
 }
@@ -2156,24 +2174,75 @@ export function calcRetirementComparison(plan) {
 // ── SEQUENCE OF RETURNS RISK ──────────────────────────────────────────────────
 // Mesmo retorno médio anualizado, mas em ordens diferentes: queda cedo vs
 // queda tarde. Mostra o impacto na riqueza final apesar da média ser igual.
-export function calcSequenceRisk(baseCfg) {
+export function calcSequenceRisk(baseCfg, opts = null) {
   // Sequência A: queda de -30% nos primeiros 3 anos, depois recuperação normal
   // Sequência B: crescimento normal, queda de -30% nos últimos 3 anos antes do fim
-  const MONTHS = 417;
   const badYears = 3;
+  const shockLen = badYears * 12;
+  const plan = opts?.plan || null;
+
+  if (plan?.monthly?.length) {
+    const meses = plan.monthly;
+    const ks = (opts.realKeys || []).map(Number).sort((a, b) => a - b).filter(k => opts.accumRealData?.[k]?.sp != null);
+    const ultimoMesReal = ks.length ? ks[ks.length - 1] : 0;
+    const horizonte = opts.horizonteMeses != null && Number.isFinite(Number(opts.horizonteMeses))
+      ? Math.max(ultimoMesReal + shockLen, Math.min(meses.length, Math.round(Number(opts.horizonteMeses))))
+      : meses.length;
+    const passos = Math.max(1, horizonte - ultimoMesReal);
+    const spInicial = opts.spInicialOverride != null && Number.isFinite(Number(opts.spInicialOverride)) && Number(opts.spInicialOverride) >= 0
+      ? Number(opts.spInicialOverride)
+      : (ultimoMesReal > 0 ? opts.accumRealData[ultimoMesReal].sp : 0);
+    const spRet = baseCfg?.sp_ret ?? 0.08;
+    const monthlyRet = Math.pow(1 + spRet, 1 / 12) - 1;
+    const shockMonthlyRet = Math.pow(1 - 0.30, 1 / shockLen) - 1;
+    const infAnual = Math.max(0, Number(opts.inflacaoAnual) || 0);
+    const deflatorFim = Math.pow(1 + infAnual, passos / 12);
+
+    const run = (shockStartIdx) => {
+      let sp = spInicial;
+      for (let j = 0; j < passos; j++) {
+        const i = ultimoMesReal + j;
+        const asp = meses[i]?.asp ?? 0;
+        const inShock = shockStartIdx != null && j >= shockStartIdx && j < shockStartIdx + shockLen;
+        sp = (sp + asp) * (1 + (inShock ? shockMonthlyRet : monthlyRet));
+      }
+      return sp;
+    };
+
+    const spNoShock = run(null);
+    const spEarlyShock = run(0);
+    const spLateShock = run(Math.max(0, passos - shockLen));
+    return {
+      spNoShock,
+      spEarlyShock,
+      spLateShock,
+      spNoShockReal: spNoShock / deflatorFim,
+      spEarlyShockReal: spEarlyShock / deflatorFim,
+      spLateShockReal: spLateShock / deflatorFim,
+      earlyShockImpact: spEarlyShock - spNoShock,
+      lateShockImpact: spLateShock - spNoShock,
+      earlyShockPct: spNoShock > 0 ? (spEarlyShock - spNoShock) / spNoShock : null,
+      lateShockPct: spNoShock > 0 ? (spLateShock - spNoShock) / spNoShock : null,
+      horizonteMeses: horizonte,
+      horizonteAno: meses[horizonte - 1]?.yr ?? null,
+      horizonteIdade: idadeNoMes(horizonte),
+      spInicial,
+      deflatorFim,
+    };
+  }
+
+  const MONTHS = 417;
 
   function runWithShock(shockStartMonth) {
     const cfg = { ...baseCfg };
     const monthlyRet = Math.pow(1 + cfg.sp_ret, 1/12) - 1;
-    const shockMonthlyRet = Math.pow(1 - 0.30, 1/(badYears*12)) - 1; // distribui -30% pelos meses de choque
+    const shockMonthlyRet = Math.pow(1 - 0.30, 1/(badYears*12)) - 1;
 
-    // Corre um runPlan modificado manualmns, reaproveitando a mesma lógica de sp
-    // através de uma função local simplificada focada só na série de sp
     let sp = 0;
     for (let i = 0; i < MONTHS; i++) {
       const m = i + 1;
       const inShockWindow = m >= shockStartMonth && m < shockStartMonth + badYears*12;
-      const asp = cfg.sal * cfg.sp_pct; // aproximação simplificada do aporte mensal
+      const asp = cfg.sal * cfg.sp_pct;
       const rate = inShockWindow ? shockMonthlyRet : monthlyRet;
       sp = (sp + asp) * (1 + rate);
     }

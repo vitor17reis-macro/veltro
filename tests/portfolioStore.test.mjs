@@ -147,3 +147,81 @@ test("calcBandRebalance respeita bandas de tolerância e calcula Smart Aporte se
   assert.equal(res.aportePlan[0].categoria, "ETF");
   assert.equal(res.aportePlan[0].valor, 500);
 });
+
+
+test("migratePortfolioToV2 é idempotente e preserva totais ao cêntimo em edge cases (sem lotes, EUR/USD, compras/vendas parciais)", () => {
+  const legacy = {
+    portfolio_posicoes: [
+      {
+        id: "no_tx_eur",
+        nome: "Certificados de Aforro",
+        ticker: "CA-F",
+        categoria: "Obrigacoes",
+        moeda: "EUR",
+        quantidade: 1250,
+        precoMedio: 1.00,
+        precoActual: 1.03,
+        transacoes: [],
+      },
+      {
+        id: "usd_partial",
+        nome: "Apple Inc.",
+        ticker: "AAPL",
+        categoria: "Acoes",
+        moeda: "USD",
+        quantidade: 7.5,
+        precoMedio: 185.40,
+        precoActual: 224.80,
+        transacoes: [
+          { id: "a1", tipo: "compra", quantidade: 5, preco: 170.20, custos: 2.50, data: "2024-02-15" },
+          { id: "a2", tipo: "compra", quantidade: 5, preco: 200.60, custos: 2.50, data: "2025-07-10" },
+          { id: "a3", tipo: "venda", quantidade: 2.5, preco: 215.00, custos: 1.50, data: "2026-04-01" },
+        ],
+      },
+      {
+        id: "crypto_zero_tx",
+        nome: "Ethereum",
+        ticker: "ETH-EUR",
+        categoria: "Crypto",
+        moeda: "EUR",
+        quantidade: 1.25,
+        precoMedio: 2400.12,
+        precoActual: 2950.44,
+      },
+    ],
+    portfolio_historico: [
+      { data: "2026-01-01", valor: 5800.25 },
+      { data: "2026-12-01", valor: 6661.55 },
+    ],
+    alocacaoAlvo: { Obrigacoes: 20, Acoes: 40, Crypto: 40 },
+  };
+
+  const sumLegacyVal = legacy.portfolio_posicoes.reduce((a, p) => a + p.quantidade * p.precoActual, 0);
+  const sumLegacyQty = legacy.portfolio_posicoes.reduce((a, p) => a + p.quantidade, 0);
+
+  const run1 = migratePortfolioToV2(legacy, new Date("2026-12-25T00:00:00Z"));
+  const serialized1 = serializePortfolioV2ForStorage(legacy, run1);
+  const run2 = migratePortfolioToV2(serialized1, new Date("2026-12-25T00:00:00Z"));
+
+  const sumV2Run1Val = run1.assets.reduce((a, p) => a + (Number(p.quantidade) || 0) * (Number(p.precoActual) || 0), 0);
+  const sumV2Run2Val = run2.assets.reduce((a, p) => a + (Number(p.quantidade) || 0) * (Number(p.precoActual) || 0), 0);
+  const sumV2Run1Qty = run1.assets.reduce((a, p) => a + (Number(p.quantidade) || 0), 0);
+  const sumLotsVal = run1.taxLots.reduce((a, l) => a + l.valorAtual, 0);
+
+  // Totais ao cêntimo idênticos pré e pós-migração (e entre 1.ª e 2.ª migração)
+  assert.equal(Math.round(sumV2Run1Val * 100), Math.round(sumLegacyVal * 100));
+  assert.equal(Math.round(sumV2Run2Val * 100), Math.round(sumLegacyVal * 100));
+  assert.equal(Math.round(sumLotsVal * 100), Math.round(sumLegacyVal * 100));
+  assert.ok(Math.abs(sumV2Run1Qty - sumLegacyQty) < 1e-9);
+
+  // Moedas EUR e USD preservadas intactas
+  assert.equal(run1.assets.find(a => a.id === "usd_partial").moeda, "USD");
+  assert.equal(run1.assets.find(a => a.id === "no_tx_eur").moeda, "EUR");
+  // Posição sem transações gera lote fallback exato (1250 un.)
+  const caLot = run1.taxLots.find(l => l.assetId === "no_tx_eur");
+  assert.ok(caLot && caLot.quantidadeRemanescente === 1250);
+  // Idempotência: número de ativos, lotes e snapshots idêntico na 2.ª passagem
+  assert.equal(run2.assets.length, run1.assets.length);
+  assert.equal(run2.taxLots.length, run1.taxLots.length);
+  assert.equal(run2.snapshots.length, run1.snapshots.length);
+});

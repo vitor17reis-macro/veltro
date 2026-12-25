@@ -8,8 +8,30 @@ async function runPensoesSuite(win, checkRoute) {
   expect(loadMs).toBeLessThan(2500);
   await win.waitForTimeout(300);
 
+  // Verifica bloco SSOT "Origem dos dados & Pressupostos ativos" e ligação a O Meu Plano
+  const ssotHeader = win.locator("text=Origem dos dados & Pressupostos ativos").first();
+  await ssotHeader.waitFor({ state: "visible", timeout: 5000 });
+  await expect(win.locator("body")).toContainText(/Ligado a O Meu Plano/i);
+
+  // Expande e valida o detalhe de origem dos dados
+  const detailBtn = win.locator('button:has-text("Ver origem dos dados")').first();
+  await detailBtn.waitFor({ state: "visible", timeout: 5000 });
+  await detailBtn.click();
+  await expect(win.locator("body")).toContainText(/Retorno Real Anual \(Fisher\)/i);
+  await expect(win.locator("body")).toContainText(/Horizonte de Avaliação/i);
+
+  // Testa alternância Base Real vs Nominal
+  const nomBtn = win.locator('button:has-text("Nominais (Futuros)")').first();
+  await nomBtn.waitFor({ state: "visible", timeout: 5000 });
+  await nomBtn.click();
+  await win.waitForTimeout(150);
+  const realBtn = win.locator('button:has-text("Preços de Hoje (Real)")').first();
+  await realBtn.waitFor({ state: "visible", timeout: 5000 });
+  await realBtn.click();
+  await win.waitForTimeout(150);
+
   for (const tab of ["FIRE & Monte Carlo", "FIRE Bridge & SWR", "Pensão Seg. Social PT", "Laboratório"]) {
-    const el = win.locator(`text=/${tab}/i`).first();
+    const el = win.locator(`[role="tab"]:has-text("${tab}")`).first();
     await el.waitFor({ state: "visible", timeout: 5000 });
     await el.click();
     await win.waitForTimeout(180);

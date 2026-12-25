@@ -1,13 +1,17 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useLayoutEffect, useEffect } from "react";
 import { useApp } from "../context/AppContext";
 
 /**
  * Barra de abas centralizada Veltro — adapta-se automaticamente ao estilo global
- * T.slicerStyle ("pill" | "underline" | "glass"), T.accent e T.radiusSm.
+ * T.slicerStyle ("pill" | "underline" | "glass"), T.accent e T.radiusSm,
+ * com indicador ativo deslizante acelerado por GPU (respeita prefers-reduced-motion).
  */
 export default function VeltroTabs({ tabs = [], active, onChange, size = "md", style = {} }) {
   const { T } = useApp();
   const [hoveredId, setHoveredId] = useState(null);
+  const [indicator, setIndicator] = useState({ left: 0, width: 0, top: 0, height: 0, ready: false });
+  const listRef = useRef(null);
+  const btnRefs = useRef({});
   const mode = T.slicerStyle || "pill";
   const isSm = size === "sm";
   const pad = isSm ? "6px 12px" : "8px 15px";
@@ -15,8 +19,31 @@ export default function VeltroTabs({ tabs = [], active, onChange, size = "md", s
   const rOuter = T.radiusSm || 12;
   const rInner = Math.max(7, rOuter - 3);
 
+  const measureIndicator = () => {
+    const el = btnRefs.current[active];
+    if (!el) return;
+    setIndicator({
+      left: el.offsetLeft,
+      top: el.offsetTop,
+      width: el.offsetWidth,
+      height: el.offsetHeight,
+      ready: true,
+    });
+  };
+
+  useLayoutEffect(() => {
+    measureIndicator();
+  }, [active, tabs.length, mode, size]);
+
+  useEffect(() => {
+    const onResize = () => measureIndicator();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [active, mode, size]);
+
   const containerStyle = mode === "underline"
     ? {
+        position: "relative",
         display: "inline-flex",
         alignSelf: "flex-start",
         alignItems: "center",
@@ -28,6 +55,7 @@ export default function VeltroTabs({ tabs = [], active, onChange, size = "md", s
       }
     : mode === "glass"
     ? {
+        position: "relative",
         display: "inline-flex",
         alignSelf: "flex-start",
         alignItems: "center",
@@ -36,6 +64,7 @@ export default function VeltroTabs({ tabs = [], active, onChange, size = "md", s
         ...style,
       }
     : {
+        position: "relative",
         display: "inline-flex",
         alignSelf: "flex-start",
         gap: 4,
@@ -49,7 +78,47 @@ export default function VeltroTabs({ tabs = [], active, onChange, size = "md", s
       };
 
   return (
-    <div role="tablist" style={containerStyle}>
+    <div ref={listRef} role="tablist" style={containerStyle}>
+      {/* Indicador ativo deslizante (GPU transform) */}
+      {indicator.ready && mode === "pill" && (
+        <span
+          aria-hidden="true"
+          className="veltro-tab-indicator"
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            width: indicator.width,
+            height: indicator.height,
+            transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`,
+            borderRadius: rInner,
+            background: T.bgElevated,
+            border: `1px solid ${T.accentBorder}`,
+            boxShadow: T.shadowSm,
+            pointerEvents: "none",
+            zIndex: 0,
+          }}
+        />
+      )}
+      {indicator.ready && mode === "underline" && (
+        <span
+          aria-hidden="true"
+          className="veltro-tab-indicator"
+          style={{
+            position: "absolute",
+            left: 0,
+            bottom: -1,
+            width: indicator.width,
+            height: 2,
+            transform: `translate3d(${indicator.left}px, 0, 0)`,
+            background: T.accent,
+            borderRadius: 999,
+            pointerEvents: "none",
+            zIndex: 1,
+          }}
+        />
+      )}
+
       {tabs.map((tab) => {
         const isActive = tab.id === active;
         const isHovered = hoveredId === tab.id && !isActive;
@@ -57,6 +126,8 @@ export default function VeltroTabs({ tabs = [], active, onChange, size = "md", s
         let btnStyle;
         if (mode === "underline") {
           btnStyle = {
+            position: "relative",
+            zIndex: 1,
             padding: pad,
             fontSize,
             fontWeight: isActive ? 700 : 600,
@@ -64,11 +135,9 @@ export default function VeltroTabs({ tabs = [], active, onChange, size = "md", s
             background: isHovered ? T.bgHover : "transparent",
             color: isActive ? T.text : isHovered ? T.text : T.textSub,
             border: "none",
-            borderBottom: `2px solid ${isActive ? T.accent : "transparent"}`,
-            marginBottom: -3,
             borderRadius: "8px 8px 0 0",
             cursor: "pointer",
-            transition: "all 0.16s ease",
+            transition: "color 0.14s ease, background 0.14s ease",
             whiteSpace: "nowrap",
             display: "inline-flex",
             alignItems: "center",
@@ -76,6 +145,8 @@ export default function VeltroTabs({ tabs = [], active, onChange, size = "md", s
           };
         } else if (mode === "glass") {
           btnStyle = {
+            position: "relative",
+            zIndex: 1,
             padding: pad,
             fontSize,
             fontWeight: isActive ? 700 : 600,
@@ -86,7 +157,7 @@ export default function VeltroTabs({ tabs = [], active, onChange, size = "md", s
             borderRadius: rInner,
             boxShadow: isActive ? `0 0 14px ${T.accentSoft}` : "none",
             cursor: "pointer",
-            transition: "all 0.16s ease",
+            transition: "background 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease",
             whiteSpace: "nowrap",
             display: "inline-flex",
             alignItems: "center",
@@ -94,17 +165,18 @@ export default function VeltroTabs({ tabs = [], active, onChange, size = "md", s
           };
         } else {
           btnStyle = {
+            position: "relative",
+            zIndex: 1,
             padding: pad,
             fontSize,
             fontWeight: isActive ? 700 : 600,
             letterSpacing: "0.01em",
-            background: isActive ? T.bgElevated : isHovered ? T.bgHover : "transparent",
+            background: isHovered ? T.bgHover : "transparent",
             color: isActive ? T.text : isHovered ? T.text : T.textSub,
-            border: `1px solid ${isActive ? T.accentBorder : "transparent"}`,
+            border: "1px solid transparent",
             borderRadius: rInner,
-            boxShadow: isActive ? T.shadowSm : "none",
             cursor: "pointer",
-            transition: "background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease",
+            transition: "color 0.14s ease, background 0.14s ease",
             whiteSpace: "nowrap",
             display: "inline-flex",
             alignItems: "center",
@@ -115,6 +187,7 @@ export default function VeltroTabs({ tabs = [], active, onChange, size = "md", s
         return (
           <button
             key={tab.id}
+            ref={(el) => { if (el) btnRefs.current[tab.id] = el; }}
             role="tab"
             aria-selected={isActive}
             type="button"

@@ -8,7 +8,9 @@ import {
   simularPensaoPortugal,
   calcFireBridgeSimulation,
   estimarTaxaEfetivaIRS,
+  buildUnifiedFireAssumptions,
 } from "../src/engine/pensoesPT.js";
+import { runPlan, calcMonteCarloFIRE, calcSequenceRisk } from "../src/engine/index.js";
 
 test("calcIdadePessoalReforma reduz 4 meses por ano acima de 40 com minimo de 60", () => {
   const normal = PT_PENSION_CONSTANTS.IDADE_NORMAL_2027_ANOS;
@@ -196,4 +198,72 @@ test("Edge cases Pensões PT: carreira curta (<15a), reforma antecipada extrema 
   });
   assert.ok(Array.isArray(extremeBridge.trajeto) && extremeBridge.trajeto.length >= 50);
   assert.ok(extremeBridge.trajeto.every(r => Number.isFinite(r.saldoInicial) && Number.isFinite(r.levantamentoBruto)));
+});
+
+
+test("Single Source of Truth (SSOT): buildUnifiedFireAssumptions alinha Plano, Monte Carlo e Sequence Risk no mesmo horizonte e base", () => {
+  const cfg = {
+    sal: 1600,
+    desp: 900,
+    sp_pct: 0.25,
+    sp_ret: 0.08,
+    grow: 0.02,
+    fire_desp: 1500,
+    fire_desp2: 1200,
+    fm_t: 6000,
+    car_t: 15000,
+    house_t: 40000,
+  };
+  const plan = runPlan(cfg);
+  const ssot = buildUnifiedFireAssumptions({
+    cfg,
+    activePlan: plan,
+    accumRealData: {},
+    realKeys: [],
+    portfolioMarketTotal: 12000,
+    sp500MarketValue: 10000,
+    inflationAdjusted: { projectionRate: 0.023, source: "Eurostat HICP" },
+    preferencias: { birthYear: new Date().getFullYear() - 28 },
+    horizonteModo: "reforma",
+  });
+
+  // 1. Capital e taxa real Fisher exatos
+  assert.equal(ssot.capitalAtual, 12000);
+  const expectedFisher = (1 + 0.08) / (1 + 0.023) - 1;
+  assert.ok(Math.abs(ssot.retornoRealAnual - expectedFisher) < 1e-9);
+  assert.ok(ssot.horizonteIdade <= 68 && ssot.horizonteIdade >= 60, "Horizonte de reforma realista (~67a)");
+
+  // 2. Monte Carlo (Mediana = CAGR, vol = 0) e Sequence Risk (Sem crash) convergem ao cêntimo no mesmo horizonte
+  const mcZeroVol = calcMonteCarloFIRE(plan, cfg, {}, [], {
+    nSims: 50,
+    volatilidadeAnual: 0.0001,
+    modoRetorno: "cagr",
+    inflacaoAnual: ssot.inflacaoAnual,
+    horizonteMeses: ssot.horizonteMeses,
+    spInicialOverride: ssot.capitalAtual,
+    seed: 42,
+  });
+  const seq = calcSequenceRisk(cfg, {
+    plan,
+    accumRealData: {},
+    realKeys: [],
+    horizonteMeses: ssot.horizonteMeses,
+    spInicialOverride: ssot.capitalAtual,
+    inflacaoAnual: ssot.inflacaoAnual,
+  });
+
+  assert.equal(mcZeroVol.horizonteMeses, seq.horizonteMeses);
+  assert.equal(mcZeroVol.horizonteAno, seq.horizonteAno);
+  // P50 quase-determinístico deve coincidir com spNoShock dentro de <0.5%
+  const relDiffNom = Math.abs(mcZeroVol.patrimonioFinal.p50 - seq.spNoShock) / seq.spNoShock;
+  const relDiffReal = Math.abs(mcZeroVol.patrimonioFinalReal.p50 - seq.spNoShockReal) / seq.spNoShockReal;
+  assert.ok(relDiffNom < 0.005, `Nominal P50 (${mcZeroVol.patrimonioFinal.p50}) vs Sem Crash (${seq.spNoShock})`);
+  assert.ok(relDiffReal < 0.005, `Real P50 (${mcZeroVol.patrimonioFinalReal.p50}) vs Sem Crash Real (${seq.spNoShockReal})`);
+
+  // 3. Deflator coerente: Nominal / Real == deflatorHorizonte
+  const ratioMc = mcZeroVol.patrimonioFinal.p50 / mcZeroVol.patrimonioFinalReal.p50;
+  const ratioSeq = seq.spNoShock / seq.spNoShockReal;
+  assert.ok(Math.abs(ratioMc - ssot.deflatorHorizonte) < 1e-6);
+  assert.ok(Math.abs(ratioSeq - ssot.deflatorHorizonte) < 1e-6);
+  assert.ok(ssot.origemDados.length >= 6);
 });

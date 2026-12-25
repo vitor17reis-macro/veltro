@@ -277,3 +277,22 @@ Confirmar com o utilizador qual a próxima prioridade (ex.: corrigir/validar o b
   - **Fiscalidade PT:** 4 KPIs fiscais, Tax-Loss Harvesting, Próximas Janelas Fiscais (≤ 180d), tabela de Lotes FIFO abertos, Alienações Anexo G, Exportação CSV do Dossier Fiscal FIFO e Guia Legal colapsável.
   - **ModalForm & DetalheAtivo:** Secção colapsável opcional para `ISIN`, `Geografia`, `Setor`, `Alvo %` e `Tese de Investimento`.
 - **Qualidade & Testes:** 115/115 testes unitários (incluindo `tests/portfolioStore.test.mjs`), `npx tsc --noEmit` com 0 erros, `npm run build` limpo, e suite E2E `tests/e2e/suites/portfolio.js` atualizada com asserções estritas para as 5 abas.
+
+---
+
+## Marco v9 — Reforma & FIRE (SSOT), Redesenho Auditoria Mensal, Fluidez UI & Rigor Técnico
+
+1. **Single Source of Truth em Reforma & FIRE (`src/engine/pensoesPT.js`, `src/engine/index.js`, `src/pages/PensoesPT.js`):**
+   - Criado `buildUnifiedFireAssumptions(...)` ligado diretamente a **O Meu Plano** (`cfg`, `activePlan`), valor real da carteira e inflação projetada, eliminando divergências entre **Rota FIRE**, **Monte Carlo**, **Risco de Crash (`calcSequenceRisk`)**, **Poder de Compra Real**, **FIRE Bridge & SWR** e **Pensão Seg. Social PT**.
+   - Todos os gráficos avaliam agora exatamente o **mesmo horizonte realista** (`Reforma Legal 67a` ou `Alvo FIRE`) e a **mesma base** (`Preços de Hoje (Real)` por omissão ou `Nominais (Futuros)`), com painel transparente **"Origem dos dados & Pressupostos ativos"** e sincronização em 1 clique com **O Meu Plano**.
+   - Novos testes unitários em `tests/pensoesPT.test.mjs` provam convergência numérica entre Monte Carlo, Sequence Risk e deflator real.
+2. **Redesenho da Auditoria Mensal (`src/pages/Tracker.js`):**
+   - Novo topo executivo com seletor de mês, estado de fecho (`Auditado` / `Em Aberto`), `<VeltroTabs>` (`Fecho do Mês` e `Fluxo & Eficiência`) imediatamente abaixo de `<PageHeader>`, 4 KPIs limpos (`Entradas`, `Despesas`, `Poupança Real vs. Plano`, `Desvio & Fecho de Caixa`) e barra guiada de 3 passos (SQLite → Reconciliação → Bloqueio).
+   - Preservadas integralmente todas as capacidades anteriores (`ModalCompararMeses`, `Checklist de Fim de Mês` com `Escape`, modos `Comparar` e `Lote`, sincronização SQLite, `.money-blur`, `tabular-nums`, formatação pt-PT a 2 casas decimais).
+3. **Dinamismo & Fluidez (`src/index.css`, `src/components/VeltroTabs.js`, `src/layout/Sidebar.js`, `src/App.js`):**
+   - Indicador ativo deslizante acelerado por GPU em `VeltroTabs` e `Sidebar`, transições suaves de página/aba (140–160ms `transform`/`opacity`), reset limpo de scroll e suporte integral a `@media (prefers-reduced-motion: reduce)`.
+4. **Rigor Técnico & Arquitetura `portfolioStore.ts` (`tests/portfolioStore.test.mjs`, `vite.config.mjs`):**
+   - `portfolioStore.ts` (schema v2) normaliza ativos, mantém dual-write retrocompatível com `portfolio_posicoes`, calcula lotes fiscais FIFO PT (Art. 43.º CIRS + isenção Crypto ≥365d + Lei 31/2024), snapshots TWR/MWR e rebalanceamento por bandas de tolerância.
+   - Novos testes de idempotência ao cêntimo em edge cases (ativos sem lotes, moedas EUR/USD, compras/vendas parciais).
+   - `vite.config.mjs` otimizado com `manualChunks` (`react-vendor`, `recharts-vendor`, `dnd-vendor`, `vendor`), eliminando avisos de chunks >500 kB mantendo compatibilidade total com Electron (`base: "./"`).
+   - **Zona congelada respeitada:** a aba `Transações` em `src/pages/Portfolio.js` não sofreu qualquer alteração.

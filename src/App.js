@@ -24,6 +24,11 @@ function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const [copilotOpen, setCopilotOpen] = useState(false);
+  const mainScrollRef = useRef(null);
+
+  useEffect(() => {
+    if (mainScrollRef.current) mainScrollRef.current.scrollTop = 0;
+  }, [location.pathname]);
 
   // Navegação disparada a partir do processo principal (ex: clique num item
   // do menu da tray, como "Abrir Ledger Operacional").
@@ -95,8 +100,9 @@ function AppLayout() {
       <div style={{ position: "fixed", top: 0, left: 0, right: 0, height: 28, WebkitAppRegion: "drag", zIndex: 40, pointerEvents: "none" }} />
       <Sidebar />
       <div
+        ref={mainScrollRef}
         style={{
-          flex: 1, height: "100vh", overflowY: "auto", overflowX: "hidden", scrollBehavior: "smooth",
+          flex: 1, height: "100vh", overflowY: "auto", overflowX: "hidden",
         }}
       >
         <div key={location.pathname} className="page-transition">

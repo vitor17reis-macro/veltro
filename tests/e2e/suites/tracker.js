@@ -2,8 +2,28 @@ const { expect } = require("@playwright/test");
 
 async function runTrackerSuite(win, checkRoute) {
   await win.evaluate(() => { window.location.hash = "#/tracker"; });
-  await win.waitForTimeout(450);
+  await win.waitForSelector('text=AUDITORIA MENSAL', { timeout: 5000 });
+  await win.waitForTimeout(350);
   await checkRoute("Auditoria Mensal");
+
+  // 0. Verifica 4 KPIs executivos e abas VeltroTabs (Fecho do Mês / Fluxo & Eficiência)
+  const initialTxt = await win.locator("body").innerText();
+  expect(initialTxt).toMatch(/Entradas \(Salário Real\)/i);
+  expect(initialTxt).toMatch(/Despesas Operacionais/i);
+  expect(initialTxt).toMatch(/Poupança Real vs\. Plano/i);
+  expect(initialTxt).toMatch(/Desvio & Fecho de Caixa/i);
+
+  const tabAnalise = win.locator('[role="tab"]:has-text("Fluxo & Eficiência")').first();
+  await tabAnalise.waitFor({ state: "visible", timeout: 5000 });
+  await tabAnalise.click();
+  await win.waitForTimeout(180);
+  await expect(win.locator("body")).toContainText(/Eficiência de Poupança & Impacto FIRE/i);
+  await checkRoute("Auditoria Mensal (aba Fluxo & Eficiência)");
+
+  const tabFecho = win.locator('[role="tab"]:has-text("Fecho do Mês")').first();
+  await tabFecho.waitFor({ state: "visible", timeout: 5000 });
+  await tabFecho.click();
+  await win.waitForTimeout(180);
 
   // 1. Fechar mês e confirmar estado bloqueado (Auditado + inputs disabled)
   const lockBtn = win.locator('button:has-text("Validar & Fechar Mês")').first();
@@ -35,8 +55,8 @@ async function runTrackerSuite(win, checkRoute) {
   await win.locator('button:has-text("Cancelar")').first().click();
   await batchBtn.waitFor({ state: "visible", timeout: 5000 });
 
-  // 3. Auto-Preencher SQLite / Sincronizar
-  const syncBtn = win.locator('button:has-text("Auto-Preencher SQLite"), button:has-text("Sincronizar")').first();
+  // 3. Sincronizar SQLite
+  const syncBtn = win.locator('button:has-text("Sincronizar")').first();
   await syncBtn.waitFor({ state: "visible", timeout: 5000 });
   await syncBtn.click();
   await win.waitForTimeout(300);

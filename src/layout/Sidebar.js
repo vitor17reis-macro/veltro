@@ -39,20 +39,22 @@ function NavBtn({ T, expanded, onClick, active, icon, label, title, shortcut }) 
 
   return (
     <div style={{ position: "relative", width: expanded ? "100%" : "auto", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      {active && (
-        <span
-          style={{
-            position: "absolute",
-            left: expanded ? -10 : -18,
-            width: 3,
-            height: 22,
-            borderRadius: 999,
-            background: T.accent || T.cyan,
-            boxShadow: `0 0 10px ${(T.accent || T.cyan)}90`,
-            pointerEvents: "none",
-          }}
-        />
-      )}
+      <span
+        aria-hidden="true"
+        className="veltro-nav-indicator"
+        style={{
+          position: "absolute",
+          left: expanded ? -10 : -18,
+          width: 3,
+          height: 22,
+          borderRadius: 999,
+          background: T.accent || T.cyan,
+          boxShadow: active ? `0 0 10px ${(T.accent || T.cyan)}90` : "none",
+          opacity: active ? 1 : 0,
+          transform: active ? "scaleY(1)" : "scaleY(0.35)",
+          pointerEvents: "none",
+        }}
+      />
       <button
         ref={btnRef}
         type="button"

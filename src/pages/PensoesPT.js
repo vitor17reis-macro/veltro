@@ -10,10 +10,11 @@ import VeltroChartTooltip from "../components/VeltroChartTooltip";
 import {
   ff, fmt, pp, runPlan,
   calcFIREMetrics, calcMonteCarloFIRE,
-  calcFatorAporteParaProbabilidade, calcCoastFire,
+  calcFatorAporteParaProbabilidade, calcCoastFire, calcSequenceRisk,
 } from "../engine";
 import {
   PT_PENSION_CONSTANTS, simularPensaoPortugal, calcFireBridgeSimulation,
+  buildUnifiedFireAssumptions,
 } from "../engine/pensoesPT";
 import {
   ResponsiveContainer, ComposedChart, AreaChart, Area, Line, Bar, Cell,
@@ -104,6 +105,23 @@ export default function PensoesPT() {
   const saved = preferencias?.pensoesPT || {};
 
   const [activeTab, setActiveTab] = useState("fire");
+  const [baseValores, setBaseValores] = useState("real"); // "real" (Preços de Hoje) | "nominal"
+  const [horizonteModo, setHorizonteModo] = useState("reforma"); // "reforma" (67a) | "fire" (Data FIRE do Plano)
+  const [syncWithPlan, setSyncWithPlan] = useState(true);
+  const [showOrigemDetail, setShowOrigemDetail] = useState(false);
+
+  // Single Source of Truth (SSOT) — ligado diretamente a "O Meu Plano"
+  const ssot = useMemo(() => buildUnifiedFireAssumptions({
+    cfg,
+    activePlan,
+    accumRealData: accumRealData || {},
+    realKeys: ctx?.realKeys || [],
+    portfolioMarketTotal,
+    sp500MarketValue,
+    inflationAdjusted,
+    preferencias,
+    horizonteModo,
+  }), [cfg, activePlan, accumRealData, ctx?.realKeys, portfolioMarketTotal, sp500MarketValue, inflationAdjusted, preferencias, horizonteModo]);
 
   // ── Parâmetros Seg. Social PT & Complemento (persistíveis em preferencias.pensoesPT) ──
   const [idadeAtual, setIdadeAtual] = useState(() => clamp(saved.idadeAtual ?? idadeDerivada, 18, 65));
@@ -164,11 +182,21 @@ export default function PensoesPT() {
     if (mcTimerRef.current) clearTimeout(mcTimerRef.current);
   }, []);
 
-  // Sincroniza idadeAtual quando o utilizador altera o perfil (Nome/Idade) em Configurações
+  // Single Source of Truth: sincroniza parâmetros sempre que "O Meu Plano" ou o Portfólio muda
   useEffect(() => {
-    const nextAge = clamp(preferencias?.pensoesPT?.idadeAtual ?? idadeDerivada, 18, 65);
-    setIdadeAtual(prev => (prev !== nextAge ? nextAge : prev));
-  }, [preferencias?.birthYear, preferencias?.birthMonth, preferencias?.pensoesPT?.idadeAtual, idadeDerivada]);
+    if (!syncWithPlan || !ssot) return;
+    setIdadeAtual(ssot.idadeAtual);
+    setSalarioBruto(ssot.salarioBrutoEstimado);
+    setCrescSalReal(Math.round(ssot.crescSalRealAnual * 1000) / 10);
+    setInflacaoAnual(Math.round(ssot.inflacaoAnual * 1000) / 10);
+    setRetornoReal(Math.round(ssot.retornoRealAnual * 1000) / 10);
+    setCapitalAtual(Math.max(0, Math.round(ssot.capitalAtual)));
+    setAporteMensal(clamp(ssot.aporteMensalPlano, 0, 5000));
+    setBridgeIdadeFire(clamp(Math.round(ssot.idadeFirePlano), Math.max(35, ssot.idadeAtual + 1), 65));
+    setBridgeDespesa(clamp(Math.round(ssot.despesaMensalFire), 600, 5000));
+    setBridgeCapital(clamp(Math.round(ssot.alvoFireReal / 10000) * 10000, 100000, 1500000));
+    setBridgeRetornoReal(clamp(Math.round(ssot.retornoRealAnual * 400) / 4, 1, 8));
+  }, [syncWithPlan, ssot]);
 
   // ── Cálculos Core ───────────────────────────────────────────────────────────
   const fireMetrics = useMemo(() => {
@@ -295,12 +323,14 @@ export default function PensoesPT() {
         const vol = clamp(mcVol, 5, 35) / 100;
         const realMap = accumRealData || {};
         const rKeys = ctx?.realKeys || [];
-        const infMC = mcComInflacao ? safeNum(inflationAdjusted?.projectionRate, inflacaoAnual / 100) : 0;
+        const infMC = mcComInflacao ? ssot.inflacaoAnual : 0;
         const res = calcMonteCarloFIRE(activePlan, cfg, realMap, rKeys, {
           nSims,
           volatilidadeAnual: vol,
           inflacaoAnual: infMC,
           modoRetorno: mcModoRetorno,
+          horizonteMeses: ssot.horizonteMeses,
+          spInicialOverride: ssot.capitalAtual,
           seed,
         });
         setMcResultado(res);
@@ -310,6 +340,8 @@ export default function PensoesPT() {
             volatilidadeAnual: vol,
             inflacaoAnual: infMC,
             modoRetorno: mcModoRetorno,
+            horizonteMeses: ssot.horizonteMeses,
+            spInicialOverride: ssot.capitalAtual,
             nSims: 600,
             iteracoes: 10,
             seed,
@@ -328,7 +360,7 @@ export default function PensoesPT() {
         setMcRunning(false);
       }
     }, isManual ? 30 : 80);
-  }, [activePlan, cfg, mcVol, mcComInflacao, mcModoRetorno, inflationAdjusted?.projectionRate, inflacaoAnual, accumRealData, ctx?.realKeys, showToast]);
+  }, [activePlan, cfg, mcVol, mcComInflacao, mcModoRetorno, ssot.inflacaoAnual, ssot.horizonteMeses, ssot.capitalAtual, accumRealData, ctx?.realKeys, showToast]);
 
   // Preview ligeiro não-bloqueante ao entrar ou ao mexer nos parâmetros (evita travar a abertura da página)
   useEffect(() => {
@@ -341,6 +373,23 @@ export default function PensoesPT() {
       if (mcTimerRef.current) clearTimeout(mcTimerRef.current);
     };
   }, [activePlan, cfg, mcVol, mcComInflacao, mcModoRetorno, runMonteCarlo]);
+
+  // Sequence of Returns Risk alinhado ao MESMO horizonte, aportes e capital do Monte Carlo & Plano
+  const unifiedSequenceRisk = useMemo(() => {
+    if (!activePlan || !cfg) return sequenceRisk;
+    try {
+      return calcSequenceRisk(cfg, {
+        plan: activePlan,
+        accumRealData: accumRealData || {},
+        realKeys: ctx?.realKeys || [],
+        horizonteMeses: ssot.horizonteMeses,
+        spInicialOverride: ssot.capitalAtual,
+        inflacaoAnual: ssot.inflacaoAnual,
+      });
+    } catch {
+      return sequenceRisk;
+    }
+  }, [activePlan, cfg, accumRealData, ctx?.realKeys, ssot.horizonteMeses, ssot.capitalAtual, ssot.inflacaoAnual, sequenceRisk]);
 
   // Laboratório "E Se..."
   const whatIfPlan = useMemo(() => {
@@ -405,11 +454,10 @@ export default function PensoesPT() {
   };
 
   const handleSyncCarteira = () => {
-    const capSync = Math.max(0, Math.round(patrimonioInvestidoAtual));
-    const aporteSync = Math.max(0, Math.round(safeNum(cfg?.sal, 1500) * safeNum(cfg?.sp_pct, 0.15)));
-    setCapitalAtual(capSync);
-    setAporteMensal(aporteSync);
-    showToast(`✓ Sincronizado: ${ff(capSync)} investidos · ${ff(aporteSync)}/mês`, "success");
+    setSyncWithPlan(true);
+    setCapitalAtual(Math.max(0, Math.round(ssot.capitalAtual)));
+    setAporteMensal(clamp(ssot.aporteMensalPlano, 0, 5000));
+    showToast(`✓ Sincronizado com O Meu Plano: ${ff(ssot.capitalAtual)} · ${ff(ssot.aporteMensalPlano)}/mês`, "success");
   };
 
   if (!ctx || !T) return null;
@@ -462,6 +510,93 @@ export default function PensoesPT() {
         ]}
       />
 
+      {/* ── SINGLE SOURCE OF TRUTH: ORIGEM DOS DADOS & PRESSUPOSTOS ATIVOS ── */}
+      <Card style={{ padding: "14px 18px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <Badge color={syncWithPlan ? T.green : T.amber}>
+              {syncWithPlan ? "✓ Ligado a O Meu Plano" : "✎ Simulação personalizada"}
+            </Badge>
+            <span style={{ fontSize: 12, fontWeight: 700, color: T.text }}>
+              Origem dos dados & Pressupostos ativos
+            </span>
+            <span style={{ fontSize: 11, color: T.textSub }}>
+              Base: <strong style={{ color: T.cyan }}>{baseValores === "real" ? "Preços de Hoje (Real)" : `Nominais (${ssot.horizonteAno})`}</strong> · Horizonte: <strong style={{ color: T.text }}>{ssot.horizonteAno} ({ssot.horizonteIdade}a)</strong>
+            </span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <PillGroup
+              options={[
+                { id: "real", label: "Preços de Hoje (Real)", desc: "Remove o efeito da inflação para mostrar poder de compra real" },
+                { id: "nominal", label: "Nominais (Futuros)", desc: "Mostra euros futuros na data do horizonte" },
+              ]}
+              active={baseValores}
+              onChange={setBaseValores}
+              T={T}
+            />
+            <PillGroup
+              options={[
+                { id: "reforma", label: `Reforma (${ssot.idadeReformaLegal}a)`, desc: "Avalia todos os gráficos até à idade legal de reforma PT" },
+                { id: "fire", label: `Alvo FIRE (${Math.round(ssot.idadeFirePlano)}a)`, desc: "Avalia todos os gráficos na data FIRE prevista no Plano" },
+              ]}
+              active={horizonteModo}
+              onChange={setHorizonteModo}
+              T={T}
+            />
+            {!syncWithPlan && (
+              <button
+                type="button"
+                onClick={handleSyncCarteira}
+                style={{
+                  padding: "6px 11px", borderRadius: T.radiusSm || 8,
+                  border: `1px solid ${T.cyan}66`, background: `${T.cyan}18`,
+                  color: T.cyan, fontSize: 11, fontWeight: 700, cursor: "pointer",
+                }}
+              >
+                ↻ Sincronizar com O Meu Plano
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowOrigemDetail(v => !v)}
+              style={{
+                padding: "6px 10px", borderRadius: T.radiusSm || 8,
+                border: `1px solid ${T.border}`, background: T.bgInput,
+                color: T.textSub, fontSize: 11, fontWeight: 700, cursor: "pointer",
+              }}
+            >
+              {showOrigemDetail ? "Ocultar detalhe ▲" : "Ver origem dos dados ▼"}
+            </button>
+          </div>
+        </div>
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 14, marginTop: 10, paddingTop: 10, borderTop: `1px solid ${T.border}`, fontSize: 11, color: T.textSub }}>
+          <span>Capital: <strong className="v-num money-blur" style={{ color: T.text }}>{ff(ssot.capitalAtual)}</strong></span>
+          <span>Aporte Plano: <strong className="v-num money-blur" style={{ color: T.text }}>{ff(ssot.aporteMensalPlano)}/mês</strong></span>
+          <span>Retorno Nominal: <strong className="v-num" style={{ color: T.text }}>{(ssot.retornoNominalAnual * 100).toFixed(1)}%</strong></span>
+          <span>Inflação: <strong className="v-num" style={{ color: T.text }}>{(ssot.inflacaoAnual * 100).toFixed(1)}%</strong></span>
+          <span>Retorno Real (Fisher): <strong className="v-num" style={{ color: T.green }}>{(ssot.retornoRealAnual * 100).toFixed(2)}%</strong></span>
+          <span>Alvo FIRE: <strong className="v-num money-blur" style={{ color: T.cyan }}>{ff(baseValores === "real" ? ssot.alvoFireReal : ssot.alvoFireNominalHorizonte)}</strong></span>
+        </div>
+
+        {showOrigemDetail && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 8, marginTop: 12 }}>
+            {ssot.origemDados.map((item) => (
+              <div key={item.id} style={{ padding: "8px 10px", borderRadius: 8, background: T.bgInput, border: `1px solid ${T.border}` }}>
+                <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.04em" }}>{item.campo}</div>
+                <div className="v-num money-blur" style={{ fontSize: 13, fontWeight: 800, color: T.text, marginTop: 2 }}>
+                  {item.formato === "eur" ? ff(item.valor)
+                    : item.formato === "eurMes" ? `${ff(item.valor)}/mês`
+                    : item.formato === "pct" ? `${Number(item.valor).toFixed(2)}%`
+                    : item.valor}
+                </div>
+                <div style={{ fontSize: 10, color: T.textSub, marginTop: 2 }}>{item.origem}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
       {/* ── FAIXA EXECUTIVA DE 4 KPIs (LIGAÇÃO DIRETA AO PLANO + CARTEIRA + SS PT) ── */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
         <KpiCard
@@ -494,7 +629,7 @@ export default function PensoesPT() {
           ABA 1: FIRE & MONTE CARLO
          ════════════════════════════════════════════════════════════════════ */}
       {activeTab === "fire" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <div key="tab-fire" className="veltro-tab-panel" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
             <Card style={{ padding: 20 }}>
               <SectionTitle
@@ -621,11 +756,16 @@ export default function PensoesPT() {
                   </div>
 
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
-                    {[
-                      { lbl: "P10 (Pessimista)", val: mcResultado.patrimonioFinal?.p10, dt: mcResultado.p90?.date, age: mcResultado.p90?.age, c: T.rose },
-                      { lbl: "P50 (Mediana)",    val: mcResultado.patrimonioFinal?.p50, dt: mcResultado.p50?.date, age: mcResultado.p50?.age, c: T.cyan },
-                      { lbl: "P90 (Otimista)",   val: mcResultado.patrimonioFinal?.p90, dt: mcResultado.p10?.date, age: mcResultado.p10?.age, c: T.green },
-                    ].map((p) => (
+                    {(() => {
+                      const mcSrc = baseValores === "real" && mcResultado.patrimonioFinalReal
+                        ? mcResultado.patrimonioFinalReal
+                        : mcResultado.patrimonioFinal;
+                      return [
+                        { lbl: "P10 (Pessimista)", val: mcSrc?.p10, dt: mcResultado.p90?.date, age: mcResultado.p90?.age, c: T.rose },
+                        { lbl: "P50 (Mediana)",    val: mcSrc?.p50, dt: mcResultado.p50?.date, age: mcResultado.p50?.age, c: T.cyan },
+                        { lbl: "P90 (Otimista)",   val: mcSrc?.p90, dt: mcResultado.p10?.date, age: mcResultado.p10?.age, c: T.green },
+                      ];
+                    })().map((p) => (
                       <div key={p.lbl} style={{ padding: "10px 12px", borderRadius: 10, background: T.bgInput, border: `1px solid ${T.border}` }}>
                         <div style={{ fontSize: 10, color: T.textMuted }}>{p.lbl}</div>
                         <div className="v-num money-blur" style={{ fontSize: 14, fontWeight: 800, color: p.c, marginTop: 2 }}>
@@ -654,97 +794,103 @@ export default function PensoesPT() {
             </Card>
           </div>
 
-          {mcResultado?.patrimonioFinal && (
-            <Card style={{ padding: 20 }}>
-              <SectionTitle
-                title="Distribuição de Cenários Monte Carlo vs. Alvo FIRE"
-                subtitle={`Património final projetado em ${mcResultado.nSims?.toLocaleString("pt-PT")} simulações com volatilidade anual de ${mcVol}%.`}
-                T={T}
-              />
-              <div className="money-blur" style={{ width: "100%", height: 220 }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart
-                    data={[
-                      { nome: "P10 (Pessimista)", valor: Math.round(safeNum(mcResultado.patrimonioFinal.p10, 0)), cor: T.rose },
-                      { nome: "Alvo FIRE",        valor: Math.round(safeNum(mcResultado.alvoFinal, fireTargetSemCasa)), cor: T.amber },
-                      { nome: "P50 (Mediana)",    valor: Math.round(safeNum(mcResultado.patrimonioFinal.p50, 0)), cor: T.cyan },
-                      { nome: "P90 (Otimista)",   valor: Math.round(safeNum(mcResultado.patrimonioFinal.p90, 0)), cor: T.green },
-                    ]}
-                    margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
-                  >
-                    <CartesianGrid {...getChartGridProps(T)} />
-                    <XAxis dataKey="nome" {...getXAxisProps(T)} />
-                    <YAxis {...getYAxisProps(T, (v) => fmt(v))} />
-                    <Tooltip content={<VeltroChartTooltip />} cursor={getCursorProps(T)} />
-                    <ReferenceLine y={safeNum(mcResultado.alvoFinal, fireTargetSemCasa)} stroke={T.amber} strokeDasharray="5 5" />
-                    <Bar dataKey="valor" name="Património Final" radius={[6, 6, 0, 0]} maxBarSize={64}>
-                      {[T.rose, T.amber, T.cyan, T.green].map((c, idx) => (
-                        <Cell key={idx} fill={c} />
-                      ))}
-                    </Bar>
-                  </ComposedChart>
-                </ResponsiveContainer>
-              </div>
-            </Card>
-          )}
+          {mcResultado?.patrimonioFinal && (() => {
+            const isReal = baseValores === "real";
+            const mcDist = isReal && mcResultado.patrimonioFinalReal ? mcResultado.patrimonioFinalReal : mcResultado.patrimonioFinal;
+            const alvoChart = isReal ? safeNum(mcResultado.alvoFinalReal, ssot.alvoFireReal) : safeNum(mcResultado.alvoFinal, ssot.alvoFireNominalHorizonte);
+            return (
+              <Card style={{ padding: 20 }}>
+                <SectionTitle
+                  title={`Distribuição de Cenários Monte Carlo vs. Alvo FIRE (${ssot.horizonteAno} · ${ssot.horizonteIdade}a)`}
+                  subtitle={`Património projetado em ${mcResultado.nSims?.toLocaleString("pt-PT")} simulações com volatilidade anual de ${mcVol}% · ${isReal ? "Preços de Hoje (Real)" : `Valores Nominais (${ssot.horizonteAno})`}.`}
+                  T={T}
+                />
+                <div className="money-blur" style={{ width: "100%", height: 220 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart
+                      data={[
+                        { nome: "P10 (Pessimista)", valor: Math.round(safeNum(mcDist.p10, 0)), cor: T.rose },
+                        { nome: "Alvo FIRE",        valor: Math.round(alvoChart), cor: T.amber },
+                        { nome: "P50 (Mediana)",    valor: Math.round(safeNum(mcDist.p50, 0)), cor: T.cyan },
+                        { nome: "P90 (Otimista)",   valor: Math.round(safeNum(mcDist.p90, 0)), cor: T.green },
+                      ]}
+                      margin={{ top: 8, right: 16, left: 0, bottom: 0 }}
+                    >
+                      <CartesianGrid {...getChartGridProps(T)} />
+                      <XAxis dataKey="nome" {...getXAxisProps(T)} />
+                      <YAxis {...getYAxisProps(T, (v) => fmt(v))} />
+                      <Tooltip content={<VeltroChartTooltip />} cursor={getCursorProps(T)} />
+                      <ReferenceLine y={alvoChart} stroke={T.amber} strokeDasharray="5 5" />
+                      <Bar dataKey="valor" name={isReal ? "Património (Real)" : "Património (Nominal)"} radius={[6, 6, 0, 0]} maxBarSize={64}>
+                        {[T.rose, T.amber, T.cyan, T.green].map((c, idx) => (
+                          <Cell key={idx} fill={c} />
+                        ))}
+                      </Bar>
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                </div>
+              </Card>
+            );
+          })()}
 
-          {(sequenceRisk || inflationAdjusted) && (() => {
-            const infSeries = Array.isArray(inflationAdjusted?.yearlySeries) ? inflationAdjusted.yearlySeries : [];
-            const lastInf = infSeries.length > 0 ? infSeries[infSeries.length - 1] : null;
-            const nominalFim = safeNum(lastInf?.nominalRich, safeNum(activePlan?.final?.rich, 0));
-            const realFim = safeNum(lastInf?.realRich, 0);
-            const infPct = safeNum(inflationAdjusted?.inflationRate, 0.025) * 100;
-            const fireNominalFim = safeNum(inflationAdjusted?.fireN1NominalAtEnd, 0);
-            const earlyPct = safeNum(sequenceRisk?.earlyShockPct, 0) * 100;
-            const latePct = safeNum(sequenceRisk?.lateShockPct, 0) * 100;
+          {(unifiedSequenceRisk || ssot) && (() => {
+            const isReal = baseValores === "real";
+            const seqNo = isReal ? safeNum(unifiedSequenceRisk?.spNoShockReal, safeNum(unifiedSequenceRisk?.spNoShock, 0)) : safeNum(unifiedSequenceRisk?.spNoShock, 0);
+            const seqEarly = isReal ? safeNum(unifiedSequenceRisk?.spEarlyShockReal, safeNum(unifiedSequenceRisk?.spEarlyShock, 0)) : safeNum(unifiedSequenceRisk?.spEarlyShock, 0);
+            const seqLate = isReal ? safeNum(unifiedSequenceRisk?.spLateShockReal, safeNum(unifiedSequenceRisk?.spLateShock, 0)) : safeNum(unifiedSequenceRisk?.spLateShock, 0);
+            const earlyPct = safeNum(unifiedSequenceRisk?.earlyShockPct, 0) * 100;
+            const latePct = safeNum(unifiedSequenceRisk?.lateShockPct, 0) * 100;
+
+            const nominalFim = safeNum(ssot.spPlanoHorizonteNominal, safeNum(ssot.richPlanoHorizonteNominal, 0));
+            const realFim = safeNum(ssot.spPlanoHorizonteReal, safeNum(ssot.richPlanoHorizonteReal, 0));
+            const infPct = ssot.inflacaoAnual * 100;
+            const fireNominalFim = safeNum(ssot.alvoFireNominalHorizonte, 0);
             return (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 14 }}>
-                {sequenceRisk && (
+                {unifiedSequenceRisk && (
                   <Card style={{ padding: 18 }}>
                     <div style={{ fontSize: 11, fontWeight: 800, color: T.amber, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>
-                      Risco de Crash no Fim da Acumulação (-30% em 3 anos)
+                      Risco de Crash no Fim da Acumulação (-30% em 3 anos · {ssot.horizonteAno})
                     </div>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 10 }}>
                       <div style={{ padding: "8px 10px", borderRadius: 8, background: T.bgInput, border: `1px solid ${T.border}` }}>
-                        <div style={{ fontSize: 10, color: T.textMuted }}>Sem crash</div>
-                        <div className="v-num money-blur" style={{ fontSize: 13, fontWeight: 800, color: T.text, marginTop: 2 }}>{fmt(safeNum(sequenceRisk.spNoShock, 0))}</div>
+                        <div style={{ fontSize: 10, color: T.textMuted }}>Sem crash ({isReal ? "Real" : "Nominal"})</div>
+                        <div className="v-num money-blur" style={{ fontSize: 13, fontWeight: 800, color: T.text, marginTop: 2 }}>{fmt(seqNo)}</div>
                       </div>
                       <div style={{ padding: "8px 10px", borderRadius: 8, background: T.bgInput, border: `1px solid ${T.border}` }}>
                         <div style={{ fontSize: 10, color: T.textMuted }}>Crash no início</div>
-                        <div className="v-num money-blur" style={{ fontSize: 13, fontWeight: 800, color: T.amber, marginTop: 2 }}>{fmt(safeNum(sequenceRisk.spEarlyShock, 0))}</div>
+                        <div className="v-num money-blur" style={{ fontSize: 13, fontWeight: 800, color: T.amber, marginTop: 2 }}>{fmt(seqEarly)}</div>
                         <div style={{ fontSize: 10, color: T.amber }}>{earlyPct.toFixed(0)}%</div>
                       </div>
                       <div style={{ padding: "8px 10px", borderRadius: 8, background: T.bgInput, border: `1px solid ${T.border}` }}>
                         <div style={{ fontSize: 10, color: T.textMuted }}>Crash no fim</div>
-                        <div className="v-num money-blur" style={{ fontSize: 13, fontWeight: 800, color: T.rose, marginTop: 2 }}>{fmt(safeNum(sequenceRisk.spLateShock, 0))}</div>
+                        <div className="v-num money-blur" style={{ fontSize: 13, fontWeight: 800, color: T.rose, marginTop: 2 }}>{fmt(seqLate)}</div>
                         <div style={{ fontSize: 10, color: T.rose }}>{latePct.toFixed(0)}%</div>
                       </div>
                     </div>
                     <div style={{ fontSize: 11, color: T.textSub, lineHeight: 1.55 }}>
-                      Uma queda de 30% perto da reforma reduz muito mais o capital do que no início. Manter 18–24 meses de despesas no Fundo de Maneio evita vender ativos em baixa.
+                      Calculado sobre os mesmos aportes de O Meu Plano até {ssot.horizonteAno} ({ssot.horizonteIdade}a). Manter 18–24 meses de despesas no Fundo de Maneio evita vender ativos em baixa.
                     </div>
                   </Card>
                 )}
-                {inflationAdjusted && lastInf && (
-                  <Card style={{ padding: 18 }}>
-                    <div style={{ fontSize: 11, fontWeight: 800, color: T.cyan, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>
-                      Poder de Compra Real (Inflação ≈ {infPct.toFixed(1)}%/ano)
+                <Card style={{ padding: 18 }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: T.cyan, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 8 }}>
+                    Poder de Compra Real ({ssot.horizonteAno} · Inflação ≈ {infPct.toFixed(1)}%/ano)
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>
+                    <div style={{ padding: "8px 10px", borderRadius: 8, background: T.bgInput, border: `1px solid ${T.border}` }}>
+                      <div style={{ fontSize: 10, color: T.textMuted }}>Carteira Nominal ({ssot.horizonteAno})</div>
+                      <div className="v-num money-blur" style={{ fontSize: 14, fontWeight: 800, color: T.text, marginTop: 2 }}>{fmt(nominalFim)}</div>
                     </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>
-                      <div style={{ padding: "8px 10px", borderRadius: 8, background: T.bgInput, border: `1px solid ${T.border}` }}>
-                        <div style={{ fontSize: 10, color: T.textMuted }}>Património Nominal ({lastInf.yr})</div>
-                        <div className="v-num money-blur" style={{ fontSize: 14, fontWeight: 800, color: T.text, marginTop: 2 }}>{fmt(nominalFim)}</div>
-                      </div>
-                      <div style={{ padding: "8px 10px", borderRadius: 8, background: T.bgInput, border: `1px solid ${T.border}` }}>
-                        <div style={{ fontSize: 10, color: T.textMuted }}>Equivalente a Preços de Hoje</div>
-                        <div className="v-num money-blur" style={{ fontSize: 14, fontWeight: 800, color: T.cyan, marginTop: 2 }}>{fmt(realFim)}</div>
-                      </div>
+                    <div style={{ padding: "8px 10px", borderRadius: 8, background: T.bgInput, border: `1px solid ${T.border}` }}>
+                      <div style={{ fontSize: 10, color: T.textMuted }}>Equivalente a Preços de Hoje</div>
+                      <div className="v-num money-blur" style={{ fontSize: 14, fontWeight: 800, color: T.cyan, marginTop: 2 }}>{fmt(realFim)}</div>
                     </div>
-                    <div style={{ fontSize: 11, color: T.textSub, lineHeight: 1.55 }}>
-                      Com inflação média de <strong style={{ color: T.text }}>{infPct.toFixed(1)}%/ano</strong>, os <span className="money-blur">{fmt(nominalFim)}</span> em {lastInf.yr} compram o equivalente a <strong className="money-blur" style={{ color: T.cyan }}>{fmt(realFim)}</strong> hoje{fireNominalFim > 0 ? (<> (e o teu alvo FIRE equivale a <span className="money-blur">{fmt(fireNominalFim)}</span> nominais nessa data)</>) : ""}.
-                    </div>
-                  </Card>
-                )}
+                  </div>
+                  <div style={{ fontSize: 11, color: T.textSub, lineHeight: 1.55 }}>
+                    Com inflação média de <strong style={{ color: T.text }}>{infPct.toFixed(1)}%/ano</strong>, os <span className="money-blur">{fmt(nominalFim)}</span> em {ssot.horizonteAno} compram o equivalente a <strong className="money-blur" style={{ color: T.cyan }}>{fmt(realFim)}</strong> hoje{fireNominalFim > 0 ? (<> (e o teu alvo FIRE equivale a <span className="money-blur">{fmt(fireNominalFim)}</span> nominais nessa data)</>) : ""}.
+                  </div>
+                </Card>
               </div>
             );
           })()}
@@ -755,7 +901,7 @@ export default function PensoesPT() {
           ABA 2: FIRE BRIDGE & SWR (ANTES E DEPOIS DA SEG. SOCIAL PT)
          ════════════════════════════════════════════════════════════════════ */}
       {activeTab === "bridge" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <div key="tab-bridge" className="veltro-tab-panel" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 }}>
             <KpiCard
               label="Duração da Ponte (Fase 1)"
@@ -791,10 +937,10 @@ export default function PensoesPT() {
                 T={T}
               />
               <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                <Slider label="Idade de Início FIRE" value={bridgeIdadeFire} min={35} max={65} step={1} fmtFn={(v) => `${v} anos`} onChange={setBridgeIdadeFire} />
-                <Slider label="Despesa Mensal Líquida Alvo" value={bridgeDespesa} min={600} max={5000} step={50} fmtFn={(v) => `${Number(v).toLocaleString("pt-PT")} €`} onChange={setBridgeDespesa} />
-                <Slider label="Capital Inicial no Dia do FIRE" value={bridgeCapital} min={100000} max={1500000} step={10000} fmtFn={(v) => `${Number(v).toLocaleString("pt-PT")} €`} onChange={setBridgeCapital} />
-                <Slider label="Retorno Real Anual na Reforma" value={bridgeRetornoReal} min={1} max={8} step={0.25} fmtFn={(v) => `${v}%`} onChange={setBridgeRetornoReal} />
+                <Slider label="Idade de Início FIRE" value={bridgeIdadeFire} min={35} max={65} step={1} fmtFn={(v) => `${v} anos`} onChange={(v) => { setSyncWithPlan(false); setBridgeIdadeFire(v); }} />
+                <Slider label="Despesa Mensal Líquida Alvo" value={bridgeDespesa} min={600} max={5000} step={50} fmtFn={(v) => `${Number(v).toLocaleString("pt-PT")} €`} onChange={(v) => { setSyncWithPlan(false); setBridgeDespesa(v); }} />
+                <Slider label="Capital Inicial no Dia do FIRE" value={bridgeCapital} min={100000} max={1500000} step={10000} fmtFn={(v) => `${Number(v).toLocaleString("pt-PT")} €`} onChange={(v) => { setSyncWithPlan(false); setBridgeCapital(v); }} />
+                <Slider label="Retorno Real Anual na Reforma" value={bridgeRetornoReal} min={1} max={8} step={0.25} fmtFn={(v) => `${v}%`} onChange={(v) => { setSyncWithPlan(false); setBridgeRetornoReal(v); }} />
 
                 <div style={{ paddingTop: 8, borderTop: `1px solid ${T.border}` }}>
                   <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: T.textSub, marginBottom: 6 }}>Estratégia de Retirada (SWR)</div>
@@ -836,7 +982,7 @@ export default function PensoesPT() {
           ABA 3: PENSÃO SEG. SOCIAL PT (DL 187/2007)
          ════════════════════════════════════════════════════════════════════ */}
       {activeTab === "ss" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <div key="tab-ss" className="veltro-tab-panel" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           {/* Pressupostos legais ativos (vindos de Configurações) */}
           <Card style={{ padding: 16 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
@@ -992,7 +1138,7 @@ export default function PensoesPT() {
           ABA 4: LABORATÓRIO "E SE..." & AMORTIZAR CH VS INVESTIR
          ════════════════════════════════════════════════════════════════════ */}
       {activeTab === "whatif" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <div key="tab-whatif" className="veltro-tab-panel" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <Card style={{ padding: 20 }}>
             <SectionTitle
               title='Laboratório Instantâneo "E Se..."'
