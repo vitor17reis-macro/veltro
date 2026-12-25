@@ -19,95 +19,121 @@ Aqui, o dinheiro segue um **ciclo vivo e ligado de ponta a ponta**: o que regist
 
 ---
 
-## A História da Ana — Um Guia Visual do Primeiro Dia aos 9 Meses
+## A História da Ana — 9 Meses de Finanças Reais, Ecrã a Ecrã
 
-Para mostrar o Veltro Pro em ação real (sem usar dados pessoais), vamos acompanhar a **Ana Ferreira** (31 anos, salário líquido de €1.650/mês).
+> **Nota:** Todas as capturas abaixo foram geradas numa conta fictícia (*Ana Ferreira*, 31 anos, salário líquido de €1.650/mês) construída de raiz seguindo o fluxo real da app — **zero dados pessoais**.
 
-Tal como na vida real, a Ana **não segue o plano a 100% todos os meses**: em Julho e Novembro reforçou os objetivos com os subsídios; em Agosto gastou mais nas férias no Algarve; em Outubro apareceu uma revisão inesperada no carro. Vê como a app acompanha cada curva do caminho.
+A Ana quer comprar carro, juntar a entrada para casa e construir liberdade financeira sem abdicar da vida real. Ao longo de 9 meses (`Abr–Dez 2026`), **nem tudo corre segundo a folha de cálculo**: em Julho e Novembro reforçou o plano com os subsídios; em Agosto gastou mais nas férias no Algarve; em Outubro teve uma revisão inesperada no carro.
+
+Acompanha como cada ecrã responde às perguntas reais que ela faz pelo caminho.
 
 ---
 
-### Capítulo 1 — O Ponto de Partida (Onboarding em 4 Passos)
+### Ato I — Abril 2026, Dia 1: Transformar Intenções num Plano
 
-Antes de registar o primeiro movimento, a Ana desenha o seu mapa financeiro em menos de dois minutos.
+> *"Por onde começo se nunca tive o meu dinheiro todo organizado no mesmo sítio?"*
 
-#### 1. Quem és e qual é a tua base
-Nome, data de nascimento (que ajusta automaticamente todo o horizonte do plano até aos 67 anos), rendimento líquido mensal e teto de despesas fixas.
+#### Cena 1 · Definir a linha de partida
+A Ana abre o Veltro Pro pela primeira vez. Em menos de 30 segundos introduz o seu nome, ano de nascimento (que calibra todo o horizonte até aos 67 anos), rendimento líquido e teto de despesas fixas.
 
 ![Onboarding — Perfil e Rendimento](docs/screenshots/01_onboarding_perfil.png)
 
-#### 2. Os objetivos que dão sentido ao esforço
-Fundo de Emergência (€9.000), Carro Novo (€10.000) e Entrada para Casa (€20.000) — com liberdade para acrescentar objetivos extra ilimitados.
+#### Cena 2 · Dar nome aos sonhos (e preço exato)
+Poupar "por poupar" raramente resulta. Aqui a Ana dá números concretos às suas três metas: **Fundo de Emergência (€9.000)**, **Carro Novo (€10.000)** e **Entrada para Casa (€20.000)** — sabendo que pode criar metas extra a qualquer momento.
 
 ![Onboarding — Objetivos e Metas](docs/screenshots/02_onboarding_objetivos.png)
 
-#### 3. Onde o capital vai trabalhar
-A Ana decide incluir ETFs globais/S&P 500 e uma pequena parcela satélite em criptoativos.
+#### Cena 3 · Escolher o motor de crescimento
+Para além de poupar, quer pôr o capital a render a longo prazo. Ativa **ETFs** como núcleo da carteira e uma pequena parcela satélite em **Criptoativos**.
 
 ![Onboarding — Investimentos](docs/screenshots/03_onboarding_investimentos.png)
 
-#### 4. Um plano que evolui por fases
-Em vez de um orçamento estático, o Veltro Pro divide o percurso em até **4 fases automáticas**: assim que uma meta atinge 100%, a percentagem libertada redireciona-se automaticamente para a prioridade seguinte.
+#### Cena 4 · Montar o efeito dominó em 4 fases
+Em vez de um orçamento rígido que fica desatualizado em três meses, a Ana estrutura **4 fases automáticas**: assim que uma meta chega a 100%, a percentagem libertada é canalizada automaticamente para o objetivo seguinte.
 
 ![Onboarding — Fases do Plano](docs/screenshots/04_onboarding_fases.png)
 
+*O plano está de pé. Agora começa a vida real.*
+
 ---
 
-### Capítulo 2 — O Ritmo Mensal (Movimentos → Auditoria → Portfólio)
+### Ato II — Abr a Dez 2026: O Ciclo Mensal (Movimentos → Auditoria → Portfólio)
 
-> **A regra de ouro do Veltro Pro:** tudo nasce em **Movimentos** (2.º ícone). A partir daí, a app faz o trabalho pesado por ti.
+> **A regra de ouro:** tudo nasce em **Movimentos**. A partir do registo diário, o Veltro Pro reconcilia contas, fecha o mês e alimenta o portfólio sem trabalho duplicado.
 
-#### 5. Movimentos — O Diário Real (com Importação CSV / OFX & Amortização)
-Ao longo de 9 meses (`Abr–Dez 2026`), a Ana regista o salário, compras no supermercado (auto-categorizadas por regras), despesas recorrentes e até um **seguro anual de €360 amortizado em 12 meses** (€30/mês) para não distorcer um único mês. Quando prefere, usa **Importar CSV / OFX** com pré-visualização e deteção automática de duplicados.
+#### Cena 5 · Dezembro no terreno: registar sem fricção
+> *"Consigo registar as despesas do dia-a-dia e um seguro anual sem distorcer o mês inteiro?"*
+
+Em Dezembro, a Ana já soma mais de 100 movimentos registados: supermercado auto-categorizado por regras, subscrições detetadas automaticamente (`€269/mês`), reforços de poupança e compras mensais de ETF/Cripto. Em Maio pagou um **seguro anual de €360** que amortizou em 12 meses (`€30/mês`). E quando não quer lançar à mão, usa **Importar CSV / OFX** com pré-visualização e deteção automática de duplicados.
 
 ![Movimentos — Registo de Transação](docs/screenshots/05_movimentos_registo.png)
 
-#### 6. Contas, Metas & Saldos Reconciliados
-Cada movimento atualiza imediatamente as 6 contas locais (Ordem, Fundo de Emergência, Carro, Casa, Corretora ETFs e Binance Cripto) e o progresso real de cada meta financeira.
+#### Cena 6 · O retrato exato das 6 contas
+> *"Quanto tenho realmente em cada conta e quão perto estou das minhas metas?"*
+
+Sem abrir 4 apps bancárias diferentes, a Ana vê todas as contas reconciliadas ao cêntimo — da **Conta à Ordem (€3.372)** ao **Fundo de Emergência (€5.210 — já a 58% da meta!)**, passando pela **Corretora ETFs (€4.350)** e **Binance Cripto (€1.100)** — mais a despesa anual a amortizar em baixo.
 
 ![Movimentos — Lista e Contas](docs/screenshots/06_movimentos_lista.png)
 
-#### 7. Auditoria Mensal — Fechar o Mês num Clique
-No final de Dezembro, em vez de copiar números para uma folha de cálculo, a Ana clica em **Sincronizar Dez 2026**. O Veltro Pro puxa as entradas (€1.650), as despesas por rubrica (€728 — €108 acima do orçamento) e os aportes (€760), confirmando que a caixa está **Equilibrada** antes de fechar o mês.
+#### Cena 7 · 31 de Dezembro: fechar o mês em 10 segundos
+> *"Cumpri o meu plano este mês ou desviei-me?"*
+
+Chega o fim do mês. Em vez de somar recibos, a Ana clica em **Sincronizar Dez 2026**. Num instante, a **Auditoria Mensal** puxa tudo do SQLite: entradas exatas (`€1.650,00`), despesas reais (`€728,00`, ou seja **+€108 acima do orçamento** de Dezembro) e `€760,00` poupados/investidos. A caixa bate certo (`✓ Equilibrado`, liquidez livre de `€162,00`) e o mês fica pronto a validar.
 
 ![Auditoria Mensal — Preenchimento Automático](docs/screenshots/07_auditoria_automatica.png)
 
-#### 8. Fluxo & Eficiência — Quanto custa cada gasto em dias de liberdade?
-Na sub-aba **Fluxo & Eficiência**, a Ana vê imediatamente a sua taxa de poupança líquida (`55,9%`), o desvio face ao teto mensal e o peso de cada rubrica traduzido em **dias de independência financeira (FIRE)**.
+#### Cena 8 · Traduzir euros em tempo de vida
+> *"Quanto é que estes gastos extra me custam realmente no futuro?"*
+
+Ao trocar para **Fluxo & Eficiência**, a perspetiva muda: mesmo num mês mais caro de Dezembro, a Ana manteve uma **taxa de poupança líquida de 55,9%** (`+€260,99` de margem face ao alvo). À direita, cada rubrica mostra o seu peso real em **dias de independência financeira** — `Alimentação (€235)` equivale a `4,7 dias FIRE`, `Transporte (€76)` a `1,5 dias`.
 
 ![Auditoria Mensal — Fluxo e Eficiência](docs/screenshots/08_auditoria_historico.png)
 
-#### 9. Portfólio — Carteira Normalizada v2 (ETFs, Ações & Cripto)
-Com os aportes registados, a Ana acompanha as suas 5 posições multi-lote (`VUAA.DE`, `VWCE.DE`, `MSFT`, `BTC-EUR`, `ETH-EUR`), com **TWR/MWR**, lucro/prejuízo latente, alocação por classe e atualização de cotações ao vivo.
+#### Cena 9 · O dinheiro a trabalhar no Portfólio
+> *"Como estão os meus investimentos ao fim destes 9 meses?"*
+
+Na aba **Portfólio**, as 5 posições multi-lote (`VUAA.DE`, `VWCE.DE`, `MSFT`, `BTC-EUR`, `ETH-EUR`) somam **€7.439 de património de mercado** (`+€1.362` de P&L latente, **TWR +22,4%**). A Ana vê logo o que está a puxar para cima (ETFs +38% / +44%) e onde está a perder em cripto, com alertas imediatos se alguma classe fugir das bandas.
 
 ![Portfólio — Posições em Carteira](docs/screenshots/09_portfolio_posicoes.png)
 
-#### 10. Estratégia, Risco & Rebalanceamento sem Pagar IRS Desnecessário
-A aba **Estratégia & Risco** dá um diagnóstico claro (`Saúde Estrutural`, diversificação `1/HHI`, exposição cambial USD), simula **Stress Tests** extremos (*Correção Global*, *Bear Market*, *Inverno Cripto*, *Choque Cambial*) e calcula **Smart Aportes** — indicando exatamente onde colocar o próximo depósito mensal para reequilibrar as bandas (`±5%`) **sem vender ativos nem gerar IRS**.
+#### Cena 10 · Decidir o próximo aporte sem pagar IRS à toa
+> *"Devo vender ETFs para reequilibrar a carteira? E se o mercado cair 40% amanhã?"*
+
+Em **Estratégia & Risco**, o **Raio-X Estrutural** (`62/100`) aponta excesso de concentração em `VUAA.DE` (`43,9%`), mas dá uma solução inteligente: em vez de vender (e pagar IRS), o **Smart Aporte** calcula exatamente como dividir o próximo depósito de €500 (`€246,01` em Ações + `€253,99` em Cripto) para voltar às bandas com **Zero IRS**. Em baixo, os **Stress Tests** mostram ao euro quanto a carteira aguenta numa queda global de `-20%` ou num *Bear Market* de `-40%`.
 
 ![Portfólio — Estratégia, Risco e Rebalanceamento](docs/screenshots/10_portfolio_fire.png)
 
 ---
 
-### Capítulo 3 — A Visão de Conjunto e o Horizonte a Longo Prazo
+### Ato III — O Horizonte: Do Presente até à Reforma
 
-#### 11. Visão Geral — O Cockpit Executivo
-Num só ecrã, a Ana vê o **Património Líquido Consolidado** (contas SQLite + mercado), o **Score de Disciplina**, o **Índice de Resiliência** (`10,9 meses` de runway real sem salário), alertas inteligentes de rebalanceamento, a evolução mensal YTD e a composição exata do património.
+*Com os 9 meses registados, auditados e investidos, a Ana afasta a câmara para ver o quadro completo.*
+
+#### Cena 11 · O Cockpit Executivo — tudo num olhar
+> *"No fim de contas, estou mais forte hoje do que há 9 meses?"*
+
+Na **Visão Geral**, a resposta salta à vista: **€15.648,73 de património líquido consolidado** (`+232,4% YTD`), **Índice de Resiliência 93/100** (*Antifrágil*, com **10,9 meses de runway real** sem salário) e uma curva de evolução mensal que mostra o crescimento composto de cada conta e investimento. O **Score de Disciplina (68/100)** lembra-a honestamente que os desvios de Agosto e Outubro deixam margem para melhorar.
 
 ![Visão Geral — Dashboard](docs/screenshots/11_visao_geral.png)
 
-#### 12. O Meu Plano — Arquitetura Multi-Fase até 2060
-Aqui vê como os 9 meses já auditados se fundem com a projeção futura: datas estimadas para concluir o **Fundo de Maneio (Jul 2027)**, **Carro (Jul 2028)** e **Entrada Imóvel (Set 2029)**, com redirecionamento automático das percentagens libertadas e suporte a conclusão antecipada de objetivos.
+#### Cena 12 · O Mapa até 2060 — quando chega cada marco?
+> *"A este ritmo real, quando é que acabo o Fundo de Emergência, compro o carro e tenho a entrada da casa?"*
+
+Em **O Meu Plano**, os 9 meses reais fundem-se com a simulação multi-fase: **Fundo de Maneio concluído em Jul 2027 (32a)**, **Carro em Jul 2028 (33a)** e **Entrada do Imóvel em Set 2029 (34a)** — com cada fase a redirecionar automaticamente as percentagens libertadas para o passo seguinte até 2060.
 
 ![O Meu Plano — Motor Multi-Fase](docs/screenshots/12_o_meu_plano.png)
 
-#### 13. Reforma & FIRE — O Futuro Ligado aos Teus Dados Reais
-Sem números inventados nem formulários desligados: a secção **Reforma & FIRE** lê diretamente **O Meu Plano** e o **Portfólio**, calcula automaticamente a **Data FIRE Estimada**, estima a **Pensão da Segurança Social PT (DL n.º 187/2007)** e corre **simulações de Monte Carlo** para testar a robustez do plano em milhares de cenários de mercado.
+#### Cena 13 · Reforma & FIRE — encarar o futuro com realismo
+> *"Quando posso deixar de depender do salário, e quanto devo esperar da Segurança Social em Portugal?"*
+
+Sem números inventados: **Reforma & FIRE** lê diretamente os dados reais do Plano e do Portfólio da Ana. Calcula automaticamente a **Data FIRE Estimada (Mar 2057, aos 61 anos)**, projeta a **Pensão Pública PT (`€1.610/mês` pelo DL n.º 187/2007)** e corre **simulações de Monte Carlo** com volatilidade ajustável — mostrando sem filtros quando o plano ainda tem risco elevado e o que precisa de ajustar para subir a probabilidade de sucesso.
 
 ![Reforma & FIRE — Monte Carlo e Segurança Social PT](docs/screenshots/13_pensoes_pt.png)
 
-#### 14. Configurações, Perfil & Cofre Encriptado
-Personalização completa do visual (*Obsidian*, *Midnight Slate*, *Emerald Private*, *Nordic Light*, cores de destaque, tipografia e densidade), edição rápida de perfil (nome/idade), parâmetros fiscais PT, backups encriptados e **proteção por PIN + AES-256-GCM + Touch ID**.
+#### Cena 14 · A casa arrumada e o cofre fechado à chave
+> *"Os meus dados estão seguros e a app adapta-se à minha forma de trabalhar?"*
+
+Em **Configurações**, a Ana personaliza o estilo visual (*Obsidian*, *Midnight Slate*, *Emerald Private*, *Nordic Light*), escolhe a cor de destaque e a tipografia, edita rapidamente o seu perfil (nome e idade) sem tocar no plano e protege toda a base de dados local com **PIN + encriptação AES-256-GCM + Touch ID**. Tudo no computador dela. Nada na cloud.
 
 ![Configurações — Perfil e Segurança PIN](docs/screenshots/14_configuracoes_pin.png)
 
