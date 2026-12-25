@@ -455,6 +455,12 @@ async function fetchPrice(ticker, nome = null, opts = {}) {
     }
   }
 
+  // Fallback determinístico para stablecoins USD (USDC/USDT/DAI) via taxa EUR/USD real
+  if (['USDC', 'USDT', 'DAI', 'FDUSD', 'BUSD'].includes(rawSymbol) && Number.isFinite(eurUsdRate) && eurUsdRate > 0) {
+    const peggedPrice = currency === 'usd' ? 1 : Number((1 / eurUsdRate).toFixed(4));
+    return { price: peggedPrice, prevClose: peggedPrice, change24: 0, time: Math.floor(Date.now() / 1000), source: 'fx-peg' };
+  }
+
   // Último recurso: devolve o valor da Yahoo mesmo que esteja desactualizado
   return yahooResult;
 }
@@ -945,10 +951,11 @@ ipcMain.handle('fetch-price-history', async (event, ticker, range, nome) => {
   return binanceHist;
 });
 
-async function refreshPricesLogic() {
+async function refreshPricesLogic(opts = {}) {
   if (ficheiroPrincipalEstaEncriptado() && !cachedKey) {
     return { ok: false, updated: 0, total: 0, locked: true };
   }
+  const force = Boolean(opts && opts.force);
   const startedAt = Date.now();
   const dados = lerDados();
   const posicoes = dados.portfolio_posicoes || [];
@@ -960,7 +967,7 @@ async function refreshPricesLogic() {
     .map(p => String(p.ticker).replace(/-(EUR|USD)$/i, '').toUpperCase());
 
   const eurUsdPromise = cryptoSymbols.length > 0
-    ? getEurUsdRate().catch(() => 1.08)
+    ? getEurUsdRate(force).catch(() => 1.08)
     : Promise.resolve(1.08);
 
   const cryptoComparePromise = cryptoSymbols.length > 0
@@ -1038,6 +1045,23 @@ async function refreshPricesLogic() {
     }
   });
 
+  // Sincroniza também portfolio_v2.assets para manter v2 e legacy 100% alinhados
+  if (latestDados.portfolio_v2 && Array.isArray(latestDados.portfolio_v2.assets)) {
+    latestDados.portfolio_v2.assets.forEach((asset) => {
+      const patch = (asset.id != null && priceById.get(String(asset.id)))
+        || (asset.ticker && priceByTicker.get(String(asset.ticker).toUpperCase()));
+      if (patch) {
+        asset.precoAnterior  = asset.precoActual;
+        asset.precoActual    = patch.precoActual;
+        asset.change24       = patch.change24;
+        asset.priceSource    = patch.priceSource;
+        asset.priceUpdatedAt = patch.priceUpdatedAt;
+        if (patch.geckoId && !asset.geckoId) asset.geckoId = patch.geckoId;
+      }
+    });
+    latestDados.portfolio_v2.updatedAt = nowIso;
+  }
+
   latestDados.portfolio_posicoes = latestPosicoes;
   latestDados.quotes_last_update = nowIso;
 
@@ -1055,11 +1079,14 @@ async function refreshPricesLogic() {
   latestDados.portfolio_historico = historico.slice(-365);
 
   guardarDados(latestDados);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('data-updated');
+  }
   const durationMs = Date.now() - startedAt;
-  return { ok: true, updated, total: posicoes.length, durationMs, failedTickers };
+  return { ok: true, updated, total: posicoes.length, durationMs, failedTickers, quotesLastUpdate: nowIso };
 }
 
-ipcMain.handle('refresh-prices', async (event) => { assertTrustedSender(event); return refreshPricesLogic(); });
+ipcMain.handle('refresh-prices', async (event, opts) => { assertTrustedSender(event); return refreshPricesLogic(opts || {}); });
 
 // ── Bloqueio da app: PIN + Touch ID (#54) ───────────────────────────────────
 // O PIN nunca é guardado em texto simples — só um hash (scrypt) + salt

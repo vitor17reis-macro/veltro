@@ -214,9 +214,9 @@ async function fetchCryptoCompareBatch(symbols) {
 let eurUsdCache = { rate: 1.08, fetchedAt: 0 };
 let eurUsdInFlight = null;
 
-async function getEurUsdRate() {
+async function getEurUsdRate(force = false) {
   const TEN_MIN = 10 * 60 * 1000;
-  if (Date.now() - eurUsdCache.fetchedAt < TEN_MIN) return eurUsdCache.rate;
+  if (!force && Date.now() - eurUsdCache.fetchedAt < TEN_MIN) return eurUsdCache.rate;
   if (eurUsdInFlight) return eurUsdInFlight;
 
   eurUsdInFlight = (async () => {

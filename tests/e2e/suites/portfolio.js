@@ -107,8 +107,11 @@ async function runPortfolioSuite(win, checkRoute) {
   await win.getByRole("button", { name: "Guardar Estratégia" }).click();
   await win.waitForSelector("text=Rebalanceamento por Bandas (±7%)", { timeout: 5000 });
   await win.locator('button:has-text("Análise Quantitativa Avançada")').click();
-  await win.waitForTimeout(200);
-  await checkRoute("Portfólio (Estratégia & Risco — bandas guardadas + quantitativa)");
+  await win.waitForSelector("text=Painel de Risco", { timeout: 5000 });
+  const quantText = await win.locator("body").innerText();
+  expect(quantText).not.toMatch(/-\s*—/);
+  expect(quantText).not.toMatch(/\bNaN\b/);
+  await checkRoute("Portfólio (Estratégia & Risco — bandas guardadas + Painel de Risco)");
 
   // 4. Mercado & DCA e voltar a Estratégia & Risco para confirmar persistência real
   const mercadoTab = win.locator('button:has-text("Mercado & DCA")').first();

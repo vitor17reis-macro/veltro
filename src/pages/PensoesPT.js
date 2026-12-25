@@ -8,8 +8,8 @@ import VeltroTabs from "../components/VeltroTabs";
 import VeltroCheckbox from "../components/VeltroCheckbox";
 import VeltroChartTooltip from "../components/VeltroChartTooltip";
 import {
-  ff, fmt, pp, runPlan,
-  calcFIREMetrics, calcMonteCarloFIRE,
+  ff, fmt, pp,
+  calcMonteCarloFIRE,
   calcFatorAporteParaProbabilidade, calcCoastFire, calcSequenceRisk,
 } from "../engine";
 import {
@@ -17,7 +17,7 @@ import {
   buildUnifiedFireAssumptions,
 } from "../engine/pensoesPT";
 import {
-  ResponsiveContainer, ComposedChart, AreaChart, Area, Line, Bar, Cell,
+  ResponsiveContainer, ComposedChart, Area, Line, Bar, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine,
 } from "recharts";
 import {
@@ -34,11 +34,33 @@ const IRS_HOLDING_OPTS = [
   { id: "gt8",   label: "≥ 8 anos",  taxa: 0.196, desc: "Exclusão 30% · Lei 31/2024 (19,6%)" },
 ];
 
-const CH_COMISSAO_OPTS = [
-  { id: "0",    label: "0% (Isenta)",     taxa: 0,    desc: "Sem comissão de reembolso antecipado" },
-  { id: "0.5",  label: "0,5% (Variável)", taxa: 0.5,  desc: "Máximo legal taxa variável (+ 4% Imposto do Selo = 0,52%)" },
-  { id: "2.0",  label: "2,0% (Fixa)",     taxa: 2.0,  desc: "Máximo legal taxa fixa (+ 4% Imposto do Selo = 2,08%)" },
+const FUTURE_SCENARIOS = [
+  { id: "conservador", label: "Conservador", deltaRet: -1.5, deltaCresc: -0.5, desc: "Retorno real -1,5 p.p. e crescimento salarial mais prudente." },
+  { id: "base",        label: "Base (Plano)", deltaRet: 0,    deltaCresc: 0,    desc: "Segue exatamente os pressupostos ativos em O Meu Plano." },
+  { id: "otimista",    label: "Otimista",     deltaRet: 1.5,  deltaCresc: 0.5,  desc: "Retorno real +1,5 p.p. e progressão salarial mais favorável." },
 ];
+
+function calcAutoFireAge({ idadeAtual, capitalAtual, aporteMensal, retornoRealAnual, crescSalRealAnual, despesaMensalAlvo, baseDespesa, baseIdadeFire, isBaseScenario }) {
+  const alvo = Math.max(50000, safeNum(despesaMensalAlvo, 1200) * 12 * 25);
+  if (isBaseScenario && Math.abs(safeNum(despesaMensalAlvo, 0) - safeNum(baseDespesa, 0)) < 25 && Number.isFinite(baseIdadeFire)) {
+    return { idadeFire: clamp(Math.round(baseIdadeFire), idadeAtual + 1, 75), capitalAlvo: alvo };
+  }
+  let cap = Math.max(0, safeNum(capitalAtual, 0));
+  let aporte = Math.max(0, safeNum(aporteMensal, 0));
+  const rMes = Math.pow(1 + Math.max(0.005, safeNum(retornoRealAnual, 0.045)), 1 / 12) - 1;
+  const gMes = Math.pow(1 + Math.max(0, safeNum(crescSalRealAnual, 0.015)), 1 / 12) - 1;
+  const maxMeses = Math.max(12, (75 - idadeAtual) * 12);
+  let meses = 0;
+  while (cap < alvo && meses < maxMeses) {
+    cap = cap * (1 + rMes) + aporte;
+    aporte = aporte * (1 + gMes);
+    meses += 1;
+  }
+  return {
+    idadeFire: clamp(Math.round(idadeAtual + meses / 12), idadeAtual + 1, 75),
+    capitalAlvo: alvo,
+  };
+}
 
 const SWR_STRATEGIES = [
   { id: "bengen", label: "Regra Fixa (4%)", desc: "Retirada constante ajustada à inflação." },
@@ -93,7 +115,7 @@ export default function PensoesPT() {
   const ctx = useApp();
   const { showToast } = useToast();
   const {
-    T, cfg, plan, planRealista, realData, accumRealData,
+    T, cfg, plan, planRealista, accumRealData,
     sp500MarketValue, portfolioMarketTotal, preferencias, savePreferencias,
     crossover, inflationAdjusted, sequenceRisk,
   } = ctx || {};
@@ -145,15 +167,10 @@ export default function PensoesPT() {
   const [cenarioAgeing, setCenarioAgeing] = useState(() => saved.cenarioAgeing ?? true);
   const [showLegalDetail, setShowLegalDetail] = useState(false);
 
-  // ── Parâmetros FIRE Bridge & SWR ────────────────────────────────────────────
-  const fireAgePlan = safeNum(activePlan?.ms?.fnc?.age, Math.min(58, idadeAtual + 20));
-  const [bridgeIdadeFire, setBridgeIdadeFire] = useState(() => clamp(saved.bridgeIdadeFire ?? Math.round(fireAgePlan), Math.max(30, idadeAtual + 1), 65));
-  const [bridgeDespesa, setBridgeDespesa] = useState(() => clamp(saved.bridgeDespesa ?? safeNum(cfg?.fire_desp, 1500), 500, 6000));
-  const [bridgeCapital, setBridgeCapital] = useState(() => {
-    const alvo = safeNum(activePlan?.fire_n1, safeNum(cfg?.fire_desp, 1500) * 12 * 25);
-    return clamp(saved.bridgeCapital ?? Math.round(alvo / 5000) * 5000, 50000, 2000000);
-  });
-  const [bridgeRetornoReal, setBridgeRetornoReal] = useState(() => clamp(saved.bridgeRetornoReal ?? 4.5, 0, 9));
+  // ── Cenário de Evolução Futura & Ponte FIRE (Idade FIRE 100% Automática) ────
+  const [cenarioFuturo, setCenarioFuturo] = useState(() => saved.cenarioFuturo ?? "base");
+  const [showAdvancedSS, setShowAdvancedSS] = useState(false);
+  const [bridgeDespesa, setBridgeDespesa] = useState(() => clamp(saved.bridgeDespesa ?? safeNum(cfg?.fire_desp, 1500), 600, 5000));
   const [bridgeEstrategia, setBridgeEstrategia] = useState(() => saved.bridgeEstrategia ?? "bengen");
   const [bridgeIrsId, setBridgeIrsId] = useState(() => saved.bridgeIrsId ?? "gt8");
 
@@ -167,16 +184,6 @@ export default function PensoesPT() {
   const [mcLastRun, setMcLastRun] = useState(null);
   const mcTimerRef = useRef(null);
   const mcRunCountRef = useRef(0);
-
-  // ── Laboratório "E Se..." & Amortizar vs Investir ──────────────────────────
-  const [deltaAporte, setDeltaAporte] = useState(0);
-  const [deltaRetorno, setDeltaRetorno] = useState(0);
-  const [deltaDespesa, setDeltaDespesa] = useState(0);
-  const [chCapital, setChCapital] = useState(10000);
-  const [chTaxa, setChTaxa] = useState(3.5);
-  const [chRetorno, setChRetorno] = useState(Math.round(safeNum(cfg?.sp_ret, 0.07) * 1000) / 10);
-  const [chAnos, setChAnos] = useState(15);
-  const [chComissaoId, setChComissaoId] = useState("0.5");
 
   useEffect(() => () => {
     if (mcTimerRef.current) clearTimeout(mcTimerRef.current);
@@ -192,21 +199,28 @@ export default function PensoesPT() {
     setRetornoReal(Math.round(ssot.retornoRealAnual * 1000) / 10);
     setCapitalAtual(Math.max(0, Math.round(ssot.capitalAtual)));
     setAporteMensal(clamp(ssot.aporteMensalPlano, 0, 5000));
-    setBridgeIdadeFire(clamp(Math.round(ssot.idadeFirePlano), Math.max(35, ssot.idadeAtual + 1), 65));
     setBridgeDespesa(clamp(Math.round(ssot.despesaMensalFire), 600, 5000));
-    setBridgeCapital(clamp(Math.round(ssot.alvoFireReal / 10000) * 10000, 100000, 1500000));
-    setBridgeRetornoReal(clamp(Math.round(ssot.retornoRealAnual * 400) / 4, 1, 8));
   }, [syncWithPlan, ssot]);
 
-  // ── Cálculos Core ───────────────────────────────────────────────────────────
-  const fireMetrics = useMemo(() => {
-    if (!activePlan) return null;
-    try {
-      return calcFIREMetrics(realData || {}, activePlan, cfg?.sal, cfg?.desp);
-    } catch {
-      return null;
-    }
-  }, [activePlan, realData, cfg?.sal, cfg?.desp]);
+  const scenarioObj = FUTURE_SCENARIOS.find(sc => sc.id === cenarioFuturo) || FUTURE_SCENARIOS[1];
+  const retornoRealEfetivo = clamp(retornoReal + scenarioObj.deltaRet, 0.5, 10);
+  const crescSalRealEfetivo = clamp(crescSalReal + scenarioObj.deltaCresc, 0, 6);
+
+  const autoFireCalc = useMemo(() => calcAutoFireAge({
+    idadeAtual,
+    capitalAtual,
+    aporteMensal,
+    retornoRealAnual: retornoRealEfetivo / 100,
+    crescSalRealAnual: crescSalRealEfetivo / 100,
+    despesaMensalAlvo: bridgeDespesa,
+    baseDespesa: ssot?.despesaMensalFire,
+    baseIdadeFire: ssot?.idadeFirePlano,
+    isBaseScenario: cenarioFuturo === "base" && syncWithPlan,
+  }), [idadeAtual, capitalAtual, aporteMensal, retornoRealEfetivo, crescSalRealEfetivo, bridgeDespesa, ssot?.despesaMensalFire, ssot?.idadeFirePlano, cenarioFuturo, syncWithPlan]);
+
+  const bridgeIdadeFire = autoFireCalc.idadeFire;
+  const bridgeCapital = autoFireCalc.capitalAlvo;
+  const bridgeRetornoReal = retornoRealEfetivo;
 
   const patrimonioInvestidoAtual = useMemo(() => {
     const pTotal = safeNum(portfolioMarketTotal, 0);
@@ -237,9 +251,9 @@ export default function PensoesPT() {
     idadeInicioDescontos: Math.min(idadeInicio, idadeAtual),
     idadeReforma,
     salarioBrutoMensal: salarioBruto,
-    crescSalReal: crescSalReal / 100,
+    crescSalReal: crescSalRealEfetivo / 100,
     inflacaoAnual: inflacaoAnual / 100,
-    retornoRealCarteira: retornoReal / 100,
+    retornoRealCarteira: retornoRealEfetivo / 100,
     capitalAtualComplementar: capitalAtual,
     aporteMensalAtual: aporteMensal,
     swrAnual: swrAnual / 100,
@@ -248,8 +262,8 @@ export default function PensoesPT() {
     cenarioAgeingReport: cenarioAgeing,
     anosNaReforma: 22,
   }), [
-    idadeAtual, idadeInicio, idadeReforma, salarioBruto, crescSalReal,
-    inflacaoAnual, retornoReal, capitalAtual, aporteMensal, swrAnual,
+    idadeAtual, idadeInicio, idadeReforma, salarioBruto, crescSalRealEfetivo,
+    inflacaoAnual, retornoRealEfetivo, capitalAtual, aporteMensal, swrAnual,
     substituicaoAlvo, aplicarFS, cenarioAgeing,
   ]);
 
@@ -258,9 +272,9 @@ export default function PensoesPT() {
     idadeInicioDescontos: Math.min(idadeInicio, idadeAtual),
     idadeReforma,
     salarioBrutoMensal: salarioBruto,
-    crescSalReal: crescSalReal / 100,
+    crescSalReal: crescSalRealEfetivo / 100,
     inflacaoAnual: inflacaoAnual / 100,
-    retornoRealCarteira: retornoReal / 100,
+    retornoRealCarteira: retornoRealEfetivo / 100,
     capitalAtualComplementar: capitalAtual,
     aporteMensalAtual: aporteMensal,
     swrAnual: swrAnual / 100,
@@ -269,8 +283,8 @@ export default function PensoesPT() {
     cenarioAgeingReport: false,
     anosNaReforma: 22,
   }), [
-    idadeAtual, idadeInicio, idadeReforma, salarioBruto, crescSalReal,
-    inflacaoAnual, retornoReal, capitalAtual, aporteMensal, swrAnual,
+    idadeAtual, idadeInicio, idadeReforma, salarioBruto, crescSalRealEfetivo,
+    inflacaoAnual, retornoRealEfetivo, capitalAtual, aporteMensal, swrAnual,
     substituicaoAlvo, aplicarFS,
   ]);
 
@@ -279,9 +293,9 @@ export default function PensoesPT() {
     idadeInicioDescontos: Math.min(idadeInicio, idadeAtual),
     idadeReforma,
     salarioBrutoMensal: salarioBruto,
-    crescSalReal: crescSalReal / 100,
+    crescSalReal: crescSalRealEfetivo / 100,
     inflacaoAnual: inflacaoAnual / 100,
-    retornoRealCarteira: retornoReal / 100,
+    retornoRealCarteira: retornoRealEfetivo / 100,
     capitalAtualComplementar: capitalAtual,
     aporteMensalAtual: aporteMensal,
     swrAnual: swrAnual / 100,
@@ -290,8 +304,8 @@ export default function PensoesPT() {
     cenarioAgeingReport: true,
     anosNaReforma: 22,
   }), [
-    idadeAtual, idadeInicio, idadeReforma, salarioBruto, crescSalReal,
-    inflacaoAnual, retornoReal, capitalAtual, aporteMensal, swrAnual,
+    idadeAtual, idadeInicio, idadeReforma, salarioBruto, crescSalRealEfetivo,
+    inflacaoAnual, retornoRealEfetivo, capitalAtual, aporteMensal, swrAnual,
     substituicaoAlvo, aplicarFS,
   ]);
 
@@ -391,59 +405,14 @@ export default function PensoesPT() {
     }
   }, [activePlan, cfg, accumRealData, ctx?.realKeys, ssot.horizonteMeses, ssot.capitalAtual, ssot.inflacaoAnual, sequenceRisk]);
 
-  // Laboratório "E Se..."
-  const whatIfPlan = useMemo(() => {
-    if (!cfg) return null;
-    const baseSal = Math.max(1, safeNum(cfg.sal, 1500));
-    const newSpPct = clamp(safeNum(cfg.sp_pct, 0.10) + (deltaAporte / baseSal), 0, 0.85);
-    const newSpRet = clamp(safeNum(cfg.sp_ret, 0.07) + (deltaRetorno / 100), 0.01, 0.16);
-    const newFireDesp = Math.max(400, safeNum(cfg.fire_desp, 1500) + deltaDespesa);
-    const newFireDesp2 = Math.max(300, safeNum(cfg.fire_desp2, 1200) + deltaDespesa);
-    try {
-      return runPlan({
-        ...cfg,
-        sp_pct: newSpPct,
-        sp_ret: newSpRet,
-        fire_desp: newFireDesp,
-        fire_desp2: newFireDesp2,
-      });
-    } catch {
-      return null;
-    }
-  }, [cfg, deltaAporte, deltaRetorno, deltaDespesa]);
-
-  // Amortizar CH vs Investir (sistema francês de prestação constante + comissão reembolso c/ 4% IS + IRS Lei 31/2024)
-  const chComissaoOpt = CH_COMISSAO_OPTS.find(o => o.id === chComissaoId) || CH_COMISSAO_OPTS[1];
-  const amortVsInv = useMemo(() => {
-    const cap = clamp(chCapital, 0, 1000000);
-    const txCh = clamp(chTaxa, 0, 15) / 100;
-    const txInv = clamp(chRetorno, 0, 20) / 100;
-    const anos = clamp(chAnos, 1, 40);
-    const taxaIrs = anos >= 8 ? 0.196 : anos >= 5 ? 0.224 : anos > 2 ? 0.252 : 0.28;
-    // Poupança real de juros em prestação constante (sistema francês) sobre a tranche amortizada
-    const nMeses = anos * 12;
-    const rMes = txCh / 12;
-    const pmtTranche = rMes > 0
-      ? cap * (rMes * Math.pow(1 + rMes, nMeses)) / (Math.pow(1 + rMes, nMeses) - 1)
-      : cap / nMeses;
-    const jurosPoupadosBrutos = Math.max(0, (pmtTranche * nMeses) - cap);
-    const custoComissao = cap * (chComissaoOpt.taxa / 100) * 1.04; // inclui 4% Imposto do Selo sobre a comissão
-    const poupancaJuros = jurosPoupadosBrutos - custoComissao;
-    const ganhoBrutoInv = cap * (Math.pow(1 + txInv, anos) - 1);
-    const ganhoLiquidoInv = ganhoBrutoInv * (1 - taxaIrs);
-    const vantagemInv = ganhoLiquidoInv - poupancaJuros;
-    return { cap, anos, taxaIrs, poupancaJuros, custoComissao, ganhoLiquidoInv, vantagemInv };
-  }, [chCapital, chTaxa, chRetorno, chAnos, chComissaoOpt.taxa]);
-
   const handleGuardarPrefs = async () => {
     if (!savePreferencias) return;
     const ok = await savePreferencias({
       pensoesPT: {
         idadeAtual, idadeInicio, idadeReforma, salarioBruto, crescSalReal,
         inflacaoAnual, retornoReal, capitalAtual, aporteMensal, swrAnual,
-        substituicaoAlvo, aplicarFS, cenarioAgeing,
-        bridgeIdadeFire, bridgeDespesa, bridgeCapital, bridgeRetornoReal,
-        bridgeEstrategia, bridgeIrsId,
+        substituicaoAlvo, aplicarFS, cenarioAgeing, cenarioFuturo,
+        bridgeDespesa, bridgeEstrategia, bridgeIrsId,
       },
     });
     if (ok === false) {
@@ -506,7 +475,6 @@ export default function PensoesPT() {
           { id: "fire",   label: "FIRE & Monte Carlo" },
           { id: "bridge", label: "FIRE Bridge & SWR" },
           { id: "ss",     label: "Pensão Seg. Social PT" },
-          { id: "whatif", label: 'Laboratório "E Se..."' },
         ]}
       />
 
@@ -575,7 +543,7 @@ export default function PensoesPT() {
           <span>Aporte Plano: <strong className="v-num money-blur" style={{ color: T.text }}>{ff(ssot.aporteMensalPlano)}/mês</strong></span>
           <span>Retorno Nominal: <strong className="v-num" style={{ color: T.text }}>{(ssot.retornoNominalAnual * 100).toFixed(1)}%</strong></span>
           <span>Inflação: <strong className="v-num" style={{ color: T.text }}>{(ssot.inflacaoAnual * 100).toFixed(1)}%</strong></span>
-          <span>Retorno Real (Fisher): <strong className="v-num" style={{ color: T.green }}>{(ssot.retornoRealAnual * 100).toFixed(2)}%</strong></span>
+          <span>Retorno Real (acima da inflação): <strong className="v-num" style={{ color: T.green }}>{(ssot.retornoRealAnual * 100).toFixed(2)}%</strong></span>
           <span>Alvo FIRE: <strong className="v-num money-blur" style={{ color: T.cyan }}>{ff(baseValores === "real" ? ssot.alvoFireReal : ssot.alvoFireNominalHorizonte)}</strong></span>
         </div>
 
@@ -668,7 +636,10 @@ export default function PensoesPT() {
 
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, paddingTop: 6, borderTop: `1px solid ${T.border}` }}>
                   <div>
-                    <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Coast FIRE (aos {coastFire?.dataAlvo?.idade || Math.round(idadeNormalAtiva)}a)</div>
+                    <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", display: "flex", alignItems: "center", gap: 4 }}>
+                      Piloto Automático (Coast FIRE)
+                      <InfoTip text="Capital necessário hoje para que, mesmo sem poupares mais nada, os juros compostos atinjam o teu objetivo FIRE até à idade de reforma." />
+                    </div>
                     <div className="v-num money-blur" style={{ fontSize: 15, fontWeight: 800, color: coastFire?.jaAtingiu ? T.green : T.text, marginTop: 2 }}>
                       {coastFire ? ff(safeNum(coastFire.coastAtual, 0)) : "—"}
                     </div>
@@ -677,7 +648,10 @@ export default function PensoesPT() {
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Crossover Point</div>
+                    <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", display: "flex", alignItems: "center", gap: 4 }}>
+                      Ponto de Viragem
+                      <InfoTip text="Data em que o rendimento passivo mensal da tua carteira ultrapassa as tuas despesas mensais." />
+                    </div>
                     <div className="v-num" style={{ fontSize: 15, fontWeight: 800, color: T.violet, marginTop: 2 }}>
                       {crossover?.crossoverDate || "—"}
                     </div>
@@ -916,7 +890,7 @@ export default function PensoesPT() {
               color={T.amber}
             />
             <KpiCard
-              label="Alívio de SWR c/ Seg. Social"
+              label="Alívio na Carteira c/ Pensão PT"
               value={fireBridge?.alivioSWR != null ? `-${safeNum(fireBridge.alivioSWR, 0).toFixed(2)} p.p.` : "—"}
               sub={`Pensão pública cobre ${ff(safeNum(simSS?.pensaoEfetivaLiquida12, 0))}/mês`}
               color={T.green}
@@ -933,22 +907,55 @@ export default function PensoesPT() {
             <Card style={{ padding: 20 }}>
               <SectionTitle
                 title="Configurar Ponte FIRE"
-                subtitle="Simula a transição entre reforma antecipada (Fase 1) e entrada da pensão pública PT (Fase 2)."
+                subtitle="A idade de início FIRE e o capital alvo são calculados automaticamente a partir de O Meu Plano."
                 T={T}
               />
               <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                <Slider label="Idade de Início FIRE" value={bridgeIdadeFire} min={35} max={65} step={1} fmtFn={(v) => `${v} anos`} onChange={(v) => { setSyncWithPlan(false); setBridgeIdadeFire(v); }} />
-                <Slider label="Despesa Mensal Líquida Alvo" value={bridgeDespesa} min={600} max={5000} step={50} fmtFn={(v) => `${Number(v).toLocaleString("pt-PT")} €`} onChange={(v) => { setSyncWithPlan(false); setBridgeDespesa(v); }} />
-                <Slider label="Capital Inicial no Dia do FIRE" value={bridgeCapital} min={100000} max={1500000} step={10000} fmtFn={(v) => `${Number(v).toLocaleString("pt-PT")} €`} onChange={(v) => { setSyncWithPlan(false); setBridgeCapital(v); }} />
-                <Slider label="Retorno Real Anual na Reforma" value={bridgeRetornoReal} min={1} max={8} step={0.25} fmtFn={(v) => `${v}%`} onChange={(v) => { setSyncWithPlan(false); setBridgeRetornoReal(v); }} />
+                <div style={{
+                  padding: "12px 14px", borderRadius: 10,
+                  background: `${T.cyan}0d`, border: `1px solid ${T.cyan}35`,
+                  display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10,
+                }}>
+                  <div>
+                    <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", display: "flex", alignItems: "center", gap: 4 }}>
+                      Idade FIRE Automática
+                      <InfoTip text="Calculada automaticamente com base no teu capital atual, poupança mensal, crescimento salarial, inflação e retorno real de O Meu Plano." />
+                    </div>
+                    <div className="v-num" style={{ fontSize: 18, fontWeight: 800, color: T.cyan, marginTop: 2 }}>
+                      {bridgeIdadeFire} anos
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Capital no Dia FIRE</div>
+                    <div className="v-num money-blur" style={{ fontSize: 15, fontWeight: 800, color: T.text, marginTop: 4 }}>
+                      {fmt(bridgeCapital)}
+                    </div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Retorno Real</div>
+                    <div className="v-num" style={{ fontSize: 15, fontWeight: 800, color: T.green, marginTop: 4 }}>
+                      {bridgeRetornoReal.toFixed(1)}%/ano
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: T.textSub, marginBottom: 6 }}>Cenário de Evolução Futura</div>
+                  <PillGroup options={FUTURE_SCENARIOS} active={cenarioFuturo} onChange={setCenarioFuturo} T={T} />
+                </div>
+
+                <Slider label="Despesa Mensal Líquida na Reforma" value={bridgeDespesa} min={600} max={5000} step={50} fmtFn={(v) => `${Number(v).toLocaleString("pt-PT")} €`} onChange={(v) => setBridgeDespesa(v)} />
 
                 <div style={{ paddingTop: 8, borderTop: `1px solid ${T.border}` }}>
-                  <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: T.textSub, marginBottom: 6 }}>Estratégia de Retirada (SWR)</div>
+                  <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: T.textSub, marginBottom: 6, display: "flex", alignItems: "center", gap: 4 }}>
+                    Estratégia de Retirada
+                    <InfoTip text="Define como levantas dinheiro da carteira todos os anos: Regra Fixa (4% ajustados à inflação), Guyton-Klinger (ajusta em anos extremos) ou VPW (percentagem variável)." />
+                  </div>
                   <PillGroup options={SWR_STRATEGIES} active={bridgeEstrategia} onChange={setBridgeEstrategia} T={T} />
                 </div>
 
                 <div>
-                  <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: T.textSub, marginBottom: 6 }}>Regime Fiscal Mais-Valias (Lei 31/2024)</div>
+                  <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: T.textSub, marginBottom: 6 }}>Imposto sobre Mais-Valias (IRS PT · Lei 31/2024)</div>
                   <PillGroup options={IRS_HOLDING_OPTS} active={bridgeIrsId} onChange={setBridgeIrsId} T={T} />
                 </div>
               </div>
@@ -1040,15 +1047,15 @@ export default function PensoesPT() {
               color={T.amber}
             />
             <KpiCard
-              label="Gap Mensal a Cobrir c/ Carteira"
+              label="Diferença Mensal a Cobrir pela Carteira"
               value={`${ff(safeNum(simSS?.fossoMensal12, 0))}/mês`}
-              sub={`Alvo: ${substituicaoAlvo}% do último salário líquido`}
+              sub={`Objetivo: ${substituicaoAlvo}% do último salário líquido`}
               color={safeNum(simSS?.fossoMensal12, 0) <= 0 ? T.green : T.rose}
             />
             <KpiCard
-              label="Renda da Carteira Complementar"
+              label="Complemento Mensal da Carteira"
               value={`${ff(safeNum(simSS?.rendaComplementarProjetada12, 0))}/mês`}
-              sub={`Capital aos ${idadeReforma}a: ${fmt(safeNum(simSS?.capitalProjetadoNaReforma, 0))}`}
+              sub={`Capital estimado aos ${idadeReforma}a: ${fmt(safeNum(simSS?.capitalProjetadoNaReforma, 0))}`}
               color={T.green}
             />
           </div>
@@ -1057,19 +1064,68 @@ export default function PensoesPT() {
             <Card style={{ padding: 20 }}>
               <SectionTitle
                 title="Carreira Contributiva & Complemento"
-                subtitle="Ajusta salário, carreira e idade de reforma para ver o impacto imediato na pensão."
+                subtitle="Salário, capital, poupança e retorno vêm automaticamente de O Meu Plano. Ajusta apenas as tuas decisões de reforma."
                 T={T}
               />
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                <Slider label="Idade Atual" value={idadeAtual} min={18} max={65} step={1} fmtFn={(v) => `${v} anos`} onChange={setIdadeAtual} />
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                <div style={{
+                  display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8,
+                  padding: "10px 12px", borderRadius: 10, background: T.bgInput, border: `1px solid ${T.border}`,
+                }}>
+                  <div>
+                    <div style={{ fontSize: 10, color: T.textMuted }}>Idade Atual</div>
+                    <div className="v-num" style={{ fontSize: 13, fontWeight: 800, color: T.text }}>{idadeAtual} anos</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 10, color: T.textMuted }}>Salário Bruto est.</div>
+                    <div className="v-num money-blur" style={{ fontSize: 13, fontWeight: 800, color: T.text }}>{Number(salarioBruto).toLocaleString("pt-PT")} €</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 10, color: T.textMuted }}>Poupança Mensal</div>
+                    <div className="v-num money-blur" style={{ fontSize: 13, fontWeight: 800, color: T.cyan }}>{Number(aporteMensal).toLocaleString("pt-PT")} €</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 10, color: T.textMuted }}>Capital Atual</div>
+                    <div className="v-num money-blur" style={{ fontSize: 13, fontWeight: 800, color: T.text }}>{fmt(capitalAtual)}</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 10, color: T.textMuted }}>Cresc. Salarial</div>
+                    <div className="v-num" style={{ fontSize: 13, fontWeight: 800, color: T.text }}>{crescSalRealEfetivo.toFixed(1)}%/ano</div>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 10, color: T.textMuted }}>Retorno Real</div>
+                    <div className="v-num" style={{ fontSize: 13, fontWeight: 800, color: T.green }}>{retornoRealEfetivo.toFixed(1)}%/ano</div>
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: T.textSub, marginBottom: 6 }}>Cenário de Evolução Futura</div>
+                  <PillGroup options={FUTURE_SCENARIOS} active={cenarioFuturo} onChange={setCenarioFuturo} T={T} />
+                </div>
+
                 <Slider label="Idade de Início de Descontos" value={idadeInicio} min={16} max={45} step={1} fmtFn={(v) => `${v} anos`} onChange={setIdadeInicio} />
                 <Slider label="Idade de Reforma Pretendida" value={idadeReforma} min={60} max={70} step={1} fmtFn={(v) => `${v} anos`} onChange={setIdadeReforma} />
-                <Slider label="Salário Bruto Mensal (×14)" value={salarioBruto} min={870} max={10000} step={50} fmtFn={(v) => `${Number(v).toLocaleString("pt-PT")} €`} onChange={setSalarioBruto} />
-                <Slider label="Crescimento Salarial Real" value={crescSalReal} min={0} max={5} step={0.25} fmtFn={(v) => `${v}%`} onChange={setCrescSalReal} />
-                <Slider label="Capital Complementar Atual" value={capitalAtual} min={0} max={250000} step={1000} fmtFn={(v) => `${Number(v).toLocaleString("pt-PT")} €`} onChange={setCapitalAtual} />
-                <Slider label="Aporte Mensal Complementar" value={aporteMensal} min={0} max={3000} step={25} fmtFn={(v) => `${Number(v).toLocaleString("pt-PT")} €`} onChange={setAporteMensal} />
-                <Slider label="Retorno Real Anual da Carteira" value={retornoReal} min={1} max={9} step={0.25} fmtFn={(v) => `${v}%`} onChange={setRetornoReal} />
-                <Slider label="Taxa de Substituição Alvo" value={substituicaoAlvo} min={50} max={100} step={5} fmtFn={(v) => `${v}%`} onChange={setSubstituicaoAlvo} />
+                <Slider label="Objetivo de Rendimento na Reforma (% do último salário)" value={substituicaoAlvo} min={50} max={100} step={5} fmtFn={(v) => `${v}%`} onChange={setSubstituicaoAlvo} />
+
+                <div style={{ paddingTop: 6, borderTop: `1px solid ${T.border}` }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedSS(v => !v)}
+                    style={{
+                      background: "none", border: "none", padding: 0, cursor: "pointer",
+                      fontSize: 11, fontWeight: 700, color: T.textSub,
+                    }}
+                  >
+                    {showAdvancedSS ? "▲ Ocultar ajustes avançados" : "▼ Ajustar salário ou poupança manualmente"}
+                  </button>
+                  {showAdvancedSS && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
+                      <Slider label="Salário Bruto Mensal (×14)" value={salarioBruto} min={870} max={10000} step={50} fmtFn={(v) => `${Number(v).toLocaleString("pt-PT")} €`} onChange={(v) => { setSyncWithPlan(false); setSalarioBruto(v); }} />
+                      <Slider label="Poupança Mensal Complementar" value={aporteMensal} min={0} max={3000} step={25} fmtFn={(v) => `${Number(v).toLocaleString("pt-PT")} €`} onChange={(v) => { setSyncWithPlan(false); setAporteMensal(v); }} />
+                      <Slider label="Capital Complementar Atual" value={capitalAtual} min={0} max={250000} step={1000} fmtFn={(v) => `${Number(v).toLocaleString("pt-PT")} €`} onChange={(v) => { setSyncWithPlan(false); setCapitalAtual(v); }} />
+                    </div>
+                  )}
+                </div>
               </div>
             </Card>
 
@@ -1134,106 +1190,6 @@ export default function PensoesPT() {
         </div>
       )}
 
-      {/* ════════════════════════════════════════════════════════════════════
-          ABA 4: LABORATÓRIO "E SE..." & AMORTIZAR CH VS INVESTIR
-         ════════════════════════════════════════════════════════════════════ */}
-      {activeTab === "whatif" && (
-        <div key="tab-whatif" className="veltro-tab-panel" style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <Card style={{ padding: 20 }}>
-            <SectionTitle
-              title='Laboratório Instantâneo "E Se..."'
-              subtitle="Testa o impacto de poupar mais, mudar o retorno esperado ou reduzir despesas na data do teu FIRE."
-              action={
-                <button
-                  type="button"
-                  onClick={() => { setDeltaAporte(0); setDeltaRetorno(0); setDeltaDespesa(0); }}
-                  style={{
-                    padding: "6px 12px",
-                    borderRadius: T.radiusSm || 8,
-                    background: T.bgInput,
-                    border: `1px solid ${T.border}`,
-                    color: T.textSub,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    cursor: "pointer",
-                  }}
-                >
-                  ↺ Repor Zero
-                </button>
-              }
-              T={T}
-            />
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 18 }}>
-              <Slider label="Aporte Mensal S&P 500 (Delta)" value={deltaAporte} min={-500} max={1000} step={25} fmtFn={(v) => `${v > 0 ? "+" : ""}${v} €/mês`} onChange={setDeltaAporte} />
-              <Slider label="Retorno Anual S&P 500 (Delta)" value={deltaRetorno} min={-3} max={3} step={0.25} fmtFn={(v) => `${v > 0 ? "+" : ""}${v} p.p.`} onChange={setDeltaRetorno} />
-              <Slider label="Despesa Alvo FIRE (Delta)" value={deltaDespesa} min={-500} max={1000} step={50} fmtFn={(v) => `${v > 0 ? "+" : ""}${v} €/mês`} onChange={setDeltaDespesa} />
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginTop: 18 }}>
-              <KpiCard
-                label="Nova Data FIRE (s/ Casa)"
-                value={whatIfPlan?.ms?.fnc?.date || "—"}
-                sub={`Plano atual: ${activePlan?.ms?.fnc?.date || "—"}`}
-                color={T.cyan}
-              />
-              <KpiCard
-                label="Nova Idade FIRE"
-                value={whatIfPlan?.ms?.fnc?.age ? `${whatIfPlan.ms.fnc.age} anos` : "—"}
-                sub={activePlan?.ms?.fnc?.age && whatIfPlan?.ms?.fnc?.age
-                  ? `Diferença: ${(whatIfPlan.ms.fnc.age - activePlan.ms.fnc.age) > 0 ? "+" : ""}${whatIfPlan.ms.fnc.age - activePlan.ms.fnc.age} anos`
-                  : "Sem alteração"}
-                color={T.green}
-              />
-              <KpiCard
-                label="Património Final Projetado"
-                value={fmt(safeNum(whatIfPlan?.final?.rich, 0))}
-                sub={`Atual: ${fmt(safeNum(activePlan?.final?.rich, 0))}`}
-                color={T.violet}
-              />
-            </div>
-          </Card>
-
-          <Card style={{ padding: 20 }}>
-            <SectionTitle
-              title="Amortizar Crédito Habitação vs. Investir"
-              subtitle="Compara a poupança garantida de juros no CH com o ganho líquido esperado em ETFs (já com IRS Lei 31/2024)."
-              T={T}
-            />
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14, marginBottom: 16 }}>
-              <Slider label="Capital Disponível" value={chCapital} min={1000} max={150000} step={1000} fmtFn={(v) => `${Number(v).toLocaleString("pt-PT")} €`} onChange={setChCapital} />
-              <Slider label="Taxa de Juro CH (TAN)" value={chTaxa} min={1} max={8} step={0.1} fmtFn={(v) => `${v}%`} onChange={setChTaxa} />
-              <Slider label="Retorno Bruto ETF" value={chRetorno} min={2} max={12} step={0.25} fmtFn={(v) => `${v}%`} onChange={setChRetorno} />
-              <Slider label="Horizonte" value={chAnos} min={1} max={35} step={1} fmtFn={(v) => `${v} anos`} onChange={setChAnos} />
-            </div>
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: T.textSub, marginBottom: 6 }}>Comissão de Amortização Antecipada (+ 4% Imposto do Selo)</div>
-              <PillGroup options={CH_COMISSAO_OPTS} active={chComissaoId} onChange={setChComissaoId} T={T} />
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
-              <KpiCard
-                label="Poupança Líquida (Amortizar CH)"
-                value={ff(amortVsInv.poupancaJuros)}
-                sub={`Prestação constante · ${amortVsInv.anos}a${amortVsInv.custoComissao > 0 ? ` (desc. ${ff(amortVsInv.custoComissao)} comiss.)` : ""}`}
-                color={T.amber}
-              />
-              <KpiCard
-                label="Ganho Líquido (Investir ETF)"
-                value={ff(amortVsInv.ganhoLiquidoInv)}
-                sub={`Após IRS ${(amortVsInv.taxaIrs * 100).toFixed(1)}%`}
-                color={T.cyan}
-              />
-              <KpiCard
-                label="Veredito Matemático"
-                value={amortVsInv.vantagemInv >= 0 ? "Investir Vence" : "Amortizar Vence"}
-                sub={`Diferença: ${amortVsInv.vantagemInv >= 0 ? "+" : ""}${ff(amortVsInv.vantagemInv)}`}
-                color={amortVsInv.vantagemInv >= 0 ? T.green : T.amber}
-              />
-            </div>
-          </Card>
-        </div>
-      )}
     </PageShell>
   );
 }

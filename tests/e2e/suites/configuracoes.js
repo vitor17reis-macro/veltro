@@ -30,12 +30,16 @@ async function runConfiguracoesSuite(win, checkRoute) {
   const accentBefore = await win.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue("--v-accent").trim()
   );
-  await win.locator('button[title="Violeta"]').first().click();
-  await win.waitForTimeout(150);
+  const violetaBtn = win.locator('button[title="Violeta"]').first();
+  await violetaBtn.waitFor({ state: "visible", timeout: 5000 });
+  await violetaBtn.click();
+  await expect.poll(
+    () => win.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--v-accent").trim()),
+    { timeout: 5000 }
+  ).not.toBe(accentBefore);
   const accentAfter = await win.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue("--v-accent").trim()
   );
-  expect(accentAfter).not.toBe(accentBefore);
 
   // 1c. Testar todos os Slicers: radiusStyle, slicerStyle, cardStyle, densidade, moeda, formatoData
   for (const label of ["Preciso", "Suave", "Sublinhado", "Pílula", "Plano", "Elevado", "Compacto", "Normal", "$ USD", "€ EUR", "MM/DD/AAAA", "DD/MM/AAAA"]) {

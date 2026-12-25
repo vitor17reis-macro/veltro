@@ -17,7 +17,11 @@ async function runTrackerSuite(win, checkRoute) {
   await tabAnalise.waitFor({ state: "visible", timeout: 5000 });
   await tabAnalise.click();
   await win.waitForTimeout(180);
+  await expect(win.locator("body")).toContainText(/Taxa de Poupança Líquida/i);
+  await expect(win.locator("body")).toContainText(/Execução do Orçamento/i);
   await expect(win.locator("body")).toContainText(/Eficiência de Poupança & Impacto FIRE/i);
+  const fluxoTxt = await win.locator("body").innerText();
+  expect(fluxoTxt).not.toMatch(/\bNaN\b/);
   await checkRoute("Auditoria Mensal (aba Fluxo & Eficiência)");
 
   const tabFecho = win.locator('[role="tab"]:has-text("Fecho do Mês")').first();

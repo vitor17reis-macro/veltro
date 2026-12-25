@@ -248,25 +248,29 @@ export default function Portfolio() {
     setRefreshing(true);
     setRefreshMsg(null);
     try {
-      const res = await window.electronAPI.refreshPrices();
+      const res = await window.electronAPI.refreshPrices({ force });
       const secs = typeof res?.durationMs === "number" ? ` · ${(res.durationMs / 1000).toFixed(1)}s` : "";
-      setRefreshFailed(Array.isArray(res?.failedTickers) ? res.failedTickers : []);
+      const failed = Array.isArray(res?.failedTickers) ? res.failedTickers : [];
+      setRefreshFailed(failed);
       setRefreshMsg(
-        res.updated === 0 && res.total > 0
+        res?.updated === 0 && res?.total > 0
           ? `⚠️ 0/${res.total} ativos atualizados${secs}`
-          : `✓ ${res.updated}/${res.total} cotações atualizadas${secs}`
+          : `✓ ${res?.updated ?? 0}/${res?.total ?? 0} cotações atualizadas${secs}`
       );
       const dados = await window.electronAPI.loadData();
-      if (dados?.portfolio_posicoes && onPortfolioUpdate) {
-        onPortfolioUpdate(dados.portfolio_posicoes);
+      if (dados) {
+        if (dados.portfolio_posicoes && onPortfolioUpdate) {
+          onPortfolioUpdate(dados.portfolio_posicoes);
+        }
+        context.reloadAppData?.(dados);
       }
     } catch (e) {
-      setRefreshMsg("Erro ao atualizar cotações");
+      setRefreshMsg("⚠️ Erro ao atualizar cotações — verifica a ligação à internet");
     } finally {
       setRefreshing(false);
-      setTimeout(() => setRefreshMsg(null), 4000);
+      setTimeout(() => setRefreshMsg(null), 7000);
     }
-  }, [onPortfolioUpdate, quotes_last_update]);
+  }, [onPortfolioUpdate, quotes_last_update, context]);
 
   useEffect(() => {
     handleRefresh(false);
@@ -518,6 +522,27 @@ export default function Portfolio() {
             </button>
         </div>
       </div>
+
+      {refreshFailed.length > 0 && (
+        <div style={{
+          display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12,
+          background: `${T.amber}12`, border: `1px solid ${T.amber}40`, borderRadius: 10,
+          padding: "8px 14px", fontSize: 11, color: T.textSub,
+        }}>
+          <span>
+            <strong style={{ color: T.amber }}>Sem cotação em tempo real:</strong>{" "}
+            {refreshFailed.join(", ")} — mantido último preço conhecido.
+          </span>
+          <button
+            type="button"
+            onClick={() => setRefreshFailed([])}
+            aria-label="Fechar aviso de cotações"
+            style={{ background: "none", border: "none", color: T.textMuted, cursor: "pointer", fontSize: 13, fontWeight: 700, padding: "0 4px" }}
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* ── SUB-ABAS UNIFORMIZADAS IMEDIATAMENTE ABAIXO DE PageHeader ── */}
       <VeltroTabs
@@ -1127,12 +1152,12 @@ export default function Portfolio() {
 
             {showQuantAdvanced && (
               <div style={{ display: "flex", flexDirection: "column", gap: 18, marginTop: 18, paddingTop: 18, borderTop: `1px solid ${T.border}` }}>
-                <FIREContributionTable posicoes={posicoes} sp_ret={sp_ret} plan={plan} />
+                <FIREContributionTable portfolio_posicoes={posicoes} sp_ret={sp_ret} fire_n1={plan?.fire_n1 || 300000} />
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
-                  <RiskPanel posicoes={posicoes} portfolio_historico={portfolio_historico} />
-                  <PLDistribution posicoes={posicoes} />
+                  <RiskPanel portfolio_posicoes={posicoes} portfolio_historico={portfolio_historico} totalCurrent={totais.current} />
+                  <PLDistribution portfolio_posicoes={posicoes} />
                 </div>
-                <EfficientFrontierChart posicoes={posicoes} />
+                <EfficientFrontierChart portfolio_posicoes={posicoes} portfolio_historico={portfolio_historico} sp_ret={sp_ret} />
                 <BenchmarkChart portfolio_historico={portfolio_historico} />
               </div>
             )}

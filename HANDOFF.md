@@ -1,3 +1,31 @@
+Última atualização: 2026-12-25 (v10 — Fixes Visuais Prints 1–4, Reforma & FIRE Automático/Simplificado Prints 5–7, Pipeline Cotações Print 8 & E2E)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-25 — v10)
+
+## 1. CORREÇÕES VISUAIS & ELEVAÇÃO DE SECÇÕES (PRINTS 1–4)
+- **Print 1 (`src/components/VeltroTabs.js`):** Adicionado `ResizeObserver`, `tabsSignature` (incluindo badges dinâmicos) e `document.fonts.ready` na medição do indicador deslizante para que a borda ativa nunca corte badges como `29` ou `40`. Aba `Transações` mantida 100% congelada.
+- **Print 2 (`src/pages/Tracker.js`):** Corrigido overflow na grelha de 2 colunas de `Entradas & Despesas` (`repeat(2, minmax(0, 1fr))` + `minWidth: 0` + `compact` width `86px` em `CompactLedgerRow`).
+- **Print 3 (`src/pages/Tracker.js`):** Elevada a aba `Fluxo & Eficiência` com 4 KPIs executivos sem redundância (`Taxa de Poupança Líquida` com comparação vs. média histórica e mês anterior, `Fluxo Líquido`, `Execução do Orçamento %`, `Margem Mensal vs. Plano`), gráfico `BarChart` com sinal real (`ReferenceLine y={0}` — `Livre` negativo aponta para baixo) e barras proporcionais por rubrica com custo em dias FIRE.
+- **Print 4 (`src/pages/Portfolio.js` + `src/pages/PortfolioCharts.js`):** Corrigidas todas as props passadas na secção `Análise Quantitativa Avançada` (`FIREContributionTable`, `RiskPanel`, `PLDistribution`, `EfficientFrontierChart`) que provocavam `totalCurrent = undefined` → `VaR = - —` e ocultavam a matriz de correlação. `RiskPanel` reforçado com fallback de total e explicação clara quando `<5` registos históricos.
+
+## 2. REFORMA & FIRE — AUTOMATISMO E SIMPLIFICAÇÃO (PRINTS 5–7)
+- **Print 5 (`src/pages/PensoesPT.js`):** Removido o slider manual `Idade de Início FIRE` em `Configurar Ponte FIRE`; substituído por cálculo automático (`calcAutoFireAge`) sincronizado com `O Meu Plano` (capital, poupança, crescimento salarial, inflação, retorno real e despesa alvo) + seletor de cenário (`Conservador` / `Base (Plano)` / `Otimista`).
+- **Print 6 (`src/pages/PensoesPT.js`):** Reduzidos os 9 sliders de `Carreira Contributiva & Complemento` para apenas 3 decisões essenciais (`Idade de Início de Descontos`, `Idade de Reforma Pretendida`, `Objetivo de Rendimento na Reforma`) com faixa automática de dados de `O Meu Plano` e linguagem PT-PT clara com `InfoTip` (`Piloto Automático`, `Ponto de Viragem`, `Diferença Mensal a Cobrir pela Carteira`).
+- **Print 7 (`src/pages/PensoesPT.js`):** Removida completamente a sub-aba `Laboratório "E Se..."`, estado morto (`whatIfPlan`, `amortVsInv`, `CH_COMISSAO_OPTS`) e import não utilizado `runPlan`.
+
+## 3. PIPELINE DE COTAÇÕES DO PORTFÓLIO (PRINT 8)
+- **`electron/market.js` + `electron.js` + `preload.js` + `src/pages/Portfolio.js`:**
+  - `getEurUsdRate(force)` passa a ignorar a cache de 10 min no refresh manual.
+  - Adicionado fallback determinístico via EUR/USD real para stablecoins (`USDC`/`USDT`/`DAI`/`FDUSD`/`BUSD`).
+  - `refreshPricesLogic()` sincroniza preços atualizados em **ambos** `portfolio_posicoes` e `portfolio_v2.assets`, devolve `quotesLastUpdate` e `failedTickers`, e emite `data-updated` para o renderer.
+  - `handleRefresh()` chama `context.reloadAppData?.(dados)` além de `onPortfolioUpdate`, garantindo atualização imediata de `quotes_last_update`, `portfolio_v2` e histórico, e mostra aviso discreto com os tickers sem cotação em tempo real.
+
+## 4. TESTES E2E & NOTAS EXTRA
+- Atualizados `tests/e2e/suites/pensoes.js`, `tests/e2e/suites/portfolio.js` e `tests/e2e/suites/tracker.js` (janela única Electron, fixture isolada, zero `if (isVisible())`).
+- **Parser CSV/OFX (`src/utils/statementParser.js`):** Mantido testado na camada utilitária; botão UI de importação continua fora da suíte E2E automática por depender de diálogo nativo do macOS.
+
+---
+
 Última atualização: 2026-12-24 (Auditoria Completa de Lógica, Bugfixes, Reconstrução Reforma & FIRE e Regra Sub-Abas)
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-24 — Auditoria Lógica, Bugfixes & Reforma & FIRE v2)

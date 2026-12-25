@@ -19,27 +19,48 @@ export default function VeltroTabs({ tabs = [], active, onChange, size = "md", s
   const rOuter = T.radiusSm || 12;
   const rInner = Math.max(7, rOuter - 3);
 
+  const tabsSignature = tabs.map((t) => `${t.id}:${t.label}:${t.badge ?? ""}`).join("|");
+
   const measureIndicator = () => {
     const el = btnRefs.current[active];
     if (!el) return;
-    setIndicator({
+    const next = {
       left: el.offsetLeft,
       top: el.offsetTop,
       width: el.offsetWidth,
       height: el.offsetHeight,
       ready: true,
-    });
+    };
+    setIndicator((prev) =>
+      prev.ready && prev.left === next.left && prev.top === next.top && prev.width === next.width && prev.height === next.height
+        ? prev
+        : next
+    );
   };
 
   useLayoutEffect(() => {
     measureIndicator();
-  }, [active, tabs.length, mode, size]);
+    const raf = requestAnimationFrame(measureIndicator);
+    return () => cancelAnimationFrame(raf);
+  }, [active, tabsSignature, mode, size]);
 
   useEffect(() => {
+    const el = btnRefs.current[active];
+    let ro = null;
+    if (el && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(() => measureIndicator());
+      ro.observe(el);
+    }
     const onResize = () => measureIndicator();
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [active, mode, size]);
+    if (document?.fonts?.ready) {
+      document.fonts.ready.then(measureIndicator).catch(() => {});
+    }
+    return () => {
+      window.removeEventListener("resize", onResize);
+      if (ro) ro.disconnect();
+    };
+  }, [active, tabsSignature, mode, size]);
 
   const containerStyle = mode === "underline"
     ? {

@@ -305,54 +305,82 @@ export function PLDistribution({ portfolio_posicoes }) {
 
 export function RiskPanel({ portfolio_historico, portfolio_posicoes, totalCurrent }) {
   const { T } = useApp();
-  const varData = React.useMemo(() => calcVaR(portfolio_historico, totalCurrent), [portfolio_historico, totalCurrent]);
+  const effectiveTotal = React.useMemo(() => {
+    if (Number.isFinite(totalCurrent) && totalCurrent > 0) return totalCurrent;
+    return (portfolio_posicoes || []).reduce((sum, p) => sum + (Number(p.precoActual || 0) * Number(p.quantidade || 0)), 0);
+  }, [totalCurrent, portfolio_posicoes]);
+
+  const varData = React.useMemo(() => calcVaR(portfolio_historico, effectiveTotal), [portfolio_historico, effectiveTotal]);
   const recovery = React.useMemo(() => calcRecoveryTime(portfolio_historico), [portfolio_historico]);
   const corr = React.useMemo(() => calcCorrelationMatrix(portfolio_posicoes), [portfolio_posicoes]);
-
-  if (!varData && !recovery && !corr) return null;
+  const histCount = Array.isArray(portfolio_historico) ? portfolio_historico.length : 0;
 
   return (
     <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: T.radiusCard || T.radius, padding: `${T.sp(24)}px` }}>
-      <div style={{ fontSize: 11, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 20 }}>🛡️ Painel de Risco</div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: T.sp(16), marginBottom: 20 }}>
-        {varData && (
-          <div style={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 14, padding: `${T.sp(18)}px ${T.sp(20)}px` }}>
-            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>VaR {varData.confidence}% · 30 dias</div>
-            <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.orange, marginBottom: 4 }}>-<span className="money-blur">{ff(varData.var30dEur)}</span></div>
-            <div style={{ fontSize: 10, color: T.textMuted }}>{varData.var30dPct}% · vol. diária {varData.dailyVol}%</div>
-          </div>
-        )}
-        {recovery && (
-          <div style={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 14, padding: `${T.sp(18)}px ${T.sp(20)}px` }}>
-            <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>Recuperação do Maior Drawdown</div>
-            {recovery.stillRecovering ? (
-              <>
-                <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.amber, marginBottom: 4 }}>{recovery.daysSinceTrough}d</div>
-                <div style={{ fontSize: 10, color: T.textMuted }}>ainda em recuperação ({recovery.maxDDPct}%)</div>
-              </>
-            ) : (
-              <>
-                <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.green, marginBottom: 4 }}>{recovery.daysToRecover}d</div>
-                <div style={{ fontSize: 10, color: T.textMuted }}>até recuperar ({recovery.maxDDPct}%)</div>
-              </>
-            )}
-          </div>
-        )}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+        <div style={{ fontSize: 11, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em" }}>🛡️ Painel de Risco</div>
+        <span style={{ fontSize: 10, color: T.textMuted }}>{histCount} registos diários</span>
       </div>
 
-      {corr && (
-        <div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-            <span style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em" }}>Correlação Crypto-a-Crypto</span>
-            <span className="v-num" style={{ fontSize: 14, fontWeight: 800, color: corr.diversificationIllusion ? T.orange : T.green }}>{corr.avgCorrelation}</span>
+      {!varData && !recovery && !corr ? (
+        <div style={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 12, padding: "14px 16px", fontSize: 12, color: T.textSub, lineHeight: 1.55 }}>
+          Ainda não existem registos históricos suficientes (mínimo de 5 dias de cotações) para calcular o VaR 95% e o tempo de recuperação. Atualiza as cotações regularmente para preencher este painel automaticamente.
+        </div>
+      ) : (
+        <>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: T.sp(14), marginBottom: corr ? 20 : 0 }}>
+            {varData && Number.isFinite(varData.var30dEur) ? (
+              <div style={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 14, padding: `${T.sp(18)}px ${T.sp(20)}px` }}>
+                <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>VaR {varData.confidence}% · 30 dias</div>
+                <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.orange, marginBottom: 4 }}>-<span className="money-blur">{ff(Math.abs(varData.var30dEur))}</span></div>
+                <div style={{ fontSize: 10, color: T.textMuted }}>-{Math.abs(varData.var30dPct).toFixed(1)}% · vol. diária {Number(varData.dailyVol).toFixed(2)}%</div>
+              </div>
+            ) : (
+              <div style={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 14, padding: `${T.sp(18)}px ${T.sp(20)}px` }}>
+                <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>VaR 95% · 30 dias</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: T.textSub, marginBottom: 4 }}>A recolher histórico</div>
+                <div style={{ fontSize: 10, color: T.textMuted }}>Necessita de ≥5 dias de histórico ({histCount}/5).</div>
+              </div>
+            )}
+
+            {recovery ? (
+              <div style={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 14, padding: `${T.sp(18)}px ${T.sp(20)}px` }}>
+                <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>Recuperação do Maior Drawdown</div>
+                {recovery.stillRecovering ? (
+                  <>
+                    <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.amber, marginBottom: 4 }}>{recovery.daysSinceTrough}d</div>
+                    <div style={{ fontSize: 10, color: T.textMuted }}>ainda em recuperação ({recovery.maxDDPct}%)</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.green, marginBottom: 4 }}>{recovery.daysToRecover}d</div>
+                    <div style={{ fontSize: 10, color: T.textMuted }}>até recuperar ({recovery.maxDDPct}%)</div>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div style={{ background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 14, padding: `${T.sp(18)}px ${T.sp(20)}px` }}>
+                <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>Recuperação de Drawdown</div>
+                <div style={{ fontSize: 14, fontWeight: 800, color: T.green, marginBottom: 4 }}>Sem quedas relevantes</div>
+                <div style={{ fontSize: 10, color: T.textMuted }}>Carteira próxima de máximos ou sem queda &gt;1% no histórico.</div>
+              </div>
+            )}
           </div>
-          {corr.diversificationIllusion && (
-            <div style={{ background: `${T.rose}08`, border: `1px solid ${T.rose}38`, borderRadius: 10, padding: `${T.sp(12)}px ${T.sp(16)}px`, fontSize: 11, color: T.orange, lineHeight: 1.6 }}>
-              ⚠️ Correlação média alta — os teus criptoativos tendem a mover-se juntos. Tens menos diversificação do que o número de posições sugere.
+
+          {corr && (
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                <span style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.08em" }}>Correlação Crypto-a-Crypto</span>
+                <span className="v-num" style={{ fontSize: 14, fontWeight: 800, color: corr.diversificationIllusion ? T.orange : T.green }}>{corr.avgCorrelation}</span>
+              </div>
+              {corr.diversificationIllusion && (
+                <div style={{ background: `${T.rose}08`, border: `1px solid ${T.rose}38`, borderRadius: 10, padding: `${T.sp(12)}px ${T.sp(16)}px`, fontSize: 11, color: T.orange, lineHeight: 1.6 }}>
+                  ⚠️ Correlação média alta — os teus criptoativos tendem a mover-se juntos. Tens menos diversificação do que o número de posições sugere.
+                </div>
+              )}
             </div>
           )}
-        </div>
+        </>
       )}
     </div>
   );

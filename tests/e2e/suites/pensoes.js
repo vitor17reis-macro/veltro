@@ -8,6 +8,10 @@ async function runPensoesSuite(win, checkRoute) {
   expect(loadMs).toBeLessThan(2500);
   await win.waitForTimeout(300);
 
+  // Confirma remoção total da aba Laboratório "E Se..." (apenas 3 sub-abas)
+  expect(await win.locator('[role="tab"]:has-text("Laboratório")').count()).toBe(0);
+  expect(await win.locator('[role="tab"]').count()).toBe(3);
+
   // Verifica bloco SSOT "Origem dos dados & Pressupostos ativos" e ligação a O Meu Plano
   const ssotHeader = win.locator("text=Origem dos dados & Pressupostos ativos").first();
   await ssotHeader.waitFor({ state: "visible", timeout: 5000 });
@@ -17,7 +21,7 @@ async function runPensoesSuite(win, checkRoute) {
   const detailBtn = win.locator('button:has-text("Ver origem dos dados")').first();
   await detailBtn.waitFor({ state: "visible", timeout: 5000 });
   await detailBtn.click();
-  await expect(win.locator("body")).toContainText(/Retorno Real Anual \(Fisher\)/i);
+  await expect(win.locator("body")).toContainText(/Retorno Real Anual/i);
   await expect(win.locator("body")).toContainText(/Horizonte de Avaliação/i);
 
   // Testa alternância Base Real vs Nominal
@@ -30,7 +34,7 @@ async function runPensoesSuite(win, checkRoute) {
   await realBtn.click();
   await win.waitForTimeout(150);
 
-  for (const tab of ["FIRE & Monte Carlo", "FIRE Bridge & SWR", "Pensão Seg. Social PT", "Laboratório"]) {
+  for (const tab of ["FIRE & Monte Carlo", "FIRE Bridge & SWR", "Pensão Seg. Social PT"]) {
     const el = win.locator(`[role="tab"]:has-text("${tab}")`).first();
     await el.waitFor({ state: "visible", timeout: 5000 });
     await el.click();
@@ -42,7 +46,7 @@ async function runPensoesSuite(win, checkRoute) {
     expect(bodySnapshot).not.toMatch(/\bInfinity\b/);
 
     if (tab === "FIRE & Monte Carlo") {
-      // Verifica unidade % no slider, 10.000 cenários e poder de compra real > €0
+      expect(bodySnapshot).toMatch(/Piloto Automático|Ponto de Viragem/i);
       const volSlider = win.locator('input[type="range"]').first();
       await volSlider.waitFor({ state: "visible", timeout: 5000 });
       expect(await volSlider.getAttribute("aria-valuetext")).toMatch(/%$/);
@@ -58,6 +62,16 @@ async function runPensoesSuite(win, checkRoute) {
     }
 
     if (tab === "FIRE Bridge & SWR") {
+      expect(bodySnapshot).toMatch(/Idade FIRE Automática/i);
+      expect(await win.locator('input[type="range"]').count()).toBe(1);
+      const consBtn = win.locator('button:has-text("Conservador")').first();
+      await consBtn.waitFor({ state: "visible", timeout: 5000 });
+      await consBtn.click();
+      await win.waitForTimeout(120);
+      const baseBtn = win.locator('button:has-text("Base (Plano)")').first();
+      await baseBtn.waitFor({ state: "visible", timeout: 5000 });
+      await baseBtn.click();
+      await win.waitForTimeout(120);
       const guytonBtn = win.locator('button:has-text("Guyton-Klinger")').first();
       await guytonBtn.waitFor({ state: "visible", timeout: 5000 });
       await guytonBtn.click();
@@ -68,30 +82,18 @@ async function runPensoesSuite(win, checkRoute) {
       await win.waitForTimeout(120);
       const bridgeTxt = await win.locator("body").innerText();
       expect(bridgeTxt).not.toMatch(/\bNaN\b/);
-      expect(bridgeTxt).toMatch(/Bridge|SWR|IRS/i);
-      await checkRoute("Pensões PT (FIRE Bridge Guyton-Klinger + IRS 28%)");
+      expect(bridgeTxt).toMatch(/Ponte FIRE|IRS/i);
+      await checkRoute("Pensões PT (FIRE Bridge automático + Guyton-Klinger + IRS 28%)");
     }
 
     if (tab === "Pensão Seg. Social PT") {
       const ssTxt = await win.locator("body").innerText();
-      expect(ssTxt).toMatch(/187\/2007|Segurança Social|Pensão/i);
+      expect(ssTxt).toMatch(/Diferença Mensal a Cobrir pela Carteira/i);
+      expect(ssTxt).toMatch(/Objetivo de Rendimento na Reforma/i);
       expect(ssTxt).toMatch(/Ageing Report|Sustentabilidade/i);
-      await checkRoute("Pensões PT (Pensão Seg. Social PT)");
-    }
-
-    if (tab === "Laboratório") {
-      const labSlider = win.locator('input[type="range"]').first();
-      await labSlider.waitFor({ state: "visible", timeout: 5000 });
-      await labSlider.fill("200");
-      await win.waitForTimeout(150);
-      const resetBtn = win.locator('button:has-text("Repor Zero")').first();
-      await resetBtn.waitFor({ state: "visible", timeout: 5000 });
-      await resetBtn.click();
-      await win.waitForTimeout(150);
-      expect(await labSlider.inputValue()).toBe("0");
-      const labTxt = await win.locator("body").innerText();
-      expect(labTxt).toMatch(/Amortizar|Investir/i);
-      await checkRoute("Pensões PT (Laboratório + Repor Zero)");
+      // Por defeito só 3 sliders visíveis (ajustes avançados colapsados)
+      expect(await win.locator('input[type="range"]').count()).toBe(3);
+      await checkRoute("Pensões PT (Pensão Seg. Social PT simplificada)");
     }
   }
 }

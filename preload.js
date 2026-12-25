@@ -5,7 +5,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   saveData:      (dados) => ipcRenderer.invoke("save-data", dados),
   onAppClosing:  (cb) => { ipcRenderer.on("app-closing", cb); return () => ipcRenderer.removeListener("app-closing", cb); },
   fetchPrice:    (ticker, nome) => ipcRenderer.invoke("fetch-price", ticker, nome),
-  refreshPrices: () => ipcRenderer.invoke("refresh-prices"),
+  refreshPrices: (opts) => ipcRenderer.invoke("refresh-prices", opts),
   fetchPriceHistory: (ticker, range, nome) => ipcRenderer.invoke("fetch-price-history", ticker, range, nome),
   getInflationData: () => ipcRenderer.invoke("get-inflation-data"),
   updateTray:    (info) => ipcRenderer.send("update-tray", info),
