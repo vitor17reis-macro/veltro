@@ -186,6 +186,27 @@ async function runMovimentosSuite(win, checkRoute) {
   await win.locator('button:has-text("Modo Amortizado")').first().click();
   await win.waitForTimeout(150);
   await checkRoute("Movimentos (Modo Amortizado)");
+
+  // 12. Modal Importar CSV / OFX (pré-visualização, deteção de duplicados e fecho por Escape)
+  await win.locator('button:has-text("Importar CSV / OFX")').first().click();
+  const importDialog = win.locator('[role="dialog"][aria-label="Importar Extrato CSV ou OFX"]');
+  await expect(importDialog).toBeVisible({ timeout: 5000 });
+  const csvSample = [
+    "Data;Descrição;Valor",
+    "15/11/2026;Continente E2E CSV;-42,50",
+    "15/11/2026;Continente E2E CSV;-42,50",
+  ].join("\n");
+  await importDialog.locator('input[type="file"]').setInputFiles({
+    name: "extrato-e2e.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(csvSample, "utf8"),
+  });
+  await expect(importDialog.locator("text=Continente E2E CSV").first()).toBeVisible({ timeout: 5000 });
+  await expect(importDialog.locator("text=2 lidas")).toBeVisible({ timeout: 5000 });
+  await expect(importDialog.locator("text=1 novas")).toBeVisible({ timeout: 5000 });
+  await expect(importDialog.locator("text=1 duplicados")).toBeVisible({ timeout: 5000 });
+  await win.keyboard.press("Escape");
+  await expect(importDialog).toBeHidden({ timeout: 5000 });
 }
 
 module.exports = { runMovimentosSuite };

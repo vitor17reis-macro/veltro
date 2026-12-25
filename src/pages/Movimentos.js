@@ -6,6 +6,7 @@ import DarkDropdown from "../components/DarkDropdown";
 import PeriodSelector from "../components/PeriodSelector";
 import VeltroEmptyState from "../components/VeltroEmptyState";
 import ConfirmModal from "../components/ConfirmModal";
+import ImportStatementModal from "../components/ImportStatementModal";
 import AmortizationEvolutionCard from "../components/AmortizationEvolutionCard";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
@@ -62,6 +63,7 @@ function getAmortizedSliceForYm(tx, targetYm) {
 export default function Movimentos() {
   const { T, realData, updateReal, refreshCashboardSummary, cfg, planStartYear, planStartMonth } = useApp();
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [isSubmittingTx, setIsSubmittingTx] = useState(false);
   const [isSubmittingTransfer, setIsSubmittingTransfer] = useState(false);
   const [transferAmount, setTransferAmount] = useState("");
@@ -512,6 +514,17 @@ export default function Movimentos() {
             byYearMonth={dbState.byYearMonth || {}}
             T={T}
           />
+
+          <button
+            type="button"
+            onClick={() => setShowImportModal(true)}
+            style={{
+              padding: "10px 14px", borderRadius: 10, cursor: "pointer", fontSize: 12, fontWeight: 700,
+              border: `1px solid ${T.border}`, background: T.bgCard, color: T.text,
+            }}
+          >
+            📥 Importar CSV / OFX
+          </button>
 
           <button
             onClick={handleSendMonthToTracker}
@@ -1656,6 +1669,17 @@ export default function Movimentos() {
 
         </div>
       )}
+      <ImportStatementModal
+        open={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        T={T}
+        accounts={dbState.accounts}
+        categories={dbState.categories}
+        existingTransactions={dbState.transactions}
+        rules={dbState.rules}
+        onImported={loadCashboard}
+        showToast={showToast}
+      />
       <ConfirmModal
         open={!!pendingDelete}
         title={pendingDelete?.title}
