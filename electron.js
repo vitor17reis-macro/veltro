@@ -11,7 +11,11 @@ const DATA_PATH = path.join(USER_DATA_DIR, 'dados.json');
 
 function writeFileAtomicSync(targetPath, content) {
   const tmpPath = targetPath + ".tmp";
-  fs.writeFileSync(tmpPath, content, "utf8");
+  if (Buffer.isBuffer(content)) {
+    fs.writeFileSync(tmpPath, content);
+  } else {
+    fs.writeFileSync(tmpPath, content, "utf8");
+  }
   fs.renameSync(tmpPath, targetPath);
 }
 
@@ -27,6 +31,8 @@ const {
   fetchCoinbaseSpotPrice,
   fetchCryptoCompareBatch,
   getEurUsdRate,
+  getFxRateToEur,
+  normalizeQuoteToEur,
   getHistoricalEurUsdRate,
   fetchBinanceHistory: fetchBinanceHistoryFallback,
   fetchStooqQuote,
@@ -225,7 +231,7 @@ function guardarDados(dados) {
         db = null;
         syncEncryptedSqlite();
         fazerBackupDiario(dados, false);
-        return;
+        return true;
       } catch (e) {
         console.error('Erro ao gravar kv_store SQLite (fallback para dados.json):', e.message);
       } finally {
@@ -240,6 +246,7 @@ function guardarDados(dados) {
 
   writeFileAtomicSync(DATA_PATH, conteudo);
   fazerBackupDiario(dados, encriptado);
+  return true;
 }
 
 // ── Backup automático diário (#38) ──────────────────────────────────────────
@@ -334,11 +341,42 @@ async function fetchCoinGeckoPrice(geckoId, currency = 'eur') {
   }
 }
 
-async function fetchBinancePrice(symbol, eurUsdRate) {
-  const pairs = [
-    { pair: `${symbol}EUR`, isEur: true },
-    { pair: `${symbol}USDT`, isEur: false },
-  ];
+async function normalizeQuoteResultToEur(res, eurUsdPromise = null) {
+  if (!res || !Number.isFinite(res.price) || res.price <= 0) return res;
+  const rawCur = String(res.currency || 'EUR').trim() || 'EUR';
+  if (rawCur.toUpperCase() === 'EUR') {
+    return {
+      ...res,
+      moedaCotacao: 'EUR',
+      precoActualOriginal: res.price,
+    };
+  }
+  let fxRateToEur;
+  if (rawCur.toUpperCase() === 'USD') {
+    const eurUsd = eurUsdPromise ? await eurUsdPromise : await getEurUsdRate();
+    fxRateToEur = Number.isFinite(eurUsd) && eurUsd > 0 ? (1 / eurUsd) : (1 / 1.08);
+  } else {
+    fxRateToEur = await getFxRateToEur(rawCur);
+  }
+  const conv = normalizeQuoteToEur(res.price, rawCur, fxRateToEur);
+  const prevRaw = Number.isFinite(res.prevClose) && res.prevClose > 0 ? res.prevClose : res.price;
+  const prevConv = normalizeQuoteToEur(prevRaw, rawCur, fxRateToEur);
+  return {
+    ...res,
+    price: conv.priceEur,
+    prevClose: prevConv.priceEur,
+    currency: 'EUR',
+    moedaCotacao: conv.originalCurrency,
+    precoActualOriginal: conv.originalPrice,
+    fxRateToEur: conv.fxRateToEur,
+  };
+}
+
+async function fetchBinancePrice(symbol, eurUsdRate, targetCurrency = 'eur') {
+  const wantUsd = String(targetCurrency || 'eur').toLowerCase() === 'usd';
+  const pairs = wantUsd
+    ? [{ pair: `${symbol}USDT`, isEur: false }, { pair: `${symbol}EUR`, isEur: true }]
+    : [{ pair: `${symbol}EUR`, isEur: true }, { pair: `${symbol}USDT`, isEur: false }];
   for (const { pair, isEur } of pairs) {
     try {
       const res = await fetchWithTimeout(
@@ -355,9 +393,18 @@ async function fetchBinancePrice(symbol, eurUsdRate) {
       const last = parseFloat(json.lastPrice);
       const changePct = parseFloat(json.priceChangePercent) || 0;
       if (!Number.isFinite(last) || last <= 0) continue;
-      const price = isEur ? last : last / (eurUsdRate || 1.08);
-      const prevClose = price / (1 + changePct / 100);
-      return { price, prevClose, change24: changePct, time: Math.floor(Date.now() / 1000), source: 'binance' };
+      const priceEur = isEur ? last : last / (eurUsdRate || 1.08);
+      const prevCloseEur = priceEur / (1 + changePct / 100);
+      return {
+        price: priceEur,
+        prevClose: prevCloseEur,
+        change24: changePct,
+        currency: 'EUR',
+        moedaCotacao: isEur ? 'EUR' : 'USD',
+        precoActualOriginal: last,
+        time: Math.floor(Date.now() / 1000),
+        source: 'binance',
+      };
     } catch {
       // tenta próximo par
     }
@@ -378,7 +425,8 @@ async function fetchYahooPrice(ticker) {
       const price = meta.regularMarketPrice;
       const prevClose = meta.chartPreviousClose || meta.previousClose || price;
       const change24 = prevClose > 0 ? ((price - prevClose) / prevClose) * 100 : 0;
-      return { price, prevClose, change24, time: meta.regularMarketTime || null, source: 'yahoo' };
+      const currency = meta.currency || 'EUR';
+      return { price, prevClose, change24, currency, time: meta.regularMarketTime || null, source: 'yahoo' };
     } catch {
       // tenta próximo host
     }
@@ -397,13 +445,21 @@ function isStalePrice(time, maxAgeHours = 3) {
 async function fetchPrice(ticker, nome = null, opts = {}) {
   const isCryptoPattern = /-(EUR|USD)$/i.test(ticker);
 
-  // ETFs e ações: Yahoo primeiro (query1/query2) com fallback automático para Stooq
+  // ETFs e ações: Yahoo primeiro (query1/query2) com fallback automático para Stooq,
+  // convertendo sempre para EUR quando a bolsa cota em USD, GBP, GBp/GBX ou CHF.
   if (!isCryptoPattern) {
     const yahooResult = await fetchYahooPrice(ticker);
-    if (yahooResult) return yahooResult;
+    if (yahooResult) return normalizeQuoteResultToEur(yahooResult, opts.eurUsdPromise);
     const stooq = await fetchStooqQuote(ticker);
     if (stooq && stooq.price > 0) {
-      return { price: stooq.price, prevClose: stooq.price, change24: 0, time: Math.floor(Date.now() / 1000), source: 'stooq' };
+      return normalizeQuoteResultToEur({
+        price: stooq.price,
+        prevClose: stooq.price,
+        change24: 0,
+        currency: stooq.currency || 'USD',
+        time: Math.floor(Date.now() / 1000),
+        source: 'stooq',
+      }, opts.eurUsdPromise);
     }
     return null;
   }
@@ -415,27 +471,38 @@ async function fetchPrice(ticker, nome = null, opts = {}) {
 
   // Em pedidos individuais (fora do batch), tenta CoinGecko primeiro se não estiver em cooldown
   if (mappedGeckoId && !opts.skipBatchGecko && !isGeckoCoolingDown()) {
-    const cgRes = await fetchCoinGeckoPrice(mappedGeckoId, currency);
-    if (cgRes) return cgRes;
+    const cgRes = await fetchCoinGeckoPrice(mappedGeckoId, 'eur');
+    if (cgRes) return normalizeQuoteResultToEur({ ...cgRes, currency: 'EUR' }, opts.eurUsdPromise);
   }
 
   // 1) Binance (tempo real 24/7, sem rate-limit agressivo)
   const eurUsdRate = opts.eurUsdPromise ? await opts.eurUsdPromise : await getEurUsdRate();
-  const binanceResult = await fetchBinancePrice(symbol, eurUsdRate);
+  const binanceResult = await fetchBinancePrice(symbol, eurUsdRate, currency);
   if (binanceResult) return binanceResult;
 
   // 2) Coinbase Spot (API pública leve, excelente cobertura de altcoins como ONDO, NEAR, RNDR, IO, etc.)
-  const coinbaseResult = await fetchCoinbaseSpotPrice(rawSymbol, currency, eurUsdRate).catch(() => null);
-  if (coinbaseResult) return coinbaseResult;
+  const coinbaseResult = await fetchCoinbaseSpotPrice(rawSymbol, 'EUR').catch(() => null)
+    || await fetchCoinbaseSpotPrice(rawSymbol, 'USD').then((r) => (r ? { ...r, currency: 'USD' } : null)).catch(() => null);
+  if (coinbaseResult) return normalizeQuoteResultToEur({ currency: 'EUR', ...coinbaseResult }, opts.eurUsdPromise);
 
   // 3) CryptoCompare batch (1 único pedido HTTP já em curso para todas as cryptos)
   if (opts.cryptoComparePromise) {
     const ccMap = await opts.cryptoComparePromise;
-    const ccEntry = ccMap?.[symbol]?.[currency] || ccMap?.[rawSymbol]?.[currency];
+    const ccEur = ccMap?.[symbol]?.eur || ccMap?.[rawSymbol]?.eur;
+    const ccUsd = ccMap?.[symbol]?.usd || ccMap?.[rawSymbol]?.usd;
+    const ccEntry = ccEur || ccUsd;
+    const ccCur = ccEur ? 'EUR' : 'USD';
     if (ccEntry && Number.isFinite(ccEntry.price) && ccEntry.price > 0) {
       const ccFactor = 1 + (ccEntry.change24 || 0) / 100;
       const prevClose = ccFactor > 0 ? (ccEntry.price / ccFactor) : ccEntry.price;
-      return { price: ccEntry.price, prevClose, change24: ccEntry.change24 || 0, time: Math.floor(Date.now() / 1000), source: 'cryptocompare' };
+      return normalizeQuoteResultToEur({
+        price: ccEntry.price,
+        prevClose,
+        change24: ccEntry.change24 || 0,
+        currency: ccCur,
+        time: Math.floor(Date.now() / 1000),
+        source: 'cryptocompare',
+      }, opts.eurUsdPromise);
     }
   }
 
@@ -443,26 +510,37 @@ async function fetchPrice(ticker, nome = null, opts = {}) {
   let yahooResult = null;
   if (!/^BLOCK-(EUR|USD)$/i.test(ticker)) {
     yahooResult = await fetchYahooPrice(ticker);
-    if (yahooResult && !isStalePrice(yahooResult.time)) return yahooResult;
+    if (yahooResult && !isStalePrice(yahooResult.time)) {
+      return normalizeQuoteResultToEur(yahooResult, opts.eurUsdPromise);
+    }
   }
 
   // 5) CoinGecko dinâmico (apenas se não estiver em cooldown 429)
   if (!isGeckoCoolingDown()) {
     const dynGeckoId = mappedGeckoId || await resolveGeckoId(ticker, nome);
     if (dynGeckoId) {
-      const geckoResult = await fetchCoinGeckoPrice(dynGeckoId, currency);
-      if (geckoResult) return geckoResult;
+      const geckoResult = await fetchCoinGeckoPrice(dynGeckoId, 'eur');
+      if (geckoResult) return normalizeQuoteResultToEur({ ...geckoResult, currency: 'EUR' }, opts.eurUsdPromise);
     }
   }
 
   // Fallback determinístico para stablecoins USD (USDC/USDT/DAI) via taxa EUR/USD real
   if (['USDC', 'USDT', 'DAI', 'FDUSD', 'BUSD'].includes(rawSymbol) && Number.isFinite(eurUsdRate) && eurUsdRate > 0) {
-    const peggedPrice = currency === 'usd' ? 1 : Number((1 / eurUsdRate).toFixed(4));
-    return { price: peggedPrice, prevClose: peggedPrice, change24: 0, time: Math.floor(Date.now() / 1000), source: 'fx-peg' };
+    const peggedPriceEur = Number((1 / eurUsdRate).toFixed(4));
+    return {
+      price: peggedPriceEur,
+      prevClose: peggedPriceEur,
+      change24: 0,
+      currency: 'EUR',
+      moedaCotacao: 'USD',
+      precoActualOriginal: 1,
+      time: Math.floor(Date.now() / 1000),
+      source: 'fx-peg',
+    };
   }
 
-  // Último recurso: devolve o valor da Yahoo mesmo que esteja desactualizado
-  return yahooResult;
+  // Último recurso: devolve o valor da Yahoo (convertido para EUR) mesmo que esteja desactualizado
+  return yahooResult ? normalizeQuoteResultToEur(yahooResult, opts.eurUsdPromise) : null;
 }
 
 // Considera os dados "desatualizados" se o ponto mais recente for demasiado
@@ -811,7 +889,9 @@ function attachNavigationGuards(win) {
 }
 
 function assertTrustedSender(event) {
-  if (!event || !event.senderFrame) return;
+  if (!event || !event.senderFrame) {
+    throw new Error('Untrusted IPC sender frame');
+  }
   const url = event.senderFrame.url || '';
   if (!isAllowedAppUrl(url)) {
     throw new Error('Untrusted IPC sender frame');
@@ -862,16 +942,20 @@ function navegarPara(path, tab) {
 
 function buildTrayMenu(info) {
   const infoItems = [];
-  if (info?.patrimonio != null) {
+  if (info?.locked) {
+    infoItems.push({ label: 'Sessão bloqueada', enabled: false });
+  } else if (info?.hidden) {
+    infoItems.push({ label: 'Modo privacidade ativo', enabled: false });
+  } else if (info?.patrimonio != null) {
     infoItems.push({ label: `Património: ${info.patrimonio}`, enabled: false });
   } else {
     infoItems.push({ label: 'A carregar...', enabled: false });
   }
-  if (info?.momPct != null) {
+  if (!info?.locked && !info?.hidden && info?.momPct != null) {
     const seta = info.momPct >= 0 ? '▲' : '▼';
     infoItems.push({ label: `Variação mensal: ${seta} ${Math.abs(info.momPct).toFixed(1)}%`, enabled: false });
   }
-  if (info?.fireProgressPct != null) {
+  if (!info?.locked && !info?.hidden && info?.fireProgressPct != null) {
     infoItems.push({ label: `Progresso FIRE: ${info.fireProgressPct.toFixed(1)}%`, enabled: false });
   }
 
@@ -901,6 +985,9 @@ function lockSession(notifyRenderer = true) {
   try { cleanupTempSqlite(); } catch {}
   cachedKey = null;
   cachedSalt = null;
+  if (tray) {
+    try { tray.setContextMenu(buildTrayMenu({ locked: true })); } catch {}
+  }
   if (notifyRenderer && mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('auth-locked');
   }
@@ -966,7 +1053,8 @@ async function refreshPricesLogic(opts = {}) {
     .filter(p => /-(EUR|USD)$/i.test(p.ticker || ''))
     .map(p => String(p.ticker).replace(/-(EUR|USD)$/i, '').toUpperCase());
 
-  const eurUsdPromise = cryptoSymbols.length > 0
+  // Sempre obter EUR/USD para normalizar ações/ETFs USD (ex: MSFT, AAPL) e cripto -USD para EUR
+  const eurUsdPromise = posicoes.length > 0
     ? getEurUsdRate(force).catch(() => 1.08)
     : Promise.resolve(1.08);
 
@@ -991,12 +1079,23 @@ async function refreshPricesLogic(opts = {}) {
       if (knownGid) {
         const batch = await geckoBatchPromise;
         const entry = batch?.[knownGid];
-        const currency = String(pos.ticker || '').endsWith('-USD') ? 'usd' : 'eur';
-        const price = entry?.[currency];
-        if (Number.isFinite(price) && price > 0) {
-          const change24 = entry[`${currency}_24h_change`] || 0;
-          const prevClose = price / (1 + change24 / 100);
-          return { price, prevClose, change24, source: 'coingecko-batch', geckoId: knownGid, time: Math.floor(Date.now() / 1000) };
+        const origCur = String(pos.ticker || '').endsWith('-USD') ? 'USD' : 'EUR';
+        const priceEur = entry?.eur;
+        const priceOrig = origCur === 'USD' ? (entry?.usd || priceEur) : priceEur;
+        if (Number.isFinite(priceEur) && priceEur > 0) {
+          const change24 = entry?.eur_24h_change || entry?.usd_24h_change || 0;
+          const prevClose = priceEur / (1 + change24 / 100);
+          return {
+            price: priceEur,
+            prevClose,
+            change24,
+            currency: 'EUR',
+            moedaCotacao: origCur,
+            precoActualOriginal: priceOrig,
+            source: 'coingecko-batch',
+            geckoId: knownGid,
+            time: Math.floor(Date.now() / 1000),
+          };
         }
       }
       return withDeadline(
@@ -1016,6 +1115,8 @@ async function refreshPricesLogic(opts = {}) {
     if (result && pos) {
       const patch = {
         precoActual: result.price,
+        precoActualOriginal: Number.isFinite(result.precoActualOriginal) ? result.precoActualOriginal : result.price,
+        moedaCotacao: result.moedaCotacao || 'EUR',
         change24: result.change24,
         priceSource: result.source || null,
         priceUpdatedAt: nowIso,
@@ -1038,6 +1139,8 @@ async function refreshPricesLogic(opts = {}) {
     if (patch) {
       pos.precoAnterior = pos.precoActual;
       pos.precoActual   = patch.precoActual;
+      pos.precoActualOriginal = patch.precoActualOriginal;
+      pos.moedaCotacao  = patch.moedaCotacao;
       pos.change24      = patch.change24;
       pos.priceSource   = patch.priceSource;
       pos.priceUpdatedAt = patch.priceUpdatedAt;
@@ -1053,6 +1156,8 @@ async function refreshPricesLogic(opts = {}) {
       if (patch) {
         asset.precoAnterior  = asset.precoActual;
         asset.precoActual    = patch.precoActual;
+        asset.precoActualOriginal = patch.precoActualOriginal;
+        asset.moedaCotacao   = patch.moedaCotacao;
         asset.change24       = patch.change24;
         asset.priceSource    = patch.priceSource;
         asset.priceUpdatedAt = patch.priceUpdatedAt;
@@ -1217,8 +1322,27 @@ ipcMain.handle('security-disable', async (event) => {
   return { ok: true };
 });
 
-let pinFailedAttempts = 0;
-let pinLockUntil = 0;
+const PIN_LOCKOUT_PATH = path.join(USER_DATA_DIR, '.veltro-lockout.json');
+function loadPinLockoutState() {
+  try {
+    if (fs.existsSync(PIN_LOCKOUT_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(PIN_LOCKOUT_PATH, 'utf8'));
+      return {
+        attempts: Math.max(0, Number(parsed?.attempts) || 0),
+        lockUntil: Math.max(0, Number(parsed?.lockUntil) || 0),
+      };
+    }
+  } catch {}
+  return { attempts: 0, lockUntil: 0 };
+}
+function savePinLockoutState(attempts, lockUntil) {
+  try {
+    writeFileAtomicSync(PIN_LOCKOUT_PATH, JSON.stringify({ attempts, lockUntil }));
+  } catch {}
+}
+const _initLockout = loadPinLockoutState();
+let pinFailedAttempts = _initLockout.attempts;
+let pinLockUntil = _initLockout.lockUntil;
 
 ipcMain.handle('security-enable-encryption', async (event, pin) => {
   assertTrustedSender(event);
@@ -1237,6 +1361,60 @@ ipcMain.handle('security-enable-encryption', async (event, pin) => {
 
   const payload = encryptJSON(dados, cachedKey, cachedSalt);
   writeFileAtomicSync(DATA_PATH, JSON.stringify(payload));
+
+  // Encriptar base de dados SQLite real (~/.cashboard/cashboard.db -> .db.enc)
+  if (fs.existsSync(CASHBOARD_DB_PATH)) {
+    try {
+      closeSharedSqliteDb();
+      if (DatabaseSync) {
+        let db;
+        try {
+          db = openSqliteDb(CASHBOARD_DB_PATH);
+          db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+        } finally {
+          try { db?.close(); } catch {}
+        }
+      }
+      const dbBuf = fs.readFileSync(CASHBOARD_DB_PATH);
+      const iv = crypto.randomBytes(12);
+      const cipher = crypto.createCipheriv('aes-256-gcm', cachedKey, iv);
+      const encBuf = Buffer.concat([cipher.update(dbBuf), cipher.final()]);
+      writeFileAtomicSync(CASHBOARD_ENC_PATH, JSON.stringify({
+        __encrypted: true,
+        format: 'sqlite-aes-256-gcm',
+        salt: cachedSalt,
+        iv: iv.toString('hex'),
+        authTag: cipher.getAuthTag().toString('hex'),
+        data: encBuf.toString('base64'),
+        authPinHash: seg.pinHash,
+        authPinSalt: seg.salt,
+      }));
+      for (const suffix of ['', '-wal', '-shm']) {
+        const p = `${CASHBOARD_DB_PATH}${suffix}`;
+        if (fs.existsSync(p)) {
+          try { fs.unlinkSync(p); } catch {}
+        }
+      }
+    } catch (e) {
+      console.error('Erro ao encriptar SQLite:', e.message);
+      return { ok: false, error: 'Falha ao encriptar a base de dados SQLite' };
+    }
+  }
+
+  // Remover backup pré-SQLite em texto simples (dados.json.pre-sqlite.bak)
+  try {
+    const preSqliteBak = `${DATA_PATH}.pre-sqlite.bak`;
+    if (fs.existsSync(preSqliteBak)) fs.unlinkSync(preSqliteBak);
+    const dataDir = path.dirname(DATA_PATH);
+    const baseName = `${path.basename(DATA_PATH)}.pre-sqlite.bak.`;
+    if (fs.existsSync(dataDir)) {
+      for (const f of fs.readdirSync(dataDir)) {
+        if (f.startsWith(baseName)) {
+          try { fs.unlinkSync(path.join(dataDir, f)); } catch {}
+        }
+      }
+    }
+  } catch {}
 
   // Re-encriptar backups em texto simples existentes na pasta backups/
   try {
@@ -1270,6 +1448,37 @@ ipcMain.handle('security-disable-encryption', async (event, pin) => {
   if (!match) return { ok: false, error: 'PIN incorreto' };
 
   const dados = decryptJSON(parsed, cachedKey);
+
+  // Restaurar SQLite decifrado de forma atómica antes de remover CASHBOARD_ENC_PATH
+  if (fs.existsSync(CASHBOARD_ENC_PATH)) {
+    try {
+      closeSharedSqliteDb();
+      syncEncryptedSqlite();
+      const encPayload = JSON.parse(fs.readFileSync(CASHBOARD_ENC_PATH, 'utf8'));
+      const decipher = crypto.createDecipheriv('aes-256-gcm', cachedKey, Buffer.from(encPayload.iv, 'hex'));
+      decipher.setAuthTag(Buffer.from(encPayload.authTag, 'hex'));
+      const plainBuf = Buffer.concat([decipher.update(Buffer.from(encPayload.data, 'base64')), decipher.final()]);
+      const dbDir = path.dirname(CASHBOARD_DB_PATH);
+      if (!fs.existsSync(dbDir)) fs.mkdirSync(dbDir, { recursive: true });
+      writeFileAtomicSync(CASHBOARD_DB_PATH, plainBuf);
+      fs.unlinkSync(CASHBOARD_ENC_PATH);
+      if (unlockedSqliteTmpPath) {
+        for (const suffix of ['', '-wal', '-shm']) {
+          const p = `${unlockedSqliteTmpPath}${suffix}`;
+          if (fs.existsSync(p)) {
+            try { fs.unlinkSync(p); } catch {}
+          }
+        }
+        unlockedSqliteTmpPath = null;
+      }
+      initializedPortfolioHistoryPaths.clear();
+  initializedFitidPaths.clear();
+    } catch (e) {
+      console.error('Erro ao decifrar SQLite ao desativar encriptação:', e.message);
+      return { ok: false, error: 'Falha ao restaurar a base de dados SQLite' };
+    }
+  }
+
   writeFileAtomicSync(DATA_PATH, JSON.stringify(dados, null, 2));
   cachedKey = null;
   cachedSalt = null;
@@ -1323,11 +1532,13 @@ ipcMain.handle('security-verify-pin', async (event, pin) => {
     if (pinFailedAttempts >= 5) {
       pinLockUntil = Date.now() + 30000;
     }
+    savePinLockoutState(pinFailedAttempts, pinLockUntil);
     return { ok: false };
   }
 
   pinFailedAttempts = 0;
   pinLockUntil = 0;
+  savePinLockoutState(0, 0);
   if (encriptado && encKeySalt) {
     cachedKey = deriveKey(pin, encKeySalt);
     cachedSalt = encKeySalt;
@@ -1436,7 +1647,12 @@ const CASHBOARD_DB_PATH = process.env.CASHBOARD_DB_PATH || path.join(os.homedir(
 const CASHBOARD_ENC_PATH = process.env.CASHBOARD_ENC_PATH || `${CASHBOARD_DB_PATH}.enc`;
 let unlockedSqliteTmpPath = null;
 
+function isSqliteLocked() {
+  return (fs.existsSync(CASHBOARD_ENC_PATH) || ficheiroPrincipalEstaEncriptado()) && !cachedKey;
+}
+
 function getActiveSqlitePath() {
+  if (isSqliteLocked()) return null;
   if (fs.existsSync(CASHBOARD_ENC_PATH)) {
     if (!cachedKey) return null;
     if (!unlockedSqliteTmpPath || !fs.existsSync(unlockedSqliteTmpPath)) {
@@ -1653,6 +1869,8 @@ function sqliteRunTx(statements) {
 
 const CASHBOARD_DEBIT_TYPES = new Set(['expense', 'savings', 'investment', 'transfer']);
 
+const initializedFitidPaths = new Set();
+
 function ensurePortfolioHistoryTableOnce() {
   const dbFile = getActiveSqlitePath();
   if (!dbFile || initializedPortfolioHistoryPaths.has(dbFile)) return;
@@ -1663,11 +1881,43 @@ function ensurePortfolioHistoryTableOnce() {
   initializedPortfolioHistoryPaths.add(dbFile);
 }
 
+function ensureTransactionsFitidColumnOnce() {
+  const dbFile = getActiveSqlitePath();
+  if (!dbFile || initializedFitidPaths.has(dbFile)) return;
+  try {
+    const cols = sqliteQueryJson('PRAGMA table_info(transactions)');
+    if (Array.isArray(cols) && cols.length > 0 && !cols.some((c) => c.name === 'fitid')) {
+      sqliteExec('ALTER TABLE transactions ADD COLUMN fitid TEXT;');
+    }
+    initializedFitidPaths.add(dbFile);
+  } catch (e) {
+    console.error('Erro ao garantir coluna fitid em transactions:', e.message);
+  }
+}
+
 ipcMain.handle('cashboard-load', async (event) => {
   assertTrustedSender(event);
+  if (isSqliteLocked()) {
+    return {
+      ok: false,
+      locked: true,
+      error: 'Sessão bloqueada — desbloqueia a app com o PIN primeiro',
+      dbPath: CASHBOARD_DB_PATH,
+      accounts: [],
+      categories: [],
+      goals: [],
+      transactions: [],
+      rules: [],
+      byPlanM: {},
+      byYearMonth: {},
+      netWorthHistory: [],
+      portfolioHistory: [],
+    };
+  }
   const accounts = sqliteQueryJson('SELECT * FROM accounts ORDER BY name ASC');
   const categories = sqliteQueryJson('SELECT * FROM categories ORDER BY name ASC');
   const goals = sqliteQueryJson('SELECT * FROM goals ORDER BY created_at DESC');
+  ensureTransactionsFitidColumnOnce();
   const transactions = sqliteQueryJson('SELECT * FROM transactions ORDER BY date DESC, created_at DESC');
   const rules = sqliteQueryJson('SELECT * FROM rules ORDER BY created_at DESC');
   let netWorthHistory = [];
@@ -1679,7 +1929,16 @@ ipcMain.handle('cashboard-load', async (event) => {
     ensurePortfolioHistoryTableOnce();
     portfolioHistory = sqliteQueryJson('SELECT * FROM portfolio_history ORDER BY date ASC');
   } catch {}
-  const { byPlanM, byYearMonth } = computeCashboardAggregates(accounts, categories, transactions);
+  let planStartYear = 2026;
+  let planStartMonth = 4;
+  try {
+    const appData = lerDados();
+    if (Number.isFinite(Number(appData?.planStartYear))) planStartYear = Number(appData.planStartYear);
+    if (Number.isInteger(Number(appData?.planStartMonth)) && Number(appData.planStartMonth) >= 1 && Number(appData.planStartMonth) <= 12) {
+      planStartMonth = Number(appData.planStartMonth);
+    }
+  } catch {}
+  const { byPlanM, byYearMonth } = computeCashboardAggregates(accounts, categories, transactions, { planStartYear, planStartMonth });
   return {
     dbPath: CASHBOARD_DB_PATH,
     accounts,
@@ -1696,6 +1955,7 @@ ipcMain.handle('cashboard-load', async (event) => {
 
 ipcMain.handle('cashboard-save-networth-snapshot', async (event, row) => {
   assertTrustedSender(event);
+  if (isSqliteLocked()) return { ok: false, locked: true, error: 'Sessão bloqueada — desbloqueia com o PIN primeiro' };
   try {
     if (!row || !row.ym) return { ok: false, error: 'ym obrigatório' };
     const now = new Date().toISOString();
@@ -1740,6 +2000,7 @@ ipcMain.handle('cashboard-save-networth-snapshot', async (event, row) => {
 
 ipcMain.handle('cashboard-save-portfolio-history', async (event, rows) => {
   assertTrustedSender(event);
+  if (isSqliteLocked()) return { ok: false, locked: true, error: 'Sessão bloqueada — desbloqueia com o PIN primeiro' };
   try {
     const list = Array.isArray(rows) ? rows : (rows ? [rows] : []);
     const now = new Date().toISOString();
@@ -1778,52 +2039,58 @@ function notifyCashboardChange() {
   }
 }
 
+function buildInsertTxStatements(tx) {
+  const id = tx.id || crypto.randomUUID();
+  const userId = '00000000-0000-0000-0000-000000000000';
+  const amt = Math.round((Number(tx.amount) || 0) * 100) / 100;
+  const type = tx.type || 'expense';
+  const accId = tx.account_id || null;
+  const toAccId = tx.to_account_id || null;
+  const stmts = [
+    {
+      sql: `INSERT INTO transactions (id, user_id, account_id, amount, type, category, description, date, is_recurring, recurring_interval, to_account_id, notes, tags, is_amortized, total_units, unit_type, amortization_start, fitid)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      params: [
+        id,
+        userId,
+        accId,
+        amt,
+        type,
+        tx.category ?? null,
+        tx.description ?? null,
+        tx.date ?? null,
+        tx.is_recurring ? 1 : 0,
+        tx.recurring_interval ?? null,
+        toAccId,
+        tx.notes ?? null,
+        tx.tags ?? null,
+        tx.is_amortized ? 1 : 0,
+        tx.total_units ? Number(tx.total_units) : null,
+        tx.unit_type ?? null,
+        tx.amortization_start ?? null,
+        tx.fitid ?? null,
+      ],
+    },
+  ];
+  if (accId && amt !== 0) {
+    if (type === 'income') {
+      stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?', params: [amt, accId] });
+    } else if (CASHBOARD_DEBIT_TYPES.has(type)) {
+      stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance - ?, 2) WHERE id = ?', params: [amt, accId] });
+    }
+  }
+  if (toAccId && amt !== 0 && type !== 'income' && toAccId !== accId) {
+    stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?', params: [amt, toAccId] });
+  }
+  return { id, stmts };
+}
+
 ipcMain.handle('cashboard-add-tx', async (event, tx) => {
   assertTrustedSender(event);
+  if (isSqliteLocked()) return { ok: false, locked: true, error: 'Sessão bloqueada — desbloqueia com o PIN primeiro' };
   try {
-    const id = tx.id || crypto.randomUUID();
-    const userId = '00000000-0000-0000-0000-000000000000';
-    const amt = Math.round((Number(tx.amount) || 0) * 100) / 100;
-    const type = tx.type || 'expense';
-    const accId = tx.account_id || null;
-    const toAccId = tx.to_account_id || null;
-
-    const stmts = [
-      {
-        sql: `INSERT INTO transactions (id, user_id, account_id, amount, type, category, description, date, is_recurring, recurring_interval, to_account_id, notes, tags, is_amortized, total_units, unit_type, amortization_start)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        params: [
-          id,
-          userId,
-          accId,
-          amt,
-          type,
-          tx.category ?? null,
-          tx.description ?? null,
-          tx.date ?? null,
-          tx.is_recurring ? 1 : 0,
-          tx.recurring_interval ?? null,
-          toAccId,
-          tx.notes ?? null,
-          tx.tags ?? null,
-          tx.is_amortized ? 1 : 0,
-          tx.total_units ? Number(tx.total_units) : null,
-          tx.unit_type ?? null,
-          tx.amortization_start ?? null,
-        ],
-      },
-    ];
-
-    if (accId && amt !== 0) {
-      if (type === 'income') {
-        stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?', params: [amt, accId] });
-      } else if (CASHBOARD_DEBIT_TYPES.has(type)) {
-        stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance - ?, 2) WHERE id = ?', params: [amt, accId] });
-      }
-    }
-    if (toAccId && amt !== 0 && type !== 'income' && toAccId !== accId) {
-      stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?', params: [amt, toAccId] });
-    }
+    ensureTransactionsFitidColumnOnce();
+    const { id, stmts } = buildInsertTxStatements(tx);
     sqliteRunTx(stmts);
     notifyCashboardChange();
     return { ok: true, id };
@@ -1833,8 +2100,33 @@ ipcMain.handle('cashboard-add-tx', async (event, tx) => {
   }
 });
 
+ipcMain.handle('cashboard-add-tx-batch', async (event, txList) => {
+  assertTrustedSender(event);
+  if (isSqliteLocked()) return { ok: false, locked: true, error: 'Sessão bloqueada — desbloqueia com o PIN primeiro' };
+  try {
+    const list = Array.isArray(txList) ? txList : [];
+    if (list.length === 0) return { ok: true, count: 0, ids: [] };
+    ensureTransactionsFitidColumnOnce();
+    const allStmts = [];
+    const ids = [];
+    for (const tx of list) {
+      const { id, stmts } = buildInsertTxStatements(tx);
+      ids.push(id);
+      allStmts.push(...stmts);
+    }
+    // 1 única transação SQLite + 1 checkpoint WAL + 1 syncEncryptedSqlite + 1 evento IPC
+    sqliteRunTx(allStmts);
+    notifyCashboardChange();
+    return { ok: true, count: ids.length, ids };
+  } catch (e) {
+    console.error('Erro cashboard-add-tx-batch:', e.message);
+    return { ok: false, error: e.message };
+  }
+});
+
 ipcMain.handle('cashboard-delete-tx', async (event, id) => {
   assertTrustedSender(event);
+  if (isSqliteLocked()) return { ok: false, locked: true, error: 'Sessão bloqueada — desbloqueia com o PIN primeiro' };
   try {
     const rows = sqliteQueryParams('SELECT * FROM transactions WHERE id = ?', [id]);
     if (!rows.length) return { ok: false, error: 'Transação não encontrada' };
@@ -1863,6 +2155,7 @@ ipcMain.handle('cashboard-delete-tx', async (event, id) => {
 
 ipcMain.handle('cashboard-update-budget', async (event, { id, budget }) => {
   assertTrustedSender(event);
+  if (isSqliteLocked()) return { ok: false, locked: true, error: 'Sessão bloqueada — desbloqueia com o PIN primeiro' };
   try {
     const b = Math.max(0, Math.round((Number(budget) || 0) * 100) / 100);
     sqliteRunTx([{ sql: 'UPDATE categories SET budget = ? WHERE id = ?', params: [b, id] }]);
@@ -1875,6 +2168,7 @@ ipcMain.handle('cashboard-update-budget', async (event, { id, budget }) => {
 
 ipcMain.handle('cashboard-update-tx', async (event, tx) => {
   assertTrustedSender(event);
+  if (isSqliteLocked()) return { ok: false, locked: true, error: 'Sessão bloqueada — desbloqueia com o PIN primeiro' };
   try {
     const oldRows = sqliteQueryParams('SELECT * FROM transactions WHERE id = ?', [tx.id]);
     if (!oldRows.length) return { ok: false, error: 'Movimento não encontrado' };
@@ -1941,6 +2235,7 @@ ipcMain.handle('cashboard-update-tx', async (event, tx) => {
 
 ipcMain.handle('cashboard-save-account', async (event, acc) => {
   assertTrustedSender(event);
+  if (isSqliteLocked()) return { ok: false, locked: true, error: 'Sessão bloqueada — desbloqueia com o PIN primeiro' };
   try {
     const id = acc.id || crypto.randomUUID();
     const userId = '00000000-0000-0000-0000-000000000000';
@@ -1965,8 +2260,19 @@ ipcMain.handle('cashboard-save-account', async (event, acc) => {
 
 ipcMain.handle('cashboard-delete-account', async (event, id) => {
   assertTrustedSender(event);
+  if (isSqliteLocked()) return { ok: false, locked: true, error: 'Sessão bloqueada — desbloqueia com o PIN primeiro' };
   try {
     if (!id) return { ok: false, error: 'ID inválido' };
+    const linked = sqliteQueryParams(
+      'SELECT COUNT(*) AS cnt FROM transactions WHERE account_id = ? OR to_account_id = ?',
+      [id, id]
+    )[0];
+    if (linked && Number(linked.cnt) > 0) {
+      return {
+        ok: false,
+        error: `Não é possível apagar esta conta: existem ${linked.cnt} movimento(s) associados. Apaga ou transfere os movimentos primeiro.`,
+      };
+    }
     sqliteRunTx([{ sql: 'DELETE FROM accounts WHERE id = ?', params: [id] }]);
     notifyCashboardChange();
     return { ok: true };
@@ -1977,6 +2283,7 @@ ipcMain.handle('cashboard-delete-account', async (event, id) => {
 
 ipcMain.handle('cashboard-save-goal', async (event, g) => {
   assertTrustedSender(event);
+  if (isSqliteLocked()) return { ok: false, locked: true, error: 'Sessão bloqueada — desbloqueia com o PIN primeiro' };
   try {
     const id = g.id || crypto.randomUUID();
     const userId = '00000000-0000-0000-0000-000000000000';
@@ -2002,6 +2309,7 @@ ipcMain.handle('cashboard-save-goal', async (event, g) => {
 
 ipcMain.handle('cashboard-delete-goal', async (event, id) => {
   assertTrustedSender(event);
+  if (isSqliteLocked()) return { ok: false, locked: true, error: 'Sessão bloqueada — desbloqueia com o PIN primeiro' };
   try {
     if (!id) return { ok: false, error: 'ID inválido' };
     sqliteRunTx([{ sql: 'DELETE FROM goals WHERE id = ?', params: [id] }]);
@@ -2014,10 +2322,11 @@ ipcMain.handle('cashboard-delete-goal', async (event, id) => {
 
 ipcMain.handle('cashboard-save-rule', async (event, r) => {
   assertTrustedSender(event);
+  if (isSqliteLocked()) return { ok: false, locked: true, error: 'Sessão bloqueada — desbloqueia com o PIN primeiro' };
   try {
     const id = r.id || crypto.randomUUID();
     const userId = '00000000-0000-0000-0000-000000000000';
-    const existingRule = r.id ? sqliteQueryJson('SELECT id FROM rules WHERE id = ?', [r.id])[0] : null;
+    const existingRule = r.id ? sqliteQueryParams('SELECT id FROM rules WHERE id = ?', [r.id])[0] : null;
     if (existingRule) {
       sqliteRunTx([{
         sql: `UPDATE rules SET name = ?, condition_value = ?, action_value = ? WHERE id = ?`,
@@ -2039,6 +2348,7 @@ ipcMain.handle('cashboard-save-rule', async (event, r) => {
 
 ipcMain.handle('cashboard-delete-rule', async (event, id) => {
   assertTrustedSender(event);
+  if (isSqliteLocked()) return { ok: false, locked: true, error: 'Sessão bloqueada — desbloqueia com o PIN primeiro' };
   try {
     sqliteRunTx([{ sql: 'DELETE FROM rules WHERE id = ?', params: [id] }]);
     notifyCashboardChange();

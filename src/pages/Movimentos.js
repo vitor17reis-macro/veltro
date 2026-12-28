@@ -222,13 +222,27 @@ export default function Movimentos() {
 
     let expAmort = expRaw;
     if (selectedYm && selectedYm !== "all") {
-      const nonAmortExp = filteredTxs
-        .filter(t => t.type === "expense" && !t.is_amortized)
-        .reduce((s, t) => s + (Number(t.amount) || 0), 0);
-      const slices = (dbState.transactions || [])
-        .filter(t => t.type === "expense" && t.is_amortized)
-        .reduce((s, t) => s + getAmortizedSliceForYm(t, selectedYm), 0);
-      expAmort = nonAmortExp + slices;
+      let targetYms = [];
+      if (selectedYm.startsWith("year:")) {
+        const y = selectedYm.slice(5);
+        if (/^\d{4}$/.test(y)) {
+          targetYms = Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`);
+        }
+      } else if (selectedYm === "last3" || selectedYm === "last6") {
+        const n = selectedYm === "last3" ? 3 : 6;
+        targetYms = ymOptions.slice(0, n);
+      } else if (/^\d{4}-\d{2}$/.test(selectedYm)) {
+        targetYms = [selectedYm];
+      }
+      if (targetYms.length > 0) {
+        const nonAmortExp = filteredTxs
+          .filter(t => t.type === "expense" && !t.is_amortized)
+          .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const slices = (dbState.transactions || [])
+          .filter(t => t.type === "expense" && t.is_amortized)
+          .reduce((s, t) => s + targetYms.reduce((accM, ym) => accM + getAmortizedSliceForYm(t, ym), 0), 0);
+        expAmort = nonAmortExp + slices;
+      }
     }
 
     const expEffective = isAmortizedMode ? expAmort : expRaw;
@@ -241,7 +255,7 @@ export default function Movimentos() {
       inv,
       net: inc - expEffective - sav - inv,
     };
-  }, [filteredTxs, dbState.transactions, selectedYm, isAmortizedMode]);
+  }, [filteredTxs, dbState.transactions, selectedYm, ymOptions, isAmortizedMode]);
 
   const totalAccountsBalance = useMemo(
     () => (dbState.accounts || []).reduce((s, a) => s + (Number(a.balance) || 0), 0),
@@ -370,7 +384,11 @@ export default function Movimentos() {
     const [yrStr, moStr] = ym.split("-");
     const baseYr = Number(planStartYear) || 2026;
     const baseMo = Number(planStartMonth) || 4;
-    const planM = Math.max(1, (Number(yrStr) - baseYr) * 12 + (Number(moStr) - baseMo) + 1);
+    const planM = (Number(yrStr) - baseYr) * 12 + (Number(moStr) - baseMo) + 1;
+    if (planM < 1) {
+      showToast(`Este mês (${ym}) é anterior ao início do plano (${baseYr}-${String(baseMo).padStart(2, "0")}) e não pode ser enviado para a Auditoria Mensal.`, "warn");
+      return;
+    }
     if (realData?.[planM]?.confirmado) {
       showToast(`🔒 ${mLabel(planM)} já está fechado (LOCKED). Reabre na Auditoria Mensal antes de sobrescrever.`, "warn");
       return;
@@ -615,11 +633,12 @@ export default function Movimentos() {
         const expMes = isCurrentMonthSelected
           ? monthStats.exp
           : (dbState.transactions || [])
-              .filter(t => t.type === "expense" && (t.date || "").startsWith(curYmKey))
               .reduce((s, t) => {
-                const amt = Number(t.amount) || 0;
-                const months = isAmortizedMode && Number(t.amortize_months) > 1 ? Number(t.amortize_months) : 1;
-                return s + (amt / months);
+                if (t.type !== "expense") return s;
+                if (isAmortizedMode && t.is_amortized) {
+                  return s + getAmortizedSliceForYm(t, curYmKey);
+                }
+                return (t.date || "").startsWith(curYmKey) ? s + (Number(t.amount) || 0) : s;
               }, 0);
         const tetoMensalPlano = Number(cfg?.desp ?? 500);
         const ritmoDiarioRestante = Math.max(0, (tetoMensalPlano - expMes) / diasRestantes);

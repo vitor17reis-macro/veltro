@@ -1,3 +1,39 @@
+Última atualização: 2026-12-28 (Estabilização Crítica Sprints 1–3 — 9 P0, 14 P1, 10 P2 e 3 P3 resolvidos)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-28 — Estabilização Sprints 1–3)
+
+## 1. SPRINT 1 — SEGURANÇA CRÍTICA, RECONCILIAÇÃO CROSS-TAB & SQLITE/TRACKER
+- **`P0-01` & `P2-01` (Encriptação SQLite E2E & Tray):** `security-enable-encryption` executa `PRAGMA wal_checkpoint(TRUNCATE)` em `cashboard.db`, cifra para `CASHBOARD_ENC_PATH` (`sqlite-aes-256-gcm` via `scrypt`) e remove `cashboard.db`, `-wal`, `-shm` e `dados.json.pre-sqlite.bak*`. `security-disable-encryption` restaura `cashboard.db` atomicamente antes de remover `.db.enc`. Todos os handlers `cashboard-*` aplicam guarda `isSqliteLocked()`. `lockSession()` e modo privacidade (`valoresEscondidos`) limpam valores monetários da barra de menu macOS.
+- **`P0-06` & `P1-06` (Classificação de Ativos & Alvo FIRE na Home):** `AppContext.js` classifica ativos por `normalizeAssetClass` (`ETF`, `Acoes`, `Obrigacoes`, `Crypto`) em vez de `categoria !== "ETF"`, usa `cryptoMarketValue` real quando existem posições cripto (sem `Math.max` artificial), e `Home.js` exibe `plan.fire_n1` no cartão `Alvo FIRE`.
+- **`P1-01` & `P1-02` (Relatório PDF & FIRE Metrics):** `Relatorio.js` alinha `nw` ao `nwAtual` unificado, corrige `calcMonteCarloFIRE` (5 argumentos + `probabilidade`, `patrimonioFinalReal.p50/p10`), e `calcFIREMetrics` usa `v.desp_real` como fallback quando as rubricas `d_*` estão a 0.
+- **`P2-04` (Alvos de Rebalanceamento Unificados):** `saveAlocacaoAlvo` em `AppContext.js` sincroniza numa fonte canónica retrocompatível (`alocacaoAlvo` + `portfolio_v2.strategy.alvosPorClasse` + `preferencias.alocacaoAlvo`), alinhando Portfólio, Copiloto e Visão Geral.
+- **`P1-03`, `P1-04`, `P1-08`, `P1-09`, `P1-10` (SQLite, Movimentos & Tracker):** `cashboard-save-rule` corrigido para `sqliteQueryParams`; `cashboard-delete-account` bloqueia eliminação se existirem transações associadas; `Movimentos.js` resolve `last3`/`last6`/`year:YYYY` com amortizações; `mapCategoryToTrackerBucket` reescrito com normalização NFD + regex semânticas; removida âncora fixa `2026-04` em `electron.js`, `Tracker.js` e `AppContext.js`.
+
+## 2. SPRINT 2 — FISCALIDADE IRS PT (CIRS), MULTIMOEDA & IMPORTADOR BANCÁRIO
+- **`P0-02`, `P0-03`, `P0-04`, `P1-11`, `P2-05` (Motor IRS PT 100% CIRS):**
+  - `buildFifoTaxLots` (`src/engine/portfolioStore.ts`) devolve `{ openLots, realizedDisposals }` com FIFO estrito (`Art. 43.º, n.º 6, al. d)`), rateio de comissões (`Art. 51.º`), separação Anexo G vs. G1 (Cripto `>= 365` dias), diferimento de `troca` apenas em Cripto→Cripto (`Art. 10.º, n.º 20`), contagem data-a-data (`Art. 279.º, al. c) CC`), Cat. E (Certificados de Aforro) a 28% sem desconto da Lei 31/2024 e `legacyAnchorDate` estável.
+  - `calcPosicaoFromTransacoes` ignora `dividendo` no capital investido; `calcTaxOpportunitiesPT` aplica ring-fencing (`Art. 55.º, n.º 1, al. d)`) e limita compensação imediata às mais-valias realizadas do ano com `avisoEnglobamento`.
+  - `GestaoPortfolio.js` adiciona campo opcional de comissões (`custos`) em compras/vendas mantendo a aba `Transações` intacta.
+- **`P0-05` (Multimoeda EUR/USD/GBP/GBp/CHF):** `electron/market.js` expõe `getFxRateToEur` e `normalizeQuoteToEur` (incluindo `GBp`/`GBX` ÷ 100); `fetchYahooPrice`, `fetchBinancePrice`, `fetchPrice` e `refreshPricesLogic` normalizam todas as cotações para EUR preservando `moedaCotacao` e `precoActualOriginal`.
+- **`P0-07`, `P0-08`, `P0-09`, `P2-08` (Importador CSV/OFX PT):** Coluna `fitid TEXT` idempotente em `transactions`; novo IPC atómico `cashboard-add-tx-batch` (`electron.js`, `preload.js`, `src/types/veltro.d.ts`); `statementParser.js` deteta cabeçalhos bancários PT até à linha 25, exclui datas de `descIdx` e usa deduplicação multiset por `accountId`; `ImportStatementModal.js` corrige `useModalA11y` (`{...dialogProps}`), decodifica UTF-8 fatal + fallback `windows-1252`, permite editar `type`/`toAccountId` e grava via `cashboardAddTxBatch`.
+
+## 3. SPRINT 3 — QUANTITATIVO, SEGURANÇA UI, PRIVACIDADE & LIMPEZA
+- **`P1-05` (`PensoesPT.js`):** `calcAutoFireAge` exportado com `{ idadeFire, capitalAlvo, atingido, capitalProjetado }` (sem fallback fictício de `450000` quando não atingido aos 75).
+- **`P1-12`, `P1-13`, `P1-14`, `P2-06` (Analytics & Caps):** TWR exclui `troca`/`ajuste`/`dividendo`; XIRR real (`calcXirr` Newton-Raphson + bisseção) integrado em `calcPortfolioReturns`; `calcBandRebalance` aplica `capAtivoPct`/`capCryptoPct` com `capAlerts`; `analyzePriceSeries` calcula `periodsPerYear` pelo delta mediano; `analyzePortfolioHealth` isenta ETFs globais amplos (`VWCE`, `IWDA`, `VUAA`, etc.) da penalização HHI single-stock; `calcVaR` (limitado a `<= 100%`) e `calcRecoveryTime` usam `twrIndex`; `calcEfficientFrontier` preserva volatilidade real por classe.
+- **`P2-01/02/03/07/09/10` (Privacidade, Segurança & UX):** `.money-blur` em `Planning.js` e `CopilotDrawer.js`; lockout de PIN persistido em `.veltro-lockout.json` e `assertTrustedSender` fail-closed; `PortfolioModais.js` corrige `{...dialogProps}` e remove `range="max"`; `Movimentos.js` bloqueia envio pré-plano ao Tracker e usa `getAmortizedSliceForYm`; `Tracker.js` verifica todas as 13 `SYNC_VALUE_KEYS` e protege meses `LOCKED` em `handleBatchClear`; `AppContext.js` aplica amortizações em `budgetAlerts` e serializa `persistData` em fila de promessas.
+- **`P3-01/02/03` (Limpeza):** `getAlerta(pos)` devolve `{ tipo, valor, cor, label }`; removido `public/index.html` obsoleto (CSP validada na raiz `index.html`).
+
+## 4. VALIDAÇÃO EXECUTADA & COMANDOS NO MAC
+- **Unitários (`npm test`):** **124/124** a passar (incluindo 7 novos grupos de regressão em `tests/auditStabilization.test.mjs`).
+- **TypeScript (`npx tsc --noEmit`):** **0 erros**.
+- **Build (`npm run build`):** **0 avisos** (`index` 251 kB, `Portfolio` 208 kB).
+- **E2E (`tests/e2e/`):** Removidos todos os `if (isVisible())` silenciosos (`configuracoes-audit.spec.js`) e adicionadas asserções estritas a `#/relatorio` em `tests/e2e/all-in-one.spec.js`. Executar localmente no Mac:
+  ```bash
+  npx playwright test tests/e2e/all-in-one.spec.js
+  ```
+
+---
+
 Última atualização: 2026-12-25 (v10 — Fixes Visuais Prints 1–4, Reforma & FIRE Automático/Simplificado Prints 5–7, Pipeline Cotações Print 8 & E2E)
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-25 — v10)

@@ -18,13 +18,7 @@ import VeltroTabs from "../components/VeltroTabs";
 import useModalA11y from "../hooks/useModalA11y";
 
 export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransacoes, T }) {
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") onClose?.();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  const { dialogProps } = useModalA11y(true, onClose);
 
   const CAT_COLORS = getCatColors(T);
   const pl     = pos.pl;
@@ -103,7 +97,7 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
       display: "flex", alignItems: "center", justifyContent: "center",
       zIndex: 1000, backdropFilter: "blur(4px)"
     }} onClick={onClose}>
-      <div style={{
+      <div {...dialogProps} style={{
         background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 24,
         padding: `${T.sp(40)}px`, width: "min(900px, 90vw)", maxHeight: "85vh",
         overflowY: "auto", position: "relative"
@@ -399,7 +393,7 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
 
 
 export function DCAModal({ pos, onClose }) {
-  useModalA11y(true, onClose);
+  const { dialogProps } = useModalA11y(true, onClose);
   const { T, portfolio_posicoes = [], portfolioMarketTotal = 0 } = useApp();
   const [extra, setExtra] = React.useState("");
   const [precoSimulado, setPrecoSimulado] = React.useState("");
@@ -431,7 +425,7 @@ export function DCAModal({ pos, onClose }) {
 
   return (
     <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.9)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:3000, backdropFilter:"blur(6px)" }} onClick={onClose}>
-      <div style={{ background:T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius:20, padding: `${T.sp(36)}px`, width:"min(520px,92vw)" }} onClick={e => e.stopPropagation()}>
+      <div {...dialogProps} style={{ background:T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius:20, padding: `${T.sp(36)}px`, width:"min(520px,92vw)" }} onClick={e => e.stopPropagation()}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
           <div>
             <div style={{ fontSize: 10, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.2em", marginBottom:6 }}>Simulador de Compra & Preço Médio</div>
@@ -516,7 +510,7 @@ export function DCAModal({ pos, onClose }) {
 
 
 export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, jaTenho, onVerPosicao, onTrocar, minhaPosicao, portfolio_posicoes = [], range, onRangeChange }) {
-  useModalA11y(true, onClose);
+  const { dialogProps } = useModalA11y(true, onClose);
   const { T } = useApp();
   const [historico, setHistorico] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -544,7 +538,7 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
-      <div style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: "22px 26px", width: "min(760px, 94vw)", maxHeight: "90vh", overflowY: "auto", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
+      <div {...dialogProps} style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: "22px 26px", width: "min(760px, 94vw)", maxHeight: "90vh", overflowY: "auto", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
           <div>
             <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 6 }}>{ativo.categoria}</div>
@@ -571,7 +565,6 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
                 { value: "1y", label: "1 Ano" },
                 { value: "2y", label: "2 Anos" },
                 { value: "5y", label: "5 Anos" },
-                { value: "max", label: "Máximo" },
               ]}
             />
             <button onClick={() => setEscalaLog(l => !l)} title="Escala logarítmica" style={{ padding: "8px 10px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", background: escalaLog ? T.text : T.bgInput, color: escalaLog ? T.bg : T.textSub, border: `1px solid ${escalaLog ? T.text : T.border}`, borderRadius: 10, cursor: "pointer" }}>LOG</button>
@@ -748,7 +741,7 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
 
 
 export function TrocaDiretaModal({ ativoDestino, precoDestinoAtual, minhasPosicoes, onConfirm, onClose }) {
-  useModalA11y(true, onClose);
+  const { dialogProps } = useModalA11y(true, onClose);
   const { T } = useApp();
   const [origemId, setOrigemId] = useState(minhasPosicoes[0]?.id || "");
   const [quantidade, setQuantidade] = useState("");
@@ -795,7 +788,7 @@ export function TrocaDiretaModal({ ativoDestino, precoDestinoAtual, minhasPosico
   if (!minhasPosicoes.length) {
     return (
       <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3100, backdropFilter: "blur(6px)" }} onClick={onClose}>
-        <div style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: `${T.sp(32)}px`, width: "min(420px, 90vw)" }} onClick={e => e.stopPropagation()}>
+        <div {...dialogProps} style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: `${T.sp(32)}px`, width: "min(420px, 90vw)" }} onClick={e => e.stopPropagation()}>
           <div style={{ fontSize: 13, color: T.textSub, marginBottom: 20 }}>Ainda não tens nenhum ativo para trocar. Adiciona primeiro uma posição ao portfólio.</div>
           <button onClick={onClose} style={{ width: "100%", padding: `${T.sp(12)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", background: T.text, color: T.bg, border: "none", borderRadius: 10, cursor: "pointer" }}>Fechar</button>
         </div>
@@ -805,7 +798,7 @@ export function TrocaDiretaModal({ ativoDestino, precoDestinoAtual, minhasPosico
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3100, backdropFilter: "blur(6px)" }} onClick={onClose}>
-      <div style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: `${T.sp(32)}px`, width: "min(520px, 92vw)", maxHeight: "88vh", overflowY: "auto", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
+      <div {...dialogProps} style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: `${T.sp(32)}px`, width: "min(520px, 92vw)", maxHeight: "88vh", overflowY: "auto", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
           <div>
             <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.2em", marginBottom: 6 }}>Trocar por</div>
@@ -859,7 +852,7 @@ export function TrocaDiretaModal({ ativoDestino, precoDestinoAtual, minhasPosico
 
 
 export function CompareModal({ compareTickers, onChangeTickers, onClose }) {
-  useModalA11y(true, onClose);
+  const { dialogProps } = useModalA11y(true, onClose);
   const { T } = useApp();
   const [dados, setDados] = useState({});
   const [loading, setLoading] = useState(true);
@@ -924,7 +917,7 @@ export function CompareModal({ compareTickers, onChangeTickers, onClose }) {
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3200, backdropFilter: "blur(6px)" }} onClick={onClose}>
-      <div style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: `${T.sp(32)}px`, width: "min(640px, 92vw)", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
+      <div {...dialogProps} style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: `${T.sp(32)}px`, width: "min(640px, 92vw)", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
           <div className="font-syne" style={{ fontSize: 18, fontWeight: 800, color: T.text }}>Comparação</div>
           <div style={{ display: "flex", gap: T.sp(4), alignItems: "center" }}>

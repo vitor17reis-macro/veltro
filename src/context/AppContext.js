@@ -10,6 +10,9 @@ import {
   calcRebalanceamento, setCurrencySymbol, setDateFormatPref, setBirthDatePref, setPlanStartPref, ff,
 } from "../engine";
 import { setPtPensionOverrides } from "../engine/pensoesPT";
+import { normalizeAssetClass } from "../engine/portfolioStore";
+import { planMonthToYearMonth } from "../utils/trackerSync";
+import { computeAmortizationSlices } from "../../lib/amortization";
 
 
 const DEFAULT_GOAL_LABELS = {
@@ -84,7 +87,22 @@ export const AppProvider = ({ children }) => {
             const spentByCat = {};
             for (const t of d.transactions) {
               const catKey = t.category || t.category_id;
-              if (t.type === "expense" && (t.date || "").startsWith(currentYm) && catKey) {
+              if (t.type !== "expense" || !catKey) continue;
+              if (t.is_amortized && Number(t.total_units) > 0) {
+                try {
+                  const slices = computeAmortizationSlices({
+                    amount: Number(t.amount) || 0,
+                    date: t.date || "",
+                    amortizationStart: t.amortization_start || t.date || "",
+                    totalUnits: Number(t.total_units),
+                    unitType: t.unit_type || "months",
+                  });
+                  const hit = slices.find(s => s.monthKey === currentYm);
+                  if (hit && hit.amount > 0) {
+                    spentByCat[catKey] = (spentByCat[catKey] || 0) + hit.amount;
+                  }
+                } catch {}
+              } else if ((t.date || "").startsWith(currentYm)) {
                 spentByCat[catKey] = (spentByCat[catKey] || 0) + (Number(t.amount) || 0);
               }
             }
@@ -220,27 +238,37 @@ export const AppProvider = ({ children }) => {
     const car_t = cfg.car_t;
     const casa_v= cfg.casa_v;
 
-    // ── Posições reais de mercado (ETF S&P500) — valor de mercado verdadeiro ──
+    // ── Posições reais de mercado classificadas por classe real (ETF, Ações, Obrigações, Crypto) ──
     const portfolio_posicoes = portfolioOverride || raw.portfolio_posicoes || [];
-    const etfPositions = portfolio_posicoes.filter(p => p.categoria === "ETF");
-    const sp500MarketValue = etfPositions.length > 0
-      ? etfPositions.reduce((sum, p) => sum + (Number(p.quantidade) || 0) * (Number(p.precoActual) || 0), 0)
-      : null;
-    const sp500InvestedValue = etfPositions.reduce(
-      (sum, p) => sum + (Number(p.quantidade) || 0) * (Number(p.precoMedio) || 0),
-      0
-    );
-    const cryptoPositions = portfolio_posicoes.filter(p => p.categoria !== "ETF");
-    const cryptoMarketValue = cryptoPositions.reduce(
-      (sum, p) => sum + (Number(p.quantidade) || 0) * (Number(p.precoActual) || 0),
-      0
-    );
-    const cryptoInvestedValue = cryptoPositions.reduce(
-      (sum, p) => sum + (Number(p.quantidade) || 0) * (Number(p.precoMedio) || 0),
-      0
-    );
-    const portfolioMarketTotal = (sp500MarketValue || 0) + cryptoMarketValue;
-    const portfolioInvestedTotal = sp500InvestedValue + cryptoInvestedValue;
+    const getPosClass = (p) => normalizeAssetClass(p?.classe || p?.categoria);
+    const sumPosMarket = (arr) => arr.reduce((sum, p) => sum + (Number(p.quantidade) || 0) * (Number(p.precoActual) || 0), 0);
+    const sumPosInvested = (arr) => arr.reduce((sum, p) => sum + (Number(p.quantidade) || 0) * (Number(p.precoMedio) || 0), 0);
+
+    const etfPositions = portfolio_posicoes.filter(p => getPosClass(p) === "ETF");
+    const acoesPositions = portfolio_posicoes.filter(p => getPosClass(p) === "Acoes");
+    const obrigacoesPositions = portfolio_posicoes.filter(p => getPosClass(p) === "Obrigacoes");
+    const cryptoPositions = portfolio_posicoes.filter(p => getPosClass(p) === "Crypto");
+    const otherNonCryptoPositions = portfolio_posicoes.filter(p => {
+      const cls = getPosClass(p);
+      return cls !== "ETF" && cls !== "Acoes" && cls !== "Obrigacoes" && cls !== "Crypto";
+    });
+
+    const sp500MarketValue = etfPositions.length > 0 ? sumPosMarket(etfPositions) : null;
+    const sp500InvestedValue = sumPosInvested(etfPositions);
+    const acoesMarketValue = sumPosMarket(acoesPositions);
+    const acoesInvestedValue = sumPosInvested(acoesPositions);
+    const obrigacoesMarketValue = sumPosMarket(obrigacoesPositions);
+    const obrigacoesInvestedValue = sumPosInvested(obrigacoesPositions);
+    const otherMarketValue = sumPosMarket(otherNonCryptoPositions);
+    const otherInvestedValue = sumPosInvested(otherNonCryptoPositions);
+    const tradExtraMarketValue = acoesMarketValue + obrigacoesMarketValue + otherMarketValue;
+    const tradExtraInvestedValue = acoesInvestedValue + obrigacoesInvestedValue + otherInvestedValue;
+
+    const hasCryptoPositions = cryptoPositions.length > 0;
+    const cryptoMarketValue = sumPosMarket(cryptoPositions);
+    const cryptoInvestedValue = sumPosInvested(cryptoPositions);
+    const portfolioMarketTotal = (sp500MarketValue || 0) + tradExtraMarketValue + cryptoMarketValue;
+    const portfolioInvestedTotal = sp500InvestedValue + tradExtraInvestedValue + cryptoInvestedValue;
 
     // ── Saldos acumulados (stock) a partir dos aportes mensais (flow) ─────────
     // O campo "sp" do último mês é substituído pelo valor de mercado real do ETF,
@@ -266,14 +294,15 @@ export const AppProvider = ({ children }) => {
       .filter(a => a.type === "checking" || a.type === "cash")
       .reduce((s, a) => s + (Number(a.balance) || 0), 0);
     const cashboardCryptoAccum = lastKeyForTray != null ? (accumRealData[lastKeyForTray]?.crypto ?? 0) : 0;
-    const cryptoEffectiveMarket = Math.max(cryptoMarketValue, cashboardCryptoAccum);
+    const cryptoEffectiveMarket = hasCryptoPositions ? cryptoMarketValue : cashboardCryptoAccum;
     const nwMetasMarket = lastKeyForTray != null
       ? (accumRealData[lastKeyForTray]?.fm ?? 0)
         + (accumRealData[lastKeyForTray]?.sp ?? 0)
+        + tradExtraMarketValue
         + (accumRealData[lastKeyForTray]?.car ?? 0)
         + (accumRealData[lastKeyForTray]?.cas ?? 0)
         + cryptoEffectiveMarket
-      : cryptoEffectiveMarket;
+      : tradExtraMarketValue + cryptoEffectiveMarket;
     const nwAtual = nwMetasMarket + (sqliteLiquidBalance > 0 ? sqliteLiquidBalance : Math.max(0, livreAcumulado));
     const nwPrevForTray = prevKeyForTray != null
       ? (accumRealData[prevKeyForTray]?.fm ?? 0)
@@ -318,9 +347,8 @@ export const AppProvider = ({ children }) => {
           const lastM = keys[keys.length - 1];
           const row = lastM ? dataToSave[lastM] : null;
           if (row) {
-            const yr = 2026 + Math.floor((lastM + 3 - 1) / 12);
-            const mo = ((lastM + 3 - 1) % 12) + 1;
-            const ym = `${yr}-${String(mo).padStart(2, "0")}`;
+            const ym = planMonthToYearMonth(lastM, cfg.planStartYear ?? 2026, cfg.planStartMonth ?? 4);
+            const mo = Number(ym.slice(5, 7)) || 1;
             const PT_M = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
             const accs = cashboardSummary?.accounts || [];
             const ordemBal = Math.round(accs.filter(a => /ordem|cartão sa|cartao sa/i.test(a.name || "")).reduce((s, a) => s + (Number(a.balance) || 0), 0));
@@ -464,13 +492,61 @@ export const AppProvider = ({ children }) => {
     const coreSatellite   = calcCoreVsSatellite(portfolio_posicoes);
     const maxDrawdown     = calcMaxDrawdown(raw.portfolio_historico || []);
 
-    const catsPort = [...new Set(portfolio_posicoes.map(p => p.categoria).filter(Boolean))];
-    const defaultAlvosPort = catsPort.length > 0
-      ? Object.fromEntries(catsPort.map(c => [c, c === "ETF" ? 70 : c === "Crypto" ? 20 : +(100 / catsPort.length).toFixed(1)]))
-      : {};
-    const alvosAtivos = (raw.alocacaoAlvo && Object.keys(raw.alocacaoAlvo).length > 0)
-      ? raw.alocacaoAlvo
-      : defaultAlvosPort;
+    const catsPort = [...new Set(portfolio_posicoes.map(p => getPosClass(p)).filter(Boolean))];
+    const defaultAlvosPort = (() => {
+      if (catsPort.length === 0) return {};
+      if (catsPort.length === 1) return { [catsPort[0]]: 100 };
+      const rawWeights = catsPort.map(c => [c, c === "ETF" ? 70 : c === "Crypto" ? 20 : +(100 / catsPort.length).toFixed(1)]);
+      const sumW = rawWeights.reduce((acc, [, w]) => acc + w, 0) || 1;
+      const normalized = rawWeights.map(([c, w]) => [c, +((w / sumW) * 100).toFixed(1)]);
+      const diff = +(100 - normalized.reduce((acc, [, w]) => acc + w, 0)).toFixed(1);
+      normalized[0][1] = +(normalized[0][1] + diff).toFixed(1);
+      return Object.fromEntries(normalized);
+    })();
+    const v2Alvos = raw.portfolio_v2?.strategy?.alvosPorClasse;
+    const prefAlvos = raw.preferencias?.alocacaoAlvo;
+    const legacyAlvos = raw.portfolio_alvos;
+    const hasKeys = (o) => o && typeof o === "object" && Object.keys(o).length > 0;
+    const alvosAtivos = hasKeys(v2Alvos)
+      ? v2Alvos
+      : hasKeys(raw.alocacaoAlvo)
+        ? raw.alocacaoAlvo
+        : hasKeys(prefAlvos)
+          ? prefAlvos
+          : hasKeys(legacyAlvos)
+            ? legacyAlvos
+            : defaultAlvosPort;
+
+    const saveAlocacaoAlvo = async (novosAlvos) => {
+      if (!novosAlvos || typeof novosAlvos !== "object") return false;
+      try {
+        const current = await loadPersistedData();
+        const base = (current && Object.keys(current).length > 0) ? current : raw;
+        const nextV2 = base.portfolio_v2
+          ? {
+              ...base.portfolio_v2,
+              strategy: {
+                ...(base.portfolio_v2.strategy || {}),
+                alvosPorClasse: { ...novosAlvos },
+              },
+            }
+          : base.portfolio_v2;
+        const nextPrefs = { ...(base.preferencias || {}) };
+        delete nextPrefs.alocacaoAlvo;
+        const merged = {
+          ...base,
+          alocacaoAlvo: { ...novosAlvos },
+          preferencias: nextPrefs,
+          ...(nextV2 ? { portfolio_v2: nextV2 } : {}),
+        };
+        await persistData(merged);
+        setRaw(merged);
+        return true;
+      } catch (err) {
+        console.error("Erro ao guardar alocacaoAlvo:", err);
+        return false;
+      }
+    };
     const rebalanceamento = calcRebalanceamento(portfolio_posicoes, alvosAtivos);
     const rebalanceAlerts = rebalanceamento?.linhas
       ? rebalanceamento.linhas.filter(l => Math.abs(l.deltaPct) >= 5)
@@ -504,10 +580,19 @@ export const AppProvider = ({ children }) => {
       nwAtual,
       nwMetas,
       nwMetasMarket,
+      hasCryptoPositions,
       cryptoMarketValue,
       cryptoInvestedValue,
       cryptoEffectiveMarket,
+      acoesMarketValue,
+      acoesInvestedValue,
+      obrigacoesMarketValue,
+      obrigacoesInvestedValue,
+      tradExtraMarketValue,
+      tradExtraInvestedValue,
       sp500InvestedValue,
+      alocacaoAlvo: alvosAtivos,
+      saveAlocacaoAlvo,
       portfolioMarketTotal,
       portfolioInvestedTotal,
       livreAcumulado,
@@ -627,12 +712,21 @@ export const AppProvider = ({ children }) => {
   // condicional (incluindo o "if (!ctx) return null;" logo a seguir), para
   // nunca violar a ordem de hooks entre renders.
   useEffect(() => {
+    if (valoresEscondidos) {
+      window.electronAPI?.updateTray?.({
+        hidden: true,
+        patrimonio: null,
+        momPct: null,
+        fireProgressPct: null,
+      });
+      return;
+    }
     window.electronAPI?.updateTray?.({
       patrimonio: ff(ctx?.nwAtual ?? 0),
       momPct: ctx?.momPctForTray ?? null,
       fireProgressPct: ctx?.fireProgressPctForTray ?? null,
     });
-  }, [ctx?.nwAtual, ctx?.momPctForTray, ctx?.fireProgressPctForTray]);
+  }, [ctx?.nwAtual, ctx?.momPctForTray, ctx?.fireProgressPctForTray, valoresEscondidos]);
 
   if (!ctx) return null;
 

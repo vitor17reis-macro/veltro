@@ -898,7 +898,17 @@ export function evaluateCopilotInput(input, appCtx, cashboardData, nav, showToas
         ],
         execute: async (vals) => {
           const alvos = { Crypto: Number(vals.Crypto) || 0, ETF: Number(vals.ETF) || 0, Outro: Number(vals.Outro) || 0 };
-          await appCtx?.savePreferencias?.({ ...(appCtx.preferencias || {}), alocacaoAlvo: alvos });
+          if (typeof appCtx?.saveAlocacaoAlvo === "function") {
+            await appCtx.saveAlocacaoAlvo(alvos);
+          } else {
+            const fullData = (await window.electronAPI?.loadData?.()) || {};
+            const nextV2 = fullData.portfolio_v2
+              ? { ...fullData.portfolio_v2, strategy: { ...(fullData.portfolio_v2.strategy || {}), alvosPorClasse: alvos } }
+              : fullData.portfolio_v2;
+            const merged = { ...fullData, alocacaoAlvo: alvos, ...(nextV2 ? { portfolio_v2: nextV2 } : {}) };
+            await window.electronAPI?.saveData?.(merged);
+            appCtx?.reloadAppData?.(merged);
+          }
           showToast?.("✓ Alvos de rebalanceamento atualizados", "success");
           return `Alvos atualizados para **${alvos.Crypto}% Crypto · ${alvos.ETF}% ETF · ${alvos.Outro}% Outro**.`;
         },

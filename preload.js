@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   cashboardSaveNetWorthSnapshot: (row) => ipcRenderer.invoke("cashboard-save-networth-snapshot", row),
   cashboardSavePortfolioHistory: (rows) => ipcRenderer.invoke("cashboard-save-portfolio-history", rows),
   cashboardAddTx:            (tx) => ipcRenderer.invoke("cashboard-add-tx", tx),
+  cashboardAddTxBatch:       (txs) => ipcRenderer.invoke("cashboard-add-tx-batch", txs),
   cashboardUpdateTx:         (tx) => ipcRenderer.invoke("cashboard-update-tx", tx),
   cashboardDeleteTx:         (id) => ipcRenderer.invoke("cashboard-delete-tx", id),
   cashboardUpdateBudget:     (p) => ipcRenderer.invoke("cashboard-update-budget", p),

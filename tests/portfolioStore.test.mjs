@@ -95,7 +95,10 @@ test("buildFifoTaxLots aplica consumo FIFO (Art. 43.º CIRS) e regimes fiscais P
     },
   ];
 
-  const lots = buildFifoTaxLots(assets, new Date("2026-12-24T00:00:00Z"));
+  const { openLots: lots, realizedDisposals } = buildFifoTaxLots(assets, new Date("2026-12-24T00:00:00Z"));
+  assert.equal(realizedDisposals.length, 1);
+  assert.equal(realizedDisposals[0].anexo, "G1");
+  assert.equal(realizedDisposals[0].isento365d, true);
   const btcLots = lots.filter(l => l.ticker === "BTC-EUR");
   assert.equal(btcLots.length, 2);
   // FIFO consumiu 0.3 do lote mais antigo (0.4 -> 0.1 remanescente)

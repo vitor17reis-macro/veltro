@@ -218,15 +218,29 @@ function TrackerContent({ context }) {
   const handleBatchClear = async () => {
     const novoRealData = { ...realData };
     let count = 0;
+    let lockedSkipped = 0;
     batchSelection.forEach(m => {
+      if (novoRealData[m]?.confirmado) {
+        lockedSkipped++;
+        return;
+      }
       if (novoRealData[m]) {
         delete novoRealData[m];
         count++;
       }
     });
-    if (count === 0) { showToast("Nenhum mês selecionado tinha dados", "info"); return; }
+    if (count === 0) {
+      showToast(
+        lockedSkipped > 0
+          ? `🔒 ${lockedSkipped} ${lockedSkipped === 1 ? "mês fechado (LOCKED) protegido" : "meses fechados (LOCKED) protegidos"} — reabre-os primeiro para limpar`
+          : "Nenhum mês selecionado tinha dados",
+        lockedSkipped > 0 ? "warn" : "info"
+      );
+      return;
+    }
     await saveRealData(novoRealData);
-    showToast(`✓ Dados de ${count} ${count === 1 ? "mês limpos" : "meses limpos"}`, "success");
+    const lockMsg = lockedSkipped > 0 ? ` (${lockedSkipped} fechado(s) protegido(s))` : "";
+    showToast(`✓ Dados de ${count} ${count === 1 ? "mês limpos" : "meses limpos"}${lockMsg}`, "success");
     setBatchSelection([]);
   };
 
@@ -278,12 +292,13 @@ function TrackerContent({ context }) {
         return;
       }
       const { bucket } = resolved;
-      const differs = mesVazio ||
-        Number(rv.sal_real || 0) !== Number(bucket.sal_real || 0) ||
-        Number(rv.d_renda || 0) !== Number(bucket.d_renda || 0) ||
-        Number(rv.sp || 0) !== Number(bucket.sp || 0) ||
-        Number(rv.fm || 0) !== Number(bucket.fm || 0) ||
-        Number(rv.crypto || 0) !== Number(bucket.crypto || 0);
+      const SYNC_CHECK_KEYS = [
+        "sal_real", "d_renda", "d_alimentacao", "d_transporte",
+        "d_saude", "d_lazer", "d_outros", "fm", "sp", "car", "cas", "crypto", "livre",
+      ];
+      const differs = mesVazio || SYNC_CHECK_KEYS.some(
+        (k) => Math.abs((Number(rv[k]) || 0) - (Number(bucket[k]) || 0)) > 0.01
+      );
       setPendingSync(differs ? { txCount: bucket.txCount } : null);
     }).catch(() => {
       if (!cancelled) setPendingSync(null);
@@ -313,12 +328,23 @@ function TrackerContent({ context }) {
         "d_saude", "d_lazer", "d_outros", "fm", "sp", "car", "cas", "crypto", "livre",
       ];
       if (syncAll) {
-        const byPlanM = res?.byPlanM || {};
+        const startYr = Number(context?.planStartYear) || 2026;
+        const startMo = Number(context?.planStartMonth) || 4;
+        const byYearMonth = res?.byYearMonth || {};
+        const hasYm = Object.keys(byYearMonth).length > 0;
+        const entriesToSync = hasYm
+          ? Object.entries(byYearMonth).map(([ym, bucket]) => {
+              const parts = String(ym).split("-").map(Number);
+              const mNum = (parts.length === 2 && parts[0] && parts[1])
+                ? (parts[0] - startYr) * 12 + (parts[1] - startMo) + 1
+                : -1;
+              return [mNum, bucket];
+            }).filter(([mNum]) => mNum >= 1 && mNum <= 1200)
+          : Object.entries(res?.byPlanM || {}).map(([mKey, bucket]) => [Number(mKey), bucket]);
         const novoRealData = { ...(realData || {}) };
         let syncedCount = 0;
         let lockedSkipped = 0;
-        Object.entries(byPlanM).forEach(([mKey, bucket]) => {
-          const mNum = Number(mKey);
+        entriesToSync.forEach(([mNum, bucket]) => {
           if (!bucket || !bucket.txCount) return;
           if (novoRealData[mNum]?.confirmado) {
             lockedSkipped++;

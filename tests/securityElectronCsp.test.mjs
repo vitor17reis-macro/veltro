@@ -158,9 +158,9 @@ test("dado_janela_principal_quando_navega_para_file_ou_localhost_entao_will_navi
 });
 
 test("dado_public_index_html_quando_analisa_meta_csp_entao_politica_existe_e_restringe_origens", () => {
-  const publicHtml = fs.readFileSync(path.join(REPO_ROOT, "public", "index.html"), "utf8");
+  const publicHtml = fs.readFileSync(path.join(REPO_ROOT, "index.html"), "utf8");
   const cspContent = extractCspMeta(publicHtml);
-  assert.ok(cspContent, "public/index.html deve declarar meta Content-Security-Policy");
+  assert.ok(cspContent, "index.html (raiz Vite) deve declarar meta Content-Security-Policy");
 
   const directives = parseCspDirectives(cspContent);
   for (const required of ["default-src", "script-src", "style-src", "font-src", "img-src", "connect-src"]) {

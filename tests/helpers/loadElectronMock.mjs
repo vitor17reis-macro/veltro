@@ -84,6 +84,10 @@ export function loadElectronHarness({
       this.focused = true;
     }
 
+    isDestroyed() {
+      return Boolean(this.destroyed);
+    }
+
     destroy() {
       this.destroyed = true;
     }
@@ -194,11 +198,11 @@ export function loadElectronHarness({
     async invokeIpc(channel, ...args) {
       const handler = ipcHandlers.get(channel);
       if (!handler) throw new Error(`IPC handler not registered: ${channel}`);
-      return handler({ sender: null }, ...args);
+      return handler({ sender: null, senderFrame: { url: "file:///mock/build/index.html" } }, ...args);
     },
     emitIpc(channel, ...args) {
       const listeners = ipcOnListeners.get(channel) || [];
-      listeners.forEach((l) => l({ sender: null }, ...args));
+      listeners.forEach((l) => l({ sender: null, senderFrame: { url: "file:///mock/build/index.html" } }, ...args));
     },
     cleanup() {
       fs.rmSync(tmpDir, { recursive: true, force: true });

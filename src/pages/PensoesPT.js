@@ -40,10 +40,15 @@ const FUTURE_SCENARIOS = [
   { id: "otimista",    label: "Otimista",     deltaRet: 1.5,  deltaCresc: 0.5,  desc: "Retorno real +1,5 p.p. e progressão salarial mais favorável." },
 ];
 
-function calcAutoFireAge({ idadeAtual, capitalAtual, aporteMensal, retornoRealAnual, crescSalRealAnual, despesaMensalAlvo, baseDespesa, baseIdadeFire, isBaseScenario }) {
+export function calcAutoFireAge({ idadeAtual, capitalAtual, aporteMensal, retornoRealAnual, crescSalRealAnual, despesaMensalAlvo, baseDespesa, baseIdadeFire, isBaseScenario }) {
   const alvo = Math.max(50000, safeNum(despesaMensalAlvo, 1200) * 12 * 25);
-  if (isBaseScenario && Math.abs(safeNum(despesaMensalAlvo, 0) - safeNum(baseDespesa, 0)) < 25 && Number.isFinite(baseIdadeFire)) {
-    return { idadeFire: clamp(Math.round(baseIdadeFire), idadeAtual + 1, 75), capitalAlvo: alvo };
+  if (isBaseScenario && Math.abs(safeNum(despesaMensalAlvo, 0) - safeNum(baseDespesa, 0)) < 25 && Number.isFinite(baseIdadeFire) && baseIdadeFire <= 75) {
+    return {
+      idadeFire: clamp(Math.round(baseIdadeFire), idadeAtual + 1, 75),
+      capitalAlvo: alvo,
+      atingido: true,
+      capitalProjetado: alvo,
+    };
   }
   let cap = Math.max(0, safeNum(capitalAtual, 0));
   let aporte = Math.max(0, safeNum(aporteMensal, 0));
@@ -56,9 +61,12 @@ function calcAutoFireAge({ idadeAtual, capitalAtual, aporteMensal, retornoRealAn
     aporte = aporte * (1 + gMes);
     meses += 1;
   }
+  const atingido = cap >= alvo;
   return {
     idadeFire: clamp(Math.round(idadeAtual + meses / 12), idadeAtual + 1, 75),
     capitalAlvo: alvo,
+    atingido,
+    capitalProjetado: Math.round(cap),
   };
 }
 
@@ -219,7 +227,9 @@ export default function PensoesPT() {
   }), [idadeAtual, capitalAtual, aporteMensal, retornoRealEfetivo, crescSalRealEfetivo, bridgeDespesa, ssot?.despesaMensalFire, ssot?.idadeFirePlano, cenarioFuturo, syncWithPlan]);
 
   const bridgeIdadeFire = autoFireCalc.idadeFire;
-  const bridgeCapital = autoFireCalc.capitalAlvo;
+  // Nunca injetar capital alvo fictício (ex: €450k) se o alvo não for atingido até aos 75 anos
+  const bridgeCapital = autoFireCalc.atingido ? autoFireCalc.capitalAlvo : Math.max(0, autoFireCalc.capitalProjetado);
+  const fireAlvoAtingido = autoFireCalc.atingido;
   const bridgeRetornoReal = retornoRealEfetivo;
 
   const patrimonioInvestidoAtual = useMemo(() => {

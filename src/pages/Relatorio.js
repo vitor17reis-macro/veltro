@@ -20,6 +20,8 @@ export default function Relatorio() {
   const {
     accumRealData, realKeys, plan, planRealista, fireMetrics, resilience,
     crossover, sal, desp, preferencias, cfg, portfolioMarketTotal, sp500MarketValue,
+    nwAtual, cryptoEffectiveMarket, hasCryptoPositions, tradExtraMarketValue,
+    sqliteLiquidBalance, livreAcumulado,
   } = useApp();
   const [exporting, setExporting] = useState(false);
 
@@ -68,10 +70,18 @@ export default function Relatorio() {
   const last = lastKey != null ? accumRealData[lastKey] : null;
   const prev = prevKey != null ? accumRealData[prevKey] : null;
 
+  const cryptoVal = hasCryptoPositions ? (cryptoEffectiveMarket ?? 0) : (last?.crypto ?? 0);
+  const liqVal = sqliteLiquidBalance > 0 ? sqliteLiquidBalance : Math.max(0, livreAcumulado || 0);
   const acc = last
-    ? { fm: last.fm ?? 0, sp: last.sp ?? 0, crypto: last.crypto ?? 0, car: last.car ?? 0, cas: last.cas ?? 0 }
-    : { fm: 0, sp: 0, crypto: 0, car: 0, cas: 0 };
-  const nw = acc.fm + acc.sp + acc.crypto + acc.car + acc.cas;
+    ? {
+        fm: last.fm ?? 0,
+        sp: (last.sp ?? 0) + (tradExtraMarketValue || 0),
+        crypto: cryptoVal,
+        car: last.car ?? 0,
+        cas: last.cas ?? 0,
+      }
+    : { fm: 0, sp: tradExtraMarketValue || 0, crypto: cryptoVal, car: 0, cas: 0 };
+  const nw = Number.isFinite(Number(nwAtual)) ? Number(nwAtual) : (acc.fm + acc.sp + acc.crypto + acc.car + acc.cas + liqVal);
 
   const prevNw = prev ? (prev.fm ?? 0) + (prev.sp ?? 0) + (prev.crypto ?? 0) + (prev.car ?? 0) + (prev.cas ?? 0) : null;
   const mom = (prevNw != null && prevNw > 0) ? ((nw - prevNw) / prevNw) * 100 : null;
@@ -119,17 +129,16 @@ export default function Relatorio() {
     let mc = null;
     try {
       if (activePlan) {
-        mc = calcMonteCarloFIRE(activePlan, {
-          runs: 600,
-          vol: 0.15,
-          comInflacao: true,
+        mc = calcMonteCarloFIRE(activePlan, cfg || {}, accumRealData || {}, realKeys || [], {
+          nSims: 600,
+          volatilidadeAnual: 0.15,
           inflacaoAnual: (pCfg.inflacaoAnual ?? 2.2) / 100,
           seed: 202607,
         });
       }
     } catch { mc = null; }
 
-    const prob = mc?.probFire != null ? Math.round(mc.probFire * 100) : null;
+    const prob = mc?.probabilidade != null ? Math.round(mc.probabilidade * 100) : null;
     let veredito = "Sem dados suficientes";
     let vereditoCor = "#475569";
     if (prob != null) {
@@ -139,7 +148,7 @@ export default function Relatorio() {
     }
 
     return { sim, simBase, coast, mc, prob, veredito, vereditoCor };
-  }, [preferencias, sal, nw, portfolioMarketTotal, sp500MarketValue, activePlan, accumRealData, realKeys, cfg?.sp_ret]);
+  }, [preferencias, sal, nw, portfolioMarketTotal, sp500MarketValue, activePlan, accumRealData, realKeys, cfg]);
 
   const hoje = new Date().toLocaleDateString("pt-PT", { day: "2-digit", month: "long", year: "numeric" });
   const nomeUtilizador = preferencias?.nomeUtilizador || "Utilizador Veltro";
@@ -436,7 +445,7 @@ export default function Relatorio() {
               </div>
               {reformaFireResumo.mc && (
                 <div style={{ fontSize: 10, color: "#64748b", marginTop: 2 }}>
-                  P50: {ff(reformaFireResumo.mc.p50Final ?? 0)} · P10: {ff(reformaFireResumo.mc.p10Final ?? 0)}
+                  P50: <span className="money-blur">{ff(reformaFireResumo.mc.patrimonioFinalReal?.p50 ?? 0)}</span> · P10: <span className="money-blur">{ff(reformaFireResumo.mc.patrimonioFinalReal?.p10 ?? 0)}</span>
                 </div>
               )}
             </div>

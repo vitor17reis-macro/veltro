@@ -353,6 +353,96 @@ async function fetchBinanceHistory(ticker, range = '1y') {
   return [];
 }
 
+
+const FX_FALLBACK_TO_EUR = {
+  EUR: 1,
+  USD: 1 / 1.08,
+  GBP: 1.18,
+  CHF: 1.05,
+};
+const fxRateCache = new Map();
+const fxInFlight = new Map();
+
+async function getFxRateToEur(currency = 'EUR', force = false) {
+  const rawCur = String(currency || 'EUR').trim();
+  if (!rawCur || rawCur.toUpperCase() === 'EUR') return 1;
+  const isPence = rawCur === 'GBp' || rawCur.toUpperCase() === 'GBX';
+  const baseCur = isPence ? 'GBP' : rawCur.toUpperCase();
+
+  if (baseCur === 'USD') {
+    const eurUsd = await getEurUsdRate(force);
+    return Number.isFinite(eurUsd) && eurUsd > 0 ? (1 / eurUsd) : FX_FALLBACK_TO_EUR.USD;
+  }
+
+  const TEN_MIN = 10 * 60 * 1000;
+  const cached = fxRateCache.get(baseCur);
+  if (!force && cached && Date.now() - cached.fetchedAt < TEN_MIN) {
+    return isPence ? cached.rate / 100 : cached.rate;
+  }
+  if (fxInFlight.has(baseCur)) {
+    const r = await fxInFlight.get(baseCur);
+    return isPence ? r / 100 : r;
+  }
+
+  const promise = (async () => {
+    try {
+      const pair = `${baseCur}EUR=X`;
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(pair)}?interval=1d&range=1d`;
+      const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }, 2500);
+      if (res.ok) {
+        const json = await res.json();
+        const rate = json?.chart?.result?.[0]?.meta?.regularMarketPrice;
+        if (Number.isFinite(rate) && rate > 0) {
+          fxRateCache.set(baseCur, { rate, fetchedAt: Date.now() });
+          return rate;
+        }
+      }
+    } catch (e) {
+      console.error(`Erro a obter taxa ${baseCur}/EUR:`, e.message);
+    }
+    return cached?.rate || FX_FALLBACK_TO_EUR[baseCur] || 1;
+  })().finally(() => {
+    fxInFlight.delete(baseCur);
+  });
+
+  fxInFlight.set(baseCur, promise);
+  const rate = await promise;
+  return isPence ? rate / 100 : rate;
+}
+
+function normalizeQuoteToEur(rawPrice, rawCurrency = 'EUR', fxRateToEur = null) {
+  const priceNum = Number(rawPrice);
+  const cur = String(rawCurrency || 'EUR').trim() || 'EUR';
+  if (!Number.isFinite(priceNum) || priceNum <= 0) {
+    return { priceEur: 0, originalPrice: 0, originalCurrency: cur, fxRateToEur: 1 };
+  }
+  if (cur.toUpperCase() === 'EUR') {
+    return { priceEur: priceNum, originalPrice: priceNum, originalCurrency: 'EUR', fxRateToEur: 1 };
+  }
+  const isPence = cur === 'GBp' || cur.toUpperCase() === 'GBX';
+  let rate = Number(fxRateToEur);
+  if (!Number.isFinite(rate) || rate <= 0) {
+    const base = isPence ? 'GBP' : cur.toUpperCase();
+    const baseFallback = FX_FALLBACK_TO_EUR[base] || 1;
+    rate = isPence ? baseFallback / 100 : baseFallback;
+  }
+  return {
+    priceEur: priceNum * rate,
+    originalPrice: priceNum,
+    originalCurrency: cur,
+    fxRateToEur: rate,
+  };
+}
+
+function inferStooqCurrency(sym) {
+  const s = String(sym || '').toLowerCase();
+  if (s.endsWith('.us')) return 'USD';
+  if (s.endsWith('.uk') || s.endsWith('.l')) return 'GBp';
+  if (s.endsWith('.ch') || s.endsWith('.sw')) return 'CHF';
+  if (/\.(de|fr|nl|as|pa|mi|es|pt|br|eu)$/.test(s)) return 'EUR';
+  return 'USD';
+}
+
 async function fetchStooqQuote(ticker) {
   if (!ticker || /-(EUR|USD)$/i.test(ticker)) return null;
   const clean = String(ticker).trim().toLowerCase();
@@ -372,7 +462,7 @@ async function fetchStooqQuote(ticker) {
       if (cols.length < 7) continue;
       const close = parseFloat(cols[6]);
       if (Number.isFinite(close) && close > 0) {
-        return { price: close, source: 'stooq' };
+        return { price: close, currency: inferStooqCurrency(sym), source: 'stooq' };
       }
     } catch {}
   }
@@ -391,6 +481,8 @@ module.exports = {
   fetchCoinbaseSpotPrice,
   fetchCryptoCompareBatch,
   getEurUsdRate,
+  getFxRateToEur,
+  normalizeQuoteToEur,
   getHistoricalEurUsdRate,
   fetchBinanceHistory,
   fetchStooqQuote,

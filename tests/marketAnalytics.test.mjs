@@ -96,7 +96,10 @@ test("analyzePortfolioHealth e calcTaxOpportunitiesPT calculam HHI, drift, harve
   assert.equal(h.maxDriftPct, 20);
   assert.ok(h.actions.length >= 1);
 
-  const tax = calcTaxOpportunitiesPT(posicoes, new Date("2026-12-24T00:00:00Z"));
+  const tax = calcTaxOpportunitiesPT(posicoes, new Date("2026-12-24T00:00:00Z"), {
+    realizedDisposals: [{ classe: "Crypto", anoFiscal: 2026, anexo: "G", deferred: false, isento365d: false, ganho: 1000 }],
+    anoFiscal: 2026,
+  });
   assert.equal(tax.harvesting.length, 1);
   assert.equal(tax.harvesting[0].ticker, "BTC-EUR");
   assert.equal(tax.harvesting[0].poupancaIrs28, 140);

@@ -51,7 +51,7 @@ function Tip({ active, payload, label, T }) {
         <div key={i} style={{ display: "flex", alignItems: "center", gap: T.sp(8), marginBottom: 4 }}>
           <span style={{ width: 8, height: 8, borderRadius: "50%", background: p.color, boxShadow: `0 0 8px ${p.color}` }} />
           <span style={{ color: T.textSub, fontSize: 12 }}>
-            {p.name}: <strong style={{ color: T.text, fontFamily: "var(--v-font-num)" }}>{typeof p.value === "number" ? fM(p.value) : p.value}</strong>
+            {p.name}: <strong className="money-blur" style={{ color: T.text, fontFamily: "var(--v-font-num)" }}>{typeof p.value === "number" ? fM(p.value) : p.value}</strong>
           </span>
         </div>
       ))}

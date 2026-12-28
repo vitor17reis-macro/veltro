@@ -695,7 +695,8 @@ export function calcFIREMetrics(realData, plan, sal, desp) {
 
   const savingsRates=entries.map(([,v])=>{
     if(v.sal_real==null) return null;
-    const despTotal=(v.d_alimentacao||0)+(v.d_transporte||0)+(v.d_renda||0)+(v.d_saude||0)+(v.d_lazer||0)+(v.d_outros||0);
+    const sumRubricas=(v.d_alimentacao||0)+(v.d_transporte||0)+(v.d_renda||0)+(v.d_saude||0)+(v.d_lazer||0)+(v.d_outros||0);
+    const despTotal=sumRubricas>0?sumRubricas:(Number(v.desp_real)||0);
     const poupado=v.sal_real-despTotal;
     return v.sal_real>0?poupado/v.sal_real:null;
   }).filter(x=>x!=null);
@@ -987,7 +988,7 @@ export function calcShadowPortfolio(portfolio_posicoes, sp_ret) {
 export function calcMaxDrawdown(portfolio_historico) {
   if(!portfolio_historico?.length || portfolio_historico.length < 2) return null;
 
-  const vals = portfolio_historico.map(h => h.valor);
+  const vals = portfolio_historico.map(h => (Number.isFinite(Number(h.twrIndex)) && Number(h.twrIndex) > 0 ? Number(h.twrIndex) : Number(h.valor) || 0));
   let maxDD = 0, peak = vals[0], peakIdx = 0, troughIdx = 0, ddStart = 0, ddEnd = 0;
 
   for(let i=1; i<vals.length; i++){
@@ -1213,7 +1214,8 @@ export function calcDespesasAnalysis(realData) {
 export function calcVaR(portfolio_historico, totalCurrent) {
   if (!portfolio_historico?.length || portfolio_historico.length < 5) return null;
 
-  const vals = portfolio_historico.map(h => h.valor);
+  // Usa twrIndex quando disponível (imune a aportes/resgates) com fallback para valor
+  const vals = portfolio_historico.map(h => (Number.isFinite(Number(h.twrIndex)) && Number(h.twrIndex) > 0 ? Number(h.twrIndex) : Number(h.valor) || 0));
   const returns = [];
   for (let i = 1; i < vals.length; i++) {
     if (vals[i-1] > 0) returns.push((vals[i]-vals[i-1])/vals[i-1]);
@@ -1224,10 +1226,10 @@ export function calcVaR(portfolio_historico, totalCurrent) {
   const variance = returns.reduce((s,r)=>s+Math.pow(r-mean,2),0) / returns.length;
   const dailyVol = Math.sqrt(variance);
 
-  // VaR 95% (z=1.645), escalado para 30 dias por raiz do tempo
+  // VaR 95% (z=1.645), escalado para 30 dias e limitado a 100% do capital (perda máxima física)
   const z = 1.645;
-  const var30dPct = z * dailyVol * Math.sqrt(30);
-  const var30dEur = totalCurrent * var30dPct;
+  const var30dPct = Math.min(1, z * dailyVol * Math.sqrt(30));
+  const var30dEur = Math.min(totalCurrent, totalCurrent * var30dPct);
 
   return {
     dailyVol: +(dailyVol*100).toFixed(2),
@@ -1745,6 +1747,8 @@ export function calcPosicaoFromTransacoes(transacoes) {
       // é uma compra/venda real, por isso não mexe no custo total investido.
       // "quantidade" aqui é um delta com sinal (pode ser negativo).
       qtd = Math.max(0, qtd + q);
+    } else if (t.tipo === "dividendo" || t.tipo === "dividend") {
+      // Dividendos são rendimentos de capitais (Cat. E) e não alteram quantidade nem custo de aquisição.
     } else {
       qtd += q;
       custoTotal += q * p;
@@ -1885,38 +1889,62 @@ export function calcPLDistribution(portfolio_posicoes) {
 export function calcEfficientFrontier(portfolio_posicoes, portfolio_historico, sp_ret) {
   if (!portfolio_posicoes?.length) return null;
 
-  const cryptoVal = portfolio_posicoes.filter(p=>p.categoria==="Crypto").reduce((s,p)=>s+p.precoActual*p.quantidade,0);
-  const etfVal    = portfolio_posicoes.filter(p=>p.categoria==="ETF").reduce((s,p)=>s+p.precoActual*p.quantidade,0);
-  const total     = cryptoVal + etfVal;
+  let cryptoVal = 0;
+  let etfVal = 0;
+  let acoesVal = 0;
+  let obrigVal = 0;
+  let outroVal = 0;
+  for (const p of portfolio_posicoes) {
+    const v = Math.max(0, (Number(p.precoActual) || 0) * (Number(p.quantidade) || 0));
+    const cat = String(p.classe || p.categoria || "Outro").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (cat.includes("crypto") || cat.includes("cripto")) cryptoVal += v;
+    else if (cat.includes("etf")) etfVal += v;
+    else if (cat.includes("acao") || cat.includes("acoes") || cat.includes("stock")) acoesVal += v;
+    else if (cat.includes("obrig") || cat.includes("bond") || cat.includes("certific")) obrigVal += v;
+    else outroVal += v;
+  }
+  const total = cryptoVal + etfVal + acoesVal + obrigVal + outroVal;
+  const etfReturn = Number.isFinite(Number(sp_ret)) ? Number(sp_ret) : 0.08;
 
-  // Retorno anualizado aproximado do ETF (do plano) e crypto (do histórico do portfolio)
-  const etfReturn = sp_ret; // ~10%/ano assumido no plano
-
-  // Volatilidade do portfólio total (histórico real)
-  let cryptoVol = 0.6; // aproximação típica para crypto (~60% anualizada)
-  if (portfolio_historico?.length > 5) {
-    const vals = portfolio_historico.map(h=>h.valor);
+  // Volatilidade de referência por classe (não atribuir volatilidade de carteira 100% ETF à classe Crypto)
+  const etfVol = 0.15;
+  const acoesVol = 0.22;
+  const obrigVol = 0.06;
+  const outroVol = 0.12;
+  let cryptoVol = 0.65;
+  if (total > 0 && cryptoVal / total >= 0.7 && portfolio_historico?.length > 5) {
+    const vals = portfolio_historico.map(h => (Number.isFinite(Number(h.twrIndex)) && Number(h.twrIndex) > 0 ? Number(h.twrIndex) : Number(h.valor) || 0));
     const returns = [];
-    for (let i=1;i<vals.length;i++) if(vals[i-1]>0) returns.push((vals[i]-vals[i-1])/vals[i-1]);
+    for (let i = 1; i < vals.length; i++) if (vals[i - 1] > 0) returns.push((vals[i] - vals[i - 1]) / vals[i - 1]);
     if (returns.length > 0) {
-      const mean = returns.reduce((a,b)=>a+b,0)/returns.length;
-      const variance = returns.reduce((s,r)=>s+Math.pow(r-mean,2),0)/returns.length;
-      const calcVol = Math.sqrt(variance) * Math.sqrt(252); // anualizada
-      if (Number.isFinite(calcVol) && calcVol > 0) cryptoVol = calcVol;
+      const mean = returns.reduce((a, b) => a + b, 0) / returns.length;
+      const variance = returns.reduce((s, r) => s + Math.pow(r - mean, 2), 0) / returns.length;
+      const calcVol = Math.sqrt(variance) * Math.sqrt(252);
+      if (Number.isFinite(calcVol) && calcVol >= 0.35 && calcVol <= 1.5) cryptoVol = calcVol;
     }
   }
-  const etfVol = 0.15; // volatilidade histórica típica do S&P500
+
+  const currentRisk = total > 0
+    ? (cryptoVal * cryptoVol + etfVal * etfVol + acoesVal * acoesVol + obrigVal * obrigVol + outroVal * outroVol) / total
+    : 0;
+  const currentRet = total > 0
+    ? (cryptoVal * 0.15 + etfVal * etfReturn + acoesVal * (etfReturn + 0.01) + obrigVal * 0.035 + outroVal * 0.04) / total
+    : 0;
 
   const points = [
-    { label:"100% ETF",    risk: etfVol,    return: etfReturn,         color:"#b000ff" },
-    { label:"100% Crypto", risk: cryptoVol, return: 0.15,              color:"#ff5500" }, // retorno esperado conservador
-    { label:"50/50",       risk:(etfVol+cryptoVol)/2*0.85, return:(etfReturn+0.15)/2, color:"#fbbf24" },
-    { label:"Atual", risk: total>0 ? (cryptoVal/total)*cryptoVol + (etfVal/total)*etfVol : 0,
-      return: total>0 ? (cryptoVal/total)*0.15 + (etfVal/total)*etfReturn : 0,
-      color:"#00f5d4", isCurrent:true },
+    { label: "100% ETF",    risk: etfVol,    return: etfReturn, color: "#b000ff" },
+    { label: "100% Crypto", risk: cryptoVol, return: 0.15,      color: "#ff5500" },
+    { label: "50/50",       risk: (etfVol + cryptoVol) / 2 * 0.85, return: (etfReturn + 0.15) / 2, color: "#fbbf24" },
+    { label: "Atual",       risk: currentRisk, return: currentRet, color: "#00f5d4", isCurrent: true },
   ];
 
-  return { points, cryptoPct: total>0?cryptoVal/total*100:0, etfPct: total>0?etfVal/total*100:0 };
+  return {
+    points,
+    cryptoPct: total > 0 ? (cryptoVal / total) * 100 : 0,
+    etfPct: total > 0 ? (etfVal / total) * 100 : 0,
+    acoesPct: total > 0 ? (acoesVal / total) * 100 : 0,
+    obrigPct: total > 0 ? (obrigVal / total) * 100 : 0,
+  };
 }
 
 // ── LIFESTYLE CREEP TRACKER ───────────────────────────────────────────────────

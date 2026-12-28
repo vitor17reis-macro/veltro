@@ -75,7 +75,8 @@ export default function Home() {
     fm_t, car_t, sal, desp,
     fireVelocity, crossover, resilience, eventos,
     sqliteTotalBalance, sqliteLiquidBalance, livreAcumulado,
-    cryptoMarketValue, cryptoInvestedValue, cryptoEffectiveMarket,
+    hasCryptoPositions, cryptoMarketValue, cryptoInvestedValue, cryptoEffectiveMarket,
+    tradExtraMarketValue, tradExtraInvestedValue,
     sp500MarketValue, sp500InvestedValue,
     rebalanceAlerts, goalLabels,
     refreshCashboardSummary, cashboardSummary, portfolio_historico, portfolio_posicoes,
@@ -102,25 +103,27 @@ export default function Home() {
     const fm = rvLatest?.fm ?? 0;
     const sp = rvLatest?.sp ?? 0;
     const cryptoCashBoard = rvLatest?.crypto ?? 0;
-    const crypto = Math.max(cryptoEffectiveMarket || 0, cryptoCashBoard);
-    const cryptoInv = cryptoInvestedValue > 0 ? cryptoInvestedValue : cryptoCashBoard;
+    const crypto = hasCryptoPositions ? (cryptoEffectiveMarket ?? 0) : cryptoCashBoard;
+    const cryptoInv = hasCryptoPositions ? (cryptoInvestedValue || 0) : cryptoCashBoard;
+    const tradExtra = tradExtraMarketValue || 0;
+    const tradExtraInv = tradExtraInvestedValue || 0;
     const car = rvLatest?.car ?? 0;
     const cas = rvLatest?.cas ?? 0;
-    const nwMetas = fm + sp + crypto + car + cas;
+    const nwMetas = fm + sp + tradExtra + crypto + car + cas;
     const nwMetasCashBoard = fm + sp + cryptoCashBoard + car + cas;
     const liq = sqliteLiquidBalance > 0 ? sqliteLiquidBalance : Math.max(0, livreAcumulado || 0);
     const nwTotal = nwMetas + liq;
     const nwCashBoardConsolidated = nwMetasCashBoard + liq;
     const nwSQLite = sqliteTotalBalance > 0 ? sqliteTotalBalance : nwCashBoardConsolidated;
     return {
-      fm, sp, crypto, cryptoInv, cryptoCashBoard, car, cas, liq,
+      fm, sp, tradExtra, tradExtraInv, crypto, cryptoInv, cryptoCashBoard, car, cas, liq,
       nwMetas,
       nwTotal,
       nwSQLite,
       diffReconciliacao: nwCashBoardConsolidated - nwSQLite,
       totalMonths: realKeys.length,
     };
-  }, [rvLatest, cryptoEffectiveMarket, cryptoInvestedValue, sqliteLiquidBalance, sqliteTotalBalance, livreAcumulado, realKeys.length]);
+  }, [rvLatest, hasCryptoPositions, cryptoEffectiveMarket, cryptoInvestedValue, tradExtraMarketValue, tradExtraInvestedValue, sqliteLiquidBalance, sqliteTotalBalance, livreAcumulado, realKeys.length]);
 
   const nwAnimado = useCountUp(acc.nwTotal);
 
@@ -453,9 +456,9 @@ export default function Home() {
             {/* DECOMPOSIÇÃO TRANSPARENTE COM GEOMETRIA CONCÊNTRICA E BASELINE ESTRITA */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 12 }}>
               <MetricTile
-                label="1. Reservas + ETF S&P 500"
-                value={ff2(acc.fm + acc.sp + acc.car + acc.cas)}
-                sub="FM + S&P 500 + Carro + Casa"
+                label={acc.tradExtra > 0 ? "1. Reservas + ETF & Ações" : "1. Reservas + ETF S&P 500"}
+                value={ff2(acc.fm + acc.sp + acc.tradExtra + acc.car + acc.cas)}
+                sub={acc.tradExtra > 0 ? "FM + ETF/Ações/Obrig. + Carro + Casa" : "FM + S&P 500 + Carro + Casa"}
                 color={T.cyan}
                 accentDot
               />
@@ -475,8 +478,8 @@ export default function Home() {
               />
               <MetricTile
                 label="4. Capital Investido (Custo)"
-                value={ff2(acc.fm + (sp500InvestedValue || acc.sp) + acc.cryptoInv + acc.car + acc.cas + acc.liq)}
-                sub={<span style={{ color: K_META.sp.c, fontWeight: 600 }}>Alvo FIRE: {fmt(plan.final.rich)} ({(kpis.sp.p * 100).toFixed(1)}%)</span>}
+                value={ff2(acc.fm + (sp500InvestedValue || acc.sp) + acc.tradExtraInv + acc.cryptoInv + acc.car + acc.cas + acc.liq)}
+                sub={<span style={{ color: K_META.sp.c, fontWeight: 600 }}>Alvo FIRE: <span className="v-num money-blur">{fmt(plan.fire_n1)}</span> ({(plan.fire_n1 > 0 ? Math.min(999, ((acc.sp + acc.tradExtra) / plan.fire_n1) * 100) : 0).toFixed(1)}%)</span>}
                 color={T.text}
                 accentDot
               />

@@ -21,8 +21,12 @@ export function getPL(pos) {
 
 
 export function getAlerta(pos) {
-  if (pos.precoAlvoCima && pos.precoActual >= pos.precoAlvoCima) return { tipo: "cima", valor: pos.precoAlvoCima };
-  if (pos.precoAlvoBaixo && pos.precoActual <= pos.precoAlvoBaixo) return { tipo: "baixo", valor: pos.precoAlvoBaixo };
+  if (pos?.precoAlvoCima && pos.precoActual >= pos.precoAlvoCima) {
+    return { tipo: "cima", valor: pos.precoAlvoCima, cor: "#10b981", label: `Alvo ↑ €${pos.precoAlvoCima}` };
+  }
+  if (pos?.precoAlvoBaixo && pos.precoActual <= pos.precoAlvoBaixo) {
+    return { tipo: "baixo", valor: pos.precoAlvoBaixo, cor: "#f43f5e", label: `Alvo ↓ €${pos.precoAlvoBaixo}` };
+  }
   return null;
 }
 

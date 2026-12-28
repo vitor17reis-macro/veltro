@@ -36,6 +36,9 @@ export interface LegacyPosition {
   setor?: string;
   alvoPct?: number | null;
   tese?: string;
+  dataCompra?: string;
+  moedaCotacao?: string;
+  precoActualOriginal?: number;
 }
 
 export interface NormalizedAsset extends LegacyPosition {
@@ -86,11 +89,45 @@ export interface PortfolioStrategyV2 {
   notas: string;
 }
 
+export interface RealizedDisposalPT {
+  disposalId: string;
+  lotId: string;
+  assetId: string;
+  ticker: string;
+  nome: string;
+  classe: AssetClass;
+  anoFiscal: number;
+  dataCompra: string;
+  dataVenda: string;
+  quantidade: number;
+  precoAquisicao: number;
+  precoVenda: number;
+  comissaoAquisicao: number;
+  comissaoVenda: number;
+  custoAquisicao: number;
+  valorRealizacao: number;
+  ganho: number;
+  diasDetencao: number;
+  taxaIrsAplicavel: number;
+  regimeLabel: string;
+  isento365d: boolean;
+  anexo: "G" | "G1";
+  deferred: boolean;
+  impostoEstimado: number;
+  nota?: string;
+}
+
+export interface FifoTaxResult {
+  openLots: TaxLotPT[];
+  realizedDisposals: RealizedDisposalPT[];
+}
+
 export interface PortfolioStoreV2 {
   schemaVersion: number;
   migratedAt: string;
   assets: NormalizedAsset[];
   taxLots: TaxLotPT[];
+  realizedDisposals: RealizedDisposalPT[];
   snapshots: PortfolioSnapshotV2[];
   strategy: PortfolioStrategyV2;
 }
@@ -102,10 +139,10 @@ function round2(n: number): number {
 export function normalizeAssetClass(raw?: string): AssetClass {
   const s = String(raw || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   if (s === "etf") return "ETF";
-  if (s === "crypto" || s === "cripto") return "Crypto";
+  if (s === "crypto" || s === "cripto" || s === "stablecoin" || s === "stablecoins") return "Crypto";
   if (s === "acoes" || s === "acao" || s === "stocks" || s === "equity") return "Acoes";
   if (s === "obrigacoes" || s === "bonds" || s === "certificados") return "Obrigacoes";
-  if (s === "liquidez" || s === "cash" || s === "stablecoin") return "Liquidez";
+  if (s === "liquidez" || s === "cash") return "Liquidez";
   return "Outro";
 }
 
@@ -131,7 +168,60 @@ export function inferSector(ticker = "", nome = "", classe: AssetClass = "Outro"
   return "Geral";
 }
 
-export function getPtTaxRegimeForLot(classe: AssetClass, diasDetencao: number): { taxa: number; label: string; isento365d: boolean } {
+function parseYmdUtc(input: Date | string): { y: number; m: number; d: number; ms: number } | null {
+  if (input instanceof Date) {
+    if (isNaN(input.getTime())) return null;
+    const y = input.getUTCFullYear();
+    const m = input.getUTCMonth() + 1;
+    const d = input.getUTCDate();
+    return { y, m, d, ms: Date.UTC(y, m - 1, d) };
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(input || "").trim());
+  if (match) {
+    const y = Number(match[1]), m = Number(match[2]), d = Number(match[3]);
+    return { y, m, d, ms: Date.UTC(y, m - 1, d) };
+  }
+  const dt = new Date(input);
+  if (isNaN(dt.getTime())) return null;
+  const y = dt.getUTCFullYear(), m = dt.getUTCMonth() + 1, d = dt.getUTCDate();
+  return { y, m, d, ms: Date.UTC(y, m - 1, d) };
+}
+
+// Contagem data-a-data (Art. 279.º, al. c) Código Civil) para Lei n.º 31/2024
+export function addCalendarYearsUtc(startDateStr: string, years: number): number | null {
+  const s = parseYmdUtc(startDateStr);
+  if (!s) return null;
+  const targetYear = s.y + years;
+  // 29 de fevereiro em ano não bissexto vence em 28 de fevereiro (Art. 279.º al. c) CC)
+  const maxDay = new Date(Date.UTC(targetYear, s.m, 0)).getUTCDate();
+  const targetDay = Math.min(s.d, maxDay);
+  return Date.UTC(targetYear, s.m - 1, targetDay);
+}
+
+export function calcHoldingYearsPT(startDateStr: string, endDate: Date | string): { fullYears: number; strictlyOver2Years: boolean; days: number } {
+  const s = parseYmdUtc(startDateStr);
+  const e = parseYmdUtc(endDate);
+  if (!s || !e || e.ms < s.ms) return { fullYears: 0, strictlyOver2Years: false, days: 0 };
+  const days = Math.floor((e.ms - s.ms) / 86400000);
+  let fullYears = e.y - s.y;
+  const annivMs = addCalendarYearsUtc(startDateStr, fullYears);
+  if (annivMs != null && e.ms < annivMs) fullYears--;
+  fullYears = Math.max(0, fullYears);
+  const twoYearMs = addCalendarYearsUtc(startDateStr, 2);
+  const strictlyOver2Years = twoYearMs != null ? e.ms > twoYearMs : days > 730;
+  return { fullYears, strictlyOver2Years, days };
+}
+
+export function isCertificadoAforroOrCatE(classe: AssetClass, nome = "", ticker = ""): boolean {
+  const txt = `${nome} ${ticker}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return /aforro|certificado.?do.?tesouro|ctpc|ctpm|cat\.?\s*e\b/.test(txt);
+}
+
+export function getPtTaxRegimeForLot(
+  classe: AssetClass,
+  diasDetencao: number,
+  opts?: { dataCompra?: string; dataFim?: Date | string; nome?: string; ticker?: string }
+): { taxa: number; label: string; isento365d: boolean } {
   const dias = Math.max(0, Math.floor(Number(diasDetencao) || 0));
   if (classe === "Crypto") {
     if (dias >= 365) {
@@ -139,22 +229,39 @@ export function getPtTaxRegimeForLot(classe: AssetClass, diasDetencao: number): 
     }
     return { taxa: 0.28, label: `28% (<365d · faltam ${365 - dias}d)`, isento365d: false };
   }
-  // Lei 31/2024 — Exclusão parcial de mais-valias mobiliárias em Portugal
-  const anos = dias / 365.25;
-  if (anos >= 8) return { taxa: 0.196, label: "19,6% (≥8a · Lei 31/2024)", isento365d: false };
-  if (anos >= 5) return { taxa: 0.224, label: "22,4% (5–8a · Lei 31/2024)", isento365d: false };
-  if (anos > 2) return { taxa: 0.252, label: "25,2% (>2–5a · Lei 31/2024)", isento365d: false };
+  // Certificados de Aforro / Tesouro são rendimentos de capitais (Cat. E): não beneficiam da Lei n.º 31/2024
+  if (isCertificadoAforroOrCatE(classe, opts?.nome, opts?.ticker)) {
+    return { taxa: 0.28, label: "28,0% (Cat. E · Sem redução Lei 31/2024)", isento365d: false };
+  }
+  // Lei n.º 31/2024 — Exclusão parcial de mais-valias mobiliárias em Portugal (data-a-data Art. 279.º al. c) CC)
+  if (opts?.dataCompra && opts?.dataFim) {
+    const { fullYears, strictlyOver2Years } = calcHoldingYearsPT(opts.dataCompra, opts.dataFim);
+    if (fullYears >= 8) return { taxa: 0.196, label: "19,6% (≥8a · Lei 31/2024)", isento365d: false };
+    if (fullYears >= 5) return { taxa: 0.224, label: "22,4% (5–8a · Lei 31/2024)", isento365d: false };
+    if (strictlyOver2Years) return { taxa: 0.252, label: "25,2% (>2–5a · Lei 31/2024)", isento365d: false };
+    return { taxa: 0.28, label: "28,0% (≤2a · Taxa Autónoma)", isento365d: false };
+  }
+  if (dias >= 2922) return { taxa: 0.196, label: "19,6% (≥8a · Lei 31/2024)", isento365d: false };
+  if (dias >= 1826) return { taxa: 0.224, label: "22,4% (5–8a · Lei 31/2024)", isento365d: false };
+  if (dias > 730) return { taxa: 0.252, label: "25,2% (>2–5a · Lei 31/2024)", isento365d: false };
   return { taxa: 0.28, label: "28,0% (≤2a · Taxa Autónoma)", isento365d: false };
 }
 
-// Motor FIFO (Art. 43.º n.º 6 CIRS Portugal) para lotes fiscais abertos
-export function buildFifoTaxLots(assets: NormalizedAsset[] = [], nowDate = new Date()): TaxLotPT[] {
-  const nowMs = nowDate.getTime();
+// Motor FIFO (Art. 43.º n.º 6 al. d) + Art. 51.º CIRS Portugal) para lotes abertos e alienações realizadas
+export function buildFifoTaxLots(
+  assets: NormalizedAsset[] = [],
+  nowDate = new Date(),
+  options?: { legacyAnchorDate?: string }
+): FifoTaxResult {
   const DAY_MS = 86400000;
+  const nowYmd = nowDate.toISOString().slice(0, 10);
+  const nowParsed = parseYmdUtc(nowDate);
+  const nowMs = nowParsed ? nowParsed.ms : nowDate.getTime();
   const openLots: TaxLotPT[] = [];
+  const realizedDisposals: RealizedDisposalPT[] = [];
 
   for (const asset of assets || []) {
-    if (!asset || asset.ticker === "USDC-EUR") continue;
+    if (!asset) continue;
     const classe = normalizeAssetClass(asset.classe || asset.categoria);
     const prAct = Number(asset.precoActual) || 0;
     const txs = [...(asset.transacoes || [])].sort((a, b) =>
@@ -174,8 +281,9 @@ export function buildFifoTaxLots(assets: NormalizedAsset[] = [], nowDate = new D
       const tipo = String(tx.tipo || tx.type || "").toLowerCase();
       const q = Number(tx.quantidade) || 0;
       const p = Number(tx.preco) || 0;
-      const c = Number(tx.custos) || 0;
-      const dt = String(tx.data || tx.date || nowDate.toISOString().slice(0, 10)).slice(0, 10);
+      const c = Math.max(0, Number(tx.custos) || 0);
+      const dt = String(tx.data || tx.date || nowYmd).slice(0, 10);
+      const nota = String(tx.nota || "");
 
       if (tipo === "compra" || tipo === "buy") {
         if (q > 0) {
@@ -189,9 +297,71 @@ export function buildFifoTaxLots(assets: NormalizedAsset[] = [], nowDate = new D
           });
         }
       } else if (tipo === "venda" || tipo === "sell") {
+        // Permutas (Art. 10.º, n.º 20 CIRS): diferimento fiscal aplica-se APENAS a Cripto-para-Cripto
+        const notaLower = nota.toLowerCase();
+        const isSwapNota = /^troca\b/.test(notaLower);
+        const isNonCryptoDest = /\b(etf|acao|acoes|stock|obrigac|eur|usd|fiat)\b/i.test(
+          notaLower.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        );
+        const isDeferredCryptoSwap = isSwapNota && classe === "Crypto" && !isNonCryptoDest;
+
         let toSell = Math.max(0, q);
+        const totalSellQty = toSell;
+        const sellParsed = parseYmdUtc(dt);
+        const sellMs = sellParsed ? sellParsed.ms : nowMs;
+        const anoFiscal = Number(dt.slice(0, 4)) || nowDate.getUTCFullYear();
+        let sliceIdx = 0;
+
         while (toSell > 1e-10 && queue.length > 0) {
           const head = queue[0];
+          const consumed = Math.min(head.qRem, toSell);
+          const acqRatio = head.qInit > 0 ? consumed / head.qInit : 0;
+          const sellRatio = totalSellQty > 0 ? consumed / totalSellQty : 0;
+          const comissaoAquisicao = head.custos * acqRatio;
+          const comissaoVenda = c * sellRatio;
+          const custoAquisicao = consumed * head.preco + comissaoAquisicao;
+          const valorRealizacao = consumed * p;
+          const ganho = valorRealizacao - custoAquisicao - comissaoVenda;
+
+          const buyParsed = parseYmdUtc(head.dataCompra);
+          const dias = buyParsed ? Math.max(0, Math.floor((sellMs - buyParsed.ms) / DAY_MS)) : 0;
+          const regime = getPtTaxRegimeForLot(classe, dias, {
+            dataCompra: head.dataCompra,
+            dataFim: dt,
+            nome: asset.nome,
+            ticker: asset.ticker,
+          });
+          const anexo: "G" | "G1" = (classe === "Crypto" && regime.isento365d) ? "G1" : "G";
+          const imposto = (isDeferredCryptoSwap || anexo === "G1" || ganho <= 0) ? 0 : ganho * regime.taxa;
+
+          realizedDisposals.push({
+            disposalId: `${tx.id || `${asset.id}_sell_${idx}`}_${sliceIdx++}`,
+            lotId: head.lotId,
+            assetId: asset.id,
+            ticker: asset.ticker,
+            nome: asset.nome,
+            classe,
+            anoFiscal,
+            dataCompra: head.dataCompra,
+            dataVenda: dt,
+            quantidade: consumed,
+            precoAquisicao: head.preco,
+            precoVenda: p,
+            comissaoAquisicao: round2(comissaoAquisicao),
+            comissaoVenda: round2(comissaoVenda),
+            custoAquisicao: round2(custoAquisicao),
+            valorRealizacao: round2(valorRealizacao),
+            ganho: round2(ganho),
+            diasDetencao: dias,
+            taxaIrsAplicavel: isDeferredCryptoSwap ? 0 : regime.taxa,
+            regimeLabel: isDeferredCryptoSwap ? "Diferido (Permuta Cripto · Art. 10.º n.º 20)" : regime.label,
+            isento365d: regime.isento365d,
+            anexo,
+            deferred: isDeferredCryptoSwap,
+            impostoEstimado: round2(imposto),
+            nota: nota || undefined,
+          });
+
           if (head.qRem <= toSell + 1e-10) {
             toSell -= head.qRem;
             queue.shift();
@@ -224,13 +394,15 @@ export function buildFifoTaxLots(assets: NormalizedAsset[] = [], nowDate = new D
           }
         }
       }
+      // tipo === "dividendo" não cria nem abate lotes FIFO (rendimento Cat. E)
     });
 
-    // Fallback se ativo antigo não tiver transações mas tiver quantidade > 0
+    // Fallback se ativo antigo não tiver transações mas tiver quantidade > 0 (P1-11: âncora estável)
     if (queue.length === 0 && Number(asset.quantidade) > 0) {
+      const anchoredDate = String(asset.dataCompra || options?.legacyAnchorDate || nowYmd).slice(0, 10);
       queue.push({
         lotId: `${asset.id}_legacy`,
-        dataCompra: nowDate.toISOString().slice(0, 10),
+        dataCompra: anchoredDate,
         qInit: Number(asset.quantidade),
         qRem: Number(asset.quantidade),
         preco: Number(asset.precoMedio) || 0,
@@ -240,13 +412,18 @@ export function buildFifoTaxLots(assets: NormalizedAsset[] = [], nowDate = new D
 
     for (const lot of queue) {
       if (lot.qRem <= 1e-9) continue;
-      const d = new Date(lot.dataCompra);
-      const dias = isNaN(d.getTime()) ? 0 : Math.max(0, Math.floor((nowMs - d.getTime()) / DAY_MS));
+      const buyParsed = parseYmdUtc(lot.dataCompra);
+      const dias = buyParsed ? Math.max(0, Math.floor((nowMs - buyParsed.ms) / DAY_MS)) : 0;
       const ratio = lot.qInit > 0 ? lot.qRem / lot.qInit : 1;
       const custoRem = lot.qRem * lot.preco + lot.custos * ratio;
       const valAtual = lot.qRem * prAct;
       const mv = valAtual - custoRem;
-      const regime = getPtTaxRegimeForLot(classe, dias);
+      const regime = getPtTaxRegimeForLot(classe, dias, {
+        dataCompra: lot.dataCompra,
+        dataFim: nowDate,
+        nome: asset.nome,
+        ticker: asset.ticker,
+      });
       const imposto = mv > 0 ? mv * regime.taxa : 0;
 
       openLots.push({
@@ -272,7 +449,10 @@ export function buildFifoTaxLots(assets: NormalizedAsset[] = [], nowDate = new D
     }
   }
 
-  return openLots.sort((a, b) => a.dataCompra.localeCompare(b.dataCompra));
+  return {
+    openLots: openLots.sort((a, b) => a.dataCompra.localeCompare(b.dataCompra)),
+    realizedDisposals: realizedDisposals.sort((a, b) => a.dataVenda.localeCompare(b.dataVenda)),
+  };
 }
 
 // Constrói snapshots normalizados com índice TWR (Time-Weighted Return)
@@ -289,6 +469,9 @@ export function buildPortfolioSnapshots(
       const q = Number(tx.quantidade) || 0;
       const p = Number(tx.preco) || 0;
       const tipo = String(tx.tipo || tx.type || "").toLowerCase();
+      const isInternalSwapOrAdj = tipo === "troca" || tipo === "swap" || tipo === "ajuste" || tipo === "dividendo"
+        || Boolean((tx as any).isTroca) || /^troca\b/i.test(String((tx as any).nota || (tx as any).notas || ""));
+      if (isInternalSwapOrAdj) continue;
       if (tipo === "compra" || tipo === "buy") flowByDate[dt] = (flowByDate[dt] || 0) + q * p;
       else if (tipo === "venda" || tipo === "sell") flowByDate[dt] = (flowByDate[dt] || 0) - q * p;
     }
@@ -345,12 +528,96 @@ export function buildPortfolioSnapshots(
   return snapshots;
 }
 
-export function calcPortfolioReturns(snapshots: PortfolioSnapshotV2[] = [], totalInvested = 0, totalCurrent = 0) {
-  const mwrPct = totalInvested > 0 ? ((totalCurrent - totalInvested) / totalInvested) * 100 : 0;
+export function calcXirr(cashflows: Array<{ date: string; amount: number }>): number | null {
+  const valid = (cashflows || [])
+    .map(c => ({ t: Date.parse(String(c.date || "").slice(0, 10)), amt: Number(c.amount) || 0 }))
+    .filter(c => Number.isFinite(c.t) && Math.abs(c.amt) > 1e-9)
+    .sort((a, b) => a.t - b.t);
+  if (valid.length < 2) return null;
+  const hasPos = valid.some(c => c.amt > 0);
+  const hasNeg = valid.some(c => c.amt < 0);
+  if (!hasPos || !hasNeg) return null;
+  const t0 = valid[0].t;
+  const spanDays = (valid[valid.length - 1].t - t0) / 86400000;
+  if (spanDays < 7) return null;
+
+  const npv = (r: number) =>
+    valid.reduce((s, c) => s + c.amt / Math.pow(1 + r, (c.t - t0) / (365.25 * 86400000)), 0);
+  const dnpv = (r: number) =>
+    valid.reduce((s, c) => {
+      const yrs = (c.t - t0) / (365.25 * 86400000);
+      return s - (yrs * c.amt) / Math.pow(1 + r, yrs + 1);
+    }, 0);
+
+  let rate = 0.1;
+  for (let i = 0; i < 40; i++) {
+    const f = npv(rate);
+    const df = dnpv(rate);
+    if (Math.abs(f) < 1e-6) return rate;
+    if (!Number.isFinite(df) || Math.abs(df) < 1e-12) break;
+    const next = rate - f / df;
+    if (!Number.isFinite(next) || next <= -0.99 || next > 20) break;
+    if (Math.abs(next - rate) < 1e-7) return next;
+    rate = next;
+  }
+
+  // Fallback robusto por bisseção
+  let lo = -0.95;
+  let hi = 5.0;
+  let fLo = npv(lo);
+  let fHi = npv(hi);
+  if (!Number.isFinite(fLo) || !Number.isFinite(fHi) || fLo * fHi > 0) return null;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    const fMid = npv(mid);
+    if (Math.abs(fMid) < 1e-6) return mid;
+    if (fLo * fMid <= 0) {
+      hi = mid;
+      fHi = fMid;
+    } else {
+      lo = mid;
+      fLo = fMid;
+    }
+  }
+  return (lo + hi) / 2;
+}
+
+export function calcPortfolioReturns(
+  snapshots: PortfolioSnapshotV2[] = [],
+  totalInvested = 0,
+  totalCurrent = 0,
+  assets?: NormalizedAsset[],
+  refDate: Date = new Date()
+) {
+  let mwrPct = totalInvested > 0 ? ((totalCurrent - totalInvested) / totalInvested) * 100 : 0;
+  let xirrPct: number | null = null;
+  if (Array.isArray(assets) && assets.length > 0 && totalCurrent > 0) {
+    const cfs: Array<{ date: string; amount: number }> = [];
+    for (const a of assets) {
+      for (const tx of a.transacoes || []) {
+        const dt = String(tx.data || tx.date || "").slice(0, 10);
+        const tipo = String(tx.tipo || tx.type || "").toLowerCase();
+        const q = Number(tx.quantidade) || 0;
+        const pr = Number(tx.preco) || 0;
+        if (!dt || q <= 0 || pr <= 0) continue;
+        if (tipo === "compra" || tipo === "buy") cfs.push({ date: dt, amount: -(q * pr) });
+        else if (tipo === "venda" || tipo === "sell") cfs.push({ date: dt, amount: q * pr });
+      }
+    }
+    if (cfs.length > 0) {
+      cfs.push({ date: refDate.toISOString().slice(0, 10), amount: totalCurrent });
+      const r = calcXirr(cfs);
+      if (r != null && Number.isFinite(r)) {
+        xirrPct = round2(r * 100);
+        mwrPct = xirrPct;
+      }
+    }
+  }
   if (!snapshots || snapshots.length < 2) {
     return {
       twrPct: round2(mwrPct),
       mwrPct: round2(mwrPct),
+      xirrPct,
       maxDrawdownPct: 0,
       hasSnapshotHistory: false,
     };
@@ -372,6 +639,7 @@ export function calcPortfolioReturns(snapshots: PortfolioSnapshotV2[] = [], tota
   return {
     twrPct: round2(twrPct),
     mwrPct: round2(mwrPct),
+    xirrPct,
     maxDrawdownPct: round2(maxDd),
     hasSnapshotHistory: true,
   };
@@ -417,18 +685,43 @@ export function calcBandRebalance(
     };
   }).sort((a, b) => b.alvoPct - a.alvoPct);
 
-  // Smart Rebalance por novo aporte (zero vendas / zero IRS)
+  // Validar caps de risco (capAtivoPct e capCryptoPct da estratégia)
+  const capAtivoPct = Math.max(5, Math.min(100, Number(strategy?.capAtivoPct) || 35));
+  const capCryptoPct = Math.max(0, Math.min(100, Number(strategy?.capCryptoPct) || 25));
+  const totalPosAporte = totalCurrent + Math.max(0, Number(novoAporte) || 0);
+  const capAlerts: string[] = [];
+  const cryptoValAtual = byCat["Crypto"] || 0;
+  const cryptoPctAtual = totalCurrent > 0 ? (cryptoValAtual / totalCurrent) * 100 : 0;
+  if (cryptoPctAtual > capCryptoPct) {
+    capAlerts.push(`Crypto em ${round2(cryptoPctAtual)}% excede o teto de ${capCryptoPct}%.`);
+  }
+  for (const a of assets || []) {
+    const val = Math.max(0, (Number(a.quantidade) || 0) * (Number(a.precoActual) || 0));
+    const wPct = totalCurrent > 0 ? (val / totalCurrent) * 100 : 0;
+    if (wPct > capAtivoPct) {
+      capAlerts.push(`${a.ticker} (${round2(wPct)}%) excede o teto por ativo de ${capAtivoPct}%.`);
+    }
+  }
+
+  // Smart Rebalance por novo aporte (zero vendas / zero IRS), respeitando capCryptoPct
   const aporte = Math.max(0, Number(novoAporte) || 0);
-  const underweighted = rows.filter(r => r.deltaEur > 0);
-  const totalNeed = underweighted.reduce((s, r) => s + r.deltaEur, 0);
-  const aportePlan = rows
+  const maxCryptoEur = (capCryptoPct / 100) * totalPosAporte;
+  const cryptoHeadroom = Math.max(0, maxCryptoEur - cryptoValAtual);
+  const effectiveNeedRows = rows.map(r => {
+    let need = Math.max(0, r.deltaEur);
+    if (r.categoria === "Crypto") need = Math.min(need, cryptoHeadroom);
+    return { ...r, effectiveNeed: need };
+  });
+  const totalNeed = effectiveNeedRows.reduce((s, r) => s + r.effectiveNeed, 0);
+  const aportePlan = effectiveNeedRows
     .map(r => {
       let valor = 0;
       if (aporte > 0) {
-        if (totalNeed > 0 && r.deltaEur > 0) {
-          valor = (r.deltaEur / totalNeed) * aporte;
+        if (totalNeed > 0 && r.effectiveNeed > 0) {
+          valor = (r.effectiveNeed / totalNeed) * aporte;
         } else if (totalNeed === 0 && r.alvoPct > 0) {
           valor = (r.alvoPct / 100) * aporte;
+          if (r.categoria === "Crypto") valor = Math.min(valor, cryptoHeadroom);
         }
       }
       return {
@@ -445,6 +738,7 @@ export function calcBandRebalance(
     outOfBandCount: rows.filter(r => r.foraBanda).length,
     rows,
     aportePlan,
+    capAlerts,
   };
 }
 
@@ -484,7 +778,10 @@ export function migratePortfolioToV2(raw: {
     };
   });
 
-  const taxLots = buildFifoTaxLots(assets, nowDate);
+  const migratedAt = existingV2?.migratedAt || nowDate.toISOString();
+  const { openLots: taxLots, realizedDisposals } = buildFifoTaxLots(assets, nowDate, {
+    legacyAnchorDate: migratedAt.slice(0, 10),
+  });
   const snapshots = buildPortfolioSnapshots(raw?.portfolio_historico || [], assets);
 
   const cats = [...new Set(assets.map(a => a.categoria || a.classe))];
@@ -510,9 +807,10 @@ export function migratePortfolioToV2(raw: {
 
   return {
     schemaVersion: PORTFOLIO_SCHEMA_VERSION,
-    migratedAt: existingV2?.migratedAt || nowDate.toISOString(),
+    migratedAt,
     assets,
     taxLots,
+    realizedDisposals,
     snapshots,
     strategy,
   };
@@ -529,6 +827,7 @@ export function serializePortfolioV2ForStorage(baseData: Record<string, any>, st
       migratedAt: store.migratedAt,
       assets: store.assets,
       taxLots: store.taxLots,
+      realizedDisposals: store.realizedDisposals,
       snapshots: store.snapshots,
       strategy: store.strategy,
     },

@@ -380,7 +380,7 @@ export default function CopilotDrawer({ open, onClose }) {
                   color: T.text,
                 }}
               >
-                {renderFormattedText(m.text)}
+                <span className={m.role === "assistant" && /€/.test(String(m.text || "")) ? "money-blur" : undefined}>{renderFormattedText(m.text)}</span>
               </div>
             ))
           )}

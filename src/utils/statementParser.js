@@ -96,29 +96,79 @@ function splitCsvLine(line, delimiter) {
   return out;
 }
 
+function normalizeHeaderToken(h) {
+  return String(h || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+}
+
+function detectCsvDelimiter(line) {
+  const semiCount = (line.match(/;/g) || []).length;
+  const tabCount = (line.match(/\t/g) || []).length;
+  const commaCount = (line.match(/,/g) || []).length;
+  if (tabCount > semiCount && tabCount > commaCount) return "\t";
+  return semiCount >= commaCount ? ";" : ",";
+}
+
 export function parseCsvStatement(content) {
   const clean = stripBom(content);
   const lines = clean.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   if (lines.length < 2) return [];
 
-  const headerLine = lines[0];
-  const semiCount = (headerLine.match(/;/g) || []).length;
-  const commaCount = (headerLine.match(/,/g) || []).length;
-  const delimiter = semiCount >= commaCount ? ";" : ",";
+  const DATE_PATTERNS = ["data", "date", "valorizacao"];
+  const DESC_PATTERNS = ["descritivo", "descricao", "desc", "historico", "operacao", "memo", "estabelecimento", "beneficiario", "entidade", "nome", "movimento"];
+  const AMT_PATTERNS = ["valor", "montante", "amount", "importancia", "eur"];
+  const DEBIT_PATTERNS = ["debito", "saida"];
+  const CREDIT_PATTERNS = ["credito", "entrada"];
 
-  const headers = splitCsvLine(headerLine, delimiter).map(h =>
-    h.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-  );
+  // Procura a linha real de cabeçalho nas primeiras 25 linhas (salta preâmbulos de bancos PT: CGD, Millennium, ActivoBank, Santander)
+  let headerRowIdx = 0;
+  let delimiter = detectCsvDelimiter(lines[0]);
+  let headers = [];
+  const scanLimit = Math.min(lines.length, 25);
 
-  const findIdx = (patterns) => headers.findIndex(h => patterns.some(p => h.includes(p)));
-  const dateIdx = findIdx(["data", "date", "movimento", "valorizacao"]);
-  const descIdx = findIdx(["desc", "movimento", "memo", "estabelecimento", "nome", "entidade"]);
-  const amtIdx = findIdx(["valor", "montante", "amount", "importancia", "eur"]);
-  const debitIdx = findIdx(["debito", "saida"]);
-  const creditIdx = findIdx(["credito", "entrada"]);
+  for (let r = 0; r < scanLimit; r++) {
+    const delim = detectCsvDelimiter(lines[r]);
+    const cols = splitCsvLine(lines[r], delim).map(normalizeHeaderToken);
+    if (cols.length < 2) continue;
+    const hasDate = cols.some(h => DATE_PATTERNS.some(p => h.includes(p)));
+    const hasAmtOrDC = cols.some(h =>
+      AMT_PATTERNS.some(p => h.includes(p))
+      || DEBIT_PATTERNS.some(p => h.includes(p))
+      || CREDIT_PATTERNS.some(p => h.includes(p))
+    );
+    if (hasDate && hasAmtOrDC) {
+      headerRowIdx = r;
+      delimiter = delim;
+      headers = cols;
+      break;
+    }
+  }
+  if (!headers.length) {
+    headers = splitCsvLine(lines[0], delimiter).map(normalizeHeaderToken);
+  }
+
+  const findIdx = (patterns, excludeSet = null) =>
+    headers.findIndex((h, idx) => (!excludeSet || !excludeSet.has(idx)) && patterns.some(p => h.includes(p)));
+
+  const dateIdx = findIdx(["data mov", "data lanc", "data", "date", "valorizacao"]);
+  // Exclui todas as colunas de data ao procurar a coluna de descrição (evita colisão "Data mov." -> "movimento")
+  const dateCols = new Set();
+  headers.forEach((h, idx) => {
+    if (idx === dateIdx || DATE_PATTERNS.some(p => h.includes(p))) dateCols.add(idx);
+  });
+
+  const debitIdx = findIdx(DEBIT_PATTERNS, dateCols);
+  const creditIdx = findIdx(CREDIT_PATTERNS, dateCols);
+  const amountExclude = new Set(dateCols);
+  if (debitIdx >= 0) amountExclude.add(debitIdx);
+  if (creditIdx >= 0) amountExclude.add(creditIdx);
+  const amtIdx = findIdx(AMT_PATTERNS, amountExclude);
+
+  const descExclude = new Set(amountExclude);
+  if (amtIdx >= 0) descExclude.add(amtIdx);
+  const descIdx = findIdx(DESC_PATTERNS, descExclude);
 
   const transactions = [];
-  for (let i = 1; i < lines.length; i++) {
+  for (let i = headerRowIdx + 1; i < lines.length; i++) {
     const cols = splitCsvLine(lines[i], delimiter);
     const date = normalizeDateISO(cols[dateIdx >= 0 ? dateIdx : 0]);
     if (!date) continue;
@@ -175,24 +225,53 @@ export function parseOfxStatement(content) {
   return transactions;
 }
 
-export function dedupeTransactions(incoming = [], existing = []) {
-  const makeKey = (tx) => {
-    if (tx.fitid) return `fitid:${tx.fitid}`;
+export function dedupeTransactions(incoming = [], existing = [], opts = {}) {
+  const targetAccountId = opts && opts.accountId ? String(opts.accountId) : null;
+  const makeCompositeKey = (tx) => {
     const descNorm = String(tx.description || "").trim().toLowerCase().replace(/\s+/g, " ");
     const amtNorm = Number(tx.amount || 0).toFixed(2);
-    return `${tx.date}|${amtNorm}|${descNorm}`;
+    return `${String(tx.date || "").slice(0, 10)}|${amtNorm}|${descNorm}`;
   };
 
-  const seen = new Set((existing || []).map(makeKey));
+  const scopedExisting = (existing || []).filter((tx) => {
+    if (!targetAccountId || !tx?.account_id) return true;
+    return String(tx.account_id) === targetAccountId;
+  });
+
+  const existingFitids = new Set();
+  const existingCounts = new Map();
+  for (const tx of scopedExisting) {
+    if (tx?.fitid) {
+      existingFitids.add(String(tx.fitid));
+    }
+    const k = makeCompositeKey(tx);
+    existingCounts.set(k, (existingCounts.get(k) || 0) + 1);
+  }
+
+  const seenIncomingFitids = new Set();
   const unique = [];
   const duplicates = [];
 
   for (const tx of incoming || []) {
-    const k = makeKey(tx);
-    if (seen.has(k)) {
+    if (tx?.fitid) {
+      const fid = String(tx.fitid);
+      if (existingFitids.has(fid) || seenIncomingFitids.has(fid)) {
+        duplicates.push(tx);
+      } else {
+        seenIncomingFitids.add(fid);
+        unique.push(tx);
+      }
+      continue;
+    }
+
+    // Multiset por contador de ocorrências existentes: permite 2 compras legítimas idênticas
+    // no mesmo dia dentro do mesmo CSV (ex: 2 cafés de €1,20) sem auto-descartar a 2.ª.
+    const k = makeCompositeKey(tx);
+    const remaining = existingCounts.get(k) || 0;
+    if (remaining > 0) {
+      existingCounts.set(k, remaining - 1);
       duplicates.push(tx);
     } else {
-      seen.add(k);
       unique.push(tx);
     }
   }

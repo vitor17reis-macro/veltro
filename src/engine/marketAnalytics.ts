@@ -1,4 +1,95 @@
 // Motor de Análise Técnica e Quantitativa para o Radar de Mercado e Detalhe de Ativos
+import type { TaxLotPT, RealizedDisposalPT } from "./portfolioStore";
+
+function normalizeAssetClass(catOrClass?: string): "ETF" | "Acoes" | "Obrigacoes" | "Crypto" | "Liquidez" | "Outro" {
+  const s = String(catOrClass || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (s.includes("crypto") || s.includes("cripto") || s.includes("stablecoin")) return "Crypto";
+  if (s.includes("etf") || s.includes("indice")) return "ETF";
+  if (s.includes("acao") || s.includes("acoes") || s.includes("stock") || s.includes("equity")) return "Acoes";
+  if (s.includes("obrig") || s.includes("bond") || s.includes("certific") || s.includes("ppr")) return "Obrigacoes";
+  if (s.includes("cash") || s.includes("liquid") || s.includes("deposito")) return "Liquidez";
+  return "Outro";
+}
+
+function isCertificadoAforroOrCatE(classe?: string, nome?: string, ticker?: string): boolean {
+  const text = `${classe || ""} ${nome || ""} ${ticker || ""}`
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  return /certificado.*aforro|certificado.*tesouro|deposito.*prazo|cat\.?\s*e|juros/.test(text);
+}
+
+function addCalendarYearsUtc(isoDate: string, years: number): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoDate || ""));
+  if (!m) return null;
+  const y = Number(m[1]) + years;
+  const mo = Number(m[2]) - 1;
+  const d = Number(m[3]);
+  const dt = new Date(Date.UTC(y, mo, d));
+  if (dt.getUTCMonth() !== mo) return Date.UTC(y, mo + 1, 0);
+  return dt.getTime();
+}
+
+function buildFifoTaxLots(assets: any[], refDate: Date = new Date()): { openLots: TaxLotPT[]; realizedDisposals: RealizedDisposalPT[] } {
+  const openLots: TaxLotPT[] = [];
+  for (const a of assets || []) {
+    const classe = normalizeAssetClass(a.classe || a.categoria);
+    const txs = Array.isArray(a.transacoes) ? [...a.transacoes] : [];
+    const queue: Array<{ data: string; qty: number; preco: number }> = [];
+    txs
+      .sort((x, y) => String(x.data || x.date || "").localeCompare(String(y.data || y.date || "")))
+      .forEach((tx) => {
+        const tipo = String(tx.tipo || tx.type || "").toLowerCase();
+        const q = Number(tx.quantidade ?? tx.qty) || 0;
+        const pr = Number(tx.preco ?? tx.price) || 0;
+        if (q <= 0) return;
+        if (tipo === "compra" || tipo === "buy") {
+          queue.push({ data: String(tx.data || tx.date || "").slice(0, 10), qty: q, preco: pr });
+        } else if (tipo === "venda" || tipo === "sell") {
+          let rem = q;
+          while (rem > 1e-12 && queue.length > 0) {
+            const head = queue[0];
+            const take = Math.min(head.qty, rem);
+            head.qty -= take;
+            rem -= take;
+            if (head.qty <= 1e-12) queue.shift();
+          }
+        }
+      });
+    const precoActual = Number(a.precoActual) || 0;
+    for (let idx = 0; idx < queue.length; idx++) {
+      const lot = queue[idx];
+      if (lot.qty <= 1e-12) continue;
+      const dt = new Date(lot.data);
+      const diasDetidos = Number.isNaN(dt.getTime()) ? 0 : Math.max(0, Math.floor((refDate.getTime() - dt.getTime()) / 86400000));
+      const isento365d = classe === "Crypto" && diasDetidos >= 365;
+      const valorAtual = lot.qty * precoActual;
+      const custoBase = lot.qty * lot.preco;
+      const maisValiaLatente = valorAtual - custoBase;
+      const taxaIrsAplicavel = isento365d ? 0 : 0.28;
+      openLots.push({
+        id: `${a.ticker || a.id}_${idx}`,
+        assetId: String(a.id || a.ticker || idx),
+        ticker: String(a.ticker || ""),
+        nome: String(a.nome || a.ticker || ""),
+        classe,
+        dataCompra: lot.data,
+        quantidadeInicial: lot.qty,
+        quantidadeRemanescente: lot.qty,
+        precoUnitarioCompra: lot.preco,
+        custoBase,
+        valorAtual,
+        maisValiaLatente,
+        diasDetencao: diasDetidos,
+        isento365d,
+        taxaIrsAplicavel,
+        impostoEstimado: maisValiaLatente > 0 ? maisValiaLatente * taxaIrsAplicavel : 0,
+        regime: isento365d ? "Isento 365d" : "28%",
+      } as any);
+    }
+  }
+  return { openLots, realizedDisposals: [] };
+}
 
 export interface PricePoint {
   date?: string;
@@ -10,6 +101,10 @@ export interface MarketTx {
   type?: string;
   data?: string;
   date?: string;
+  quantidade?: number;
+  qty?: number;
+  preco?: number;
+  price?: number;
 }
 
 export interface MarketPosition {
@@ -105,11 +200,32 @@ export function analyzePriceSeries(historico: PricePoint[] = []) {
     if (i > 0) dailyRets.push((prices[i] - prices[i - 1]) / prices[i - 1]);
   }
 
+  // Derivar frequência real (periodsPerYear) a partir do delta mediano entre timestamps
+  let periodsPerYear = 252;
+  const deltasMs: number[] = [];
+  for (let i = 1; i < valid.length; i++) {
+    const t0 = Date.parse(valid[i - 1].date);
+    const t1 = Date.parse(valid[i].date);
+    if (Number.isFinite(t0) && Number.isFinite(t1) && t1 > t0) {
+      deltasMs.push(t1 - t0);
+    }
+  }
+  if (deltasMs.length > 0) {
+    deltasMs.sort((a, b) => a - b);
+    const medMs = deltasMs[Math.floor(deltasMs.length / 2)];
+    const medHours = medMs / 3600000;
+    if (medHours <= 2) periodsPerYear = 365 * 24;
+    else if (medHours <= 8) periodsPerYear = Math.round((365 * 24) / Math.max(1, medHours));
+    else if (medHours <= 36) periodsPerYear = 252;
+    else if (medHours <= 200) periodsPerYear = 52;
+    else periodsPerYear = 12;
+  }
+
   const meanR = dailyRets.reduce((s, r) => s + r, 0) / Math.max(1, dailyRets.length);
   const variance = dailyRets.reduce((s, r) => s + Math.pow(r - meanR, 2), 0) / Math.max(1, dailyRets.length);
-  const dailyStd = Math.sqrt(variance);
-  const volAnnualPct = dailyStd * Math.sqrt(252) * 100;
-  const annRet = meanR * 252;
+  const periodStd = Math.sqrt(variance);
+  const volAnnualPct = periodStd * Math.sqrt(periodsPerYear) * 100;
+  const annRet = meanR * periodsPerYear;
   const sharpe = volAnnualPct > 0 ? (annRet - 0.03) / (volAnnualPct / 100) : 0;
 
   const sma20 = calcSMA(prices, Math.min(20, Math.max(5, Math.floor(prices.length / 3))));
@@ -224,17 +340,47 @@ export function calcReverseAverageDown(qtdAtual: number, pmAtual: number, precoA
   return { impossible: false, extraUnits, extraEur, newQtd: q + extraUnits };
 }
 
-// 3. Contador de Isenção Fiscal Crypto PT (365 dias)
-export function calcCryptoTaxExemption(transacoes: MarketTx[] = [], nowDate = new Date()) {
-  const buys = (transacoes || []).filter(t => (t.tipo || t.type) === "compra" || (t.tipo || t.type) === "buy");
-  if (!buys.length) return null;
+// 3. Contador de Isenção Fiscal Crypto PT (365 dias) — apenas sobre lotes FIFO abertos
+export function calcCryptoTaxExemption(transacoes: MarketTx[] = [], nowDate = new Date(), openLots?: TaxLotPT[]) {
   const nowMs = nowDate.getTime();
   const DAY_MS = 86400000;
+  let lotDates: string[] = [];
+
+  if (Array.isArray(openLots)) {
+    lotDates = openLots.filter(l => l.quantidadeRemanescente > 1e-9).map(l => l.dataCompra);
+  } else {
+    const sorted = [...(transacoes || [])].sort((a, b) =>
+      String(a.data || a.date || "").localeCompare(String(b.data || b.date || ""))
+    );
+    const queue: Array<{ data: string; q: number }> = [];
+    for (const tx of sorted) {
+      const tipo = String(tx.tipo || tx.type || "").toLowerCase();
+      const q = tx.quantidade != null ? Number(tx.quantidade) : 1;
+      const dt = String(tx.data || tx.date || "").slice(0, 10);
+      if (tipo === "compra" || tipo === "buy") {
+        if (q > 0 && dt) queue.push({ data: dt, q });
+      } else if (tipo === "venda" || tipo === "sell") {
+        let toSell = Math.max(0, q);
+        while (toSell > 1e-10 && queue.length > 0) {
+          if (queue[0].q <= toSell + 1e-10) {
+            toSell -= queue[0].q;
+            queue.shift();
+          } else {
+            queue[0].q -= toSell;
+            toSell = 0;
+          }
+        }
+      }
+    }
+    lotDates = queue.filter(l => l.q > 1e-9).map(l => l.data);
+  }
+
+  if (!lotDates.length) return null;
   let exemptLots = 0;
   let pendingLots = 0;
   let minDaysLeft = Infinity;
-  for (const b of buys) {
-    const d = new Date(b.data || b.date || "");
+  for (const dt of lotDates) {
+    const d = new Date(dt);
     if (isNaN(d.getTime())) continue;
     const daysHeld = Math.floor((nowMs - d.getTime()) / DAY_MS);
     if (daysHeld >= 365) {
@@ -298,9 +444,19 @@ export interface PortfolioHealthInput {
   precoActual?: number;
 }
 
+const BROAD_INDEX_ETF_RE = /^(VWCE|IWDA|SWDA|FWRA|ACWI|VT|SXR8|VUAA|CSPX|VOO|SPY|EUNL|ISAC|VTI|WEBN|SPYI)(\.|$)/i;
+const BROAD_INDEX_NAME_RE = /all[-\s]?world|msci\s*world|s&p\s*500|ftse\s*all|acwi|global\s*ucits/i;
+
+function isBroadIndexETF(ticker?: string, nome?: string, categoria?: string): boolean {
+  const cat = normalizeAssetClass(categoria);
+  if (cat !== "ETF") return false;
+  return BROAD_INDEX_ETF_RE.test(String(ticker || "").trim()) || BROAD_INDEX_NAME_RE.test(String(nome || ""));
+}
+
 export function analyzePortfolioHealth(
   posicoes: PortfolioHealthInput[] = [],
-  alvos: Record<string, number> = {}
+  alvos: Record<string, number> = {},
+  opts?: { capAtivoPct?: number; capCryptoPct?: number }
 ) {
   const valid = (posicoes || []).filter(p => Number(p.current) > 0);
   const totalCurrent = valid.reduce((s, p) => s + (Number(p.current) || 0), 0);
@@ -385,22 +541,32 @@ export function analyzePortfolioHealth(
     }
   }
 
-  // Score composto (0-100): diversificação + disciplina de alvos + risco satélite
-  let score = 100;
-  if (maxWeightPct > 50) score -= 22;
-  else if (maxWeightPct > 35) score -= 12;
-  else if (maxWeightPct > 25) score -= 5;
+  const capAtivoPct = Math.max(10, Math.min(100, Number(opts?.capAtivoPct) || 35));
+  const capCryptoPct = Math.max(0, Math.min(100, Number(opts?.capCryptoPct) || 25));
+  const topIsBroadEtf = isBroadIndexETF(weights[0].ticker, weights[0].nome, weights[0].categoria);
+  const nonBroadWeights = weights.filter(w => !isBroadIndexETF(w.ticker, w.nome, w.categoria));
+  const maxSingleNonEtfPct = nonBroadWeights.length > 0 ? nonBroadWeights[0].w * 100 : 0;
 
-  if (effectivePositions < 2) score -= 18;
-  else if (effectivePositions < 3.5) score -= 8;
+  // Score composto (0-100): diversificação + disciplina de alvos + risco satélite
+  // ETFs globais/índices amplos (ex: VWCE, IWDA, VUAA) são inerentemente diversificados e isentos de penalização single-stock
+  let score = 100;
+  const concPctToPenalize = topIsBroadEtf ? maxSingleNonEtfPct : maxWeightPct;
+  if (concPctToPenalize > Math.max(50, capAtivoPct + 15)) score -= 22;
+  else if (concPctToPenalize > capAtivoPct) score -= 12;
+  else if (concPctToPenalize > Math.min(25, capAtivoPct)) score -= 5;
+
+  if (!topIsBroadEtf) {
+    if (effectivePositions < 2) score -= 18;
+    else if (effectivePositions < 3.5) score -= 8;
+  }
 
   if (maxDriftPct > 20) score -= 18;
   else if (maxDriftPct > 10) score -= 10;
   else if (maxDriftPct > 5) score -= 4;
 
   const cryptoPct = ((byCat["Crypto"] || 0) / totalCurrent) * 100;
-  if (cryptoPct > 40) score -= 18;
-  else if (cryptoPct > 25) score -= 10;
+  if (cryptoPct > capCryptoPct + 15) score -= 18;
+  else if (cryptoPct > capCryptoPct) score -= 10;
 
   score = Math.max(15, Math.min(100, Math.round(score)));
   let grade = "Excelente";
@@ -409,14 +575,14 @@ export function analyzePortfolioHealth(
   else if (score < 85) grade = "Sólida";
 
   const actions: string[] = [];
-  if (maxWeightPct > 35) {
-    actions.push(`Concentração alta em ${maxWeightTicker} (${maxWeightPct.toFixed(1)}%): direciona novos aportes para ativos subponderados.`);
+  if (!topIsBroadEtf && maxWeightPct > capAtivoPct) {
+    actions.push(`Concentração alta em ${maxWeightTicker} (${maxWeightPct.toFixed(1)}% > teto ${capAtivoPct}%): direciona novos aportes para ativos subponderados.`);
   }
   if (maxDriftPct > 8 && maxDriftCat !== "—") {
     actions.push(`Desvio de ${maxDriftPct.toFixed(1)}pp na categoria ${maxDriftCat}: usa o Smart Rebalance por aporte para corrigir sem gerar IRS.`);
   }
-  if (cryptoPct > 25) {
-    actions.push(`Exposição a Crypto em ${cryptoPct.toFixed(1)}% (>25%): protege lucros em lotes com ≥ 365 dias (0% IRS em Portugal).`);
+  if (cryptoPct > capCryptoPct) {
+    actions.push(`Exposição a Crypto em ${cryptoPct.toFixed(1)}% (>${capCryptoPct}%): protege lucros em lotes com ≥ 365 dias (0% IRS em Portugal).`);
   }
   if (actions.length === 0) {
     actions.push("Carteira bem equilibrada: mantém a cadência de DCA mensal e revê os alvos semestralmente.");
@@ -443,77 +609,166 @@ export function analyzePortfolioHealth(
   };
 }
 
-export function calcTaxOpportunitiesPT(posicoes: PortfolioHealthInput[] = [], nowDate = new Date()) {
-  const nowMs = nowDate.getTime();
+export function calcTaxOpportunitiesPT(
+  posicoes: PortfolioHealthInput[] = [],
+  nowDate = new Date(),
+  opts?: { taxLots?: TaxLotPT[]; realizedDisposals?: RealizedDisposalPT[]; anoFiscal?: number }
+) {
   const DAY_MS = 86400000;
-  const harvesting: Array<{ ticker: string; nome: string; categoria: string; perdaLatente: number; poupancaIrs28: number }> = [];
+  const nowUtcMs = Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate());
+  const anoFiscal = opts?.anoFiscal ?? nowDate.getUTCFullYear();
+
+  let openLots: TaxLotPT[];
+  let realizedDisposals: RealizedDisposalPT[];
+  if (opts && Array.isArray(opts.taxLots)) {
+    openLots = opts.taxLots;
+    realizedDisposals = Array.isArray(opts.realizedDisposals) ? opts.realizedDisposals : [];
+  } else {
+    const normalized = (posicoes || []).filter(Boolean).map((p, i) => ({
+      id: p.ticker || `pos_${i}`,
+      ticker: p.ticker || "?",
+      nome: p.nome || p.ticker || "?",
+      categoria: p.categoria || "Outro",
+      classe: normalizeAssetClass(p.categoria),
+      moeda: "EUR",
+      isin: "",
+      geografia: "",
+      setor: "",
+      alvoPct: null,
+      tese: "",
+      quantidade: p.precoActual && p.precoActual > 0 ? (Number(p.current) || 0) / p.precoActual : 0,
+      precoMedio: p.precoActual && p.precoActual > 0 && Number(p.current) > 0
+        ? (Number(p.invested) || 0) / ((Number(p.current) || 0) / p.precoActual)
+        : 0,
+      precoActual: Number(p.precoActual) || 0,
+      transacoes: Array.isArray(p.transacoes) ? p.transacoes : [],
+    }));
+    const fifo = buildFifoTaxLots(normalized as any, nowDate);
+    openLots = fifo.openLots;
+    realizedDisposals = opts && Array.isArray(opts.realizedDisposals) ? opts.realizedDisposals : fifo.realizedDisposals;
+  }
+
+  // Ring-fencing (Art. 55.º, n.º 1, al. d) CIRS): perdas cripto só abatem mais-valias cripto tributáveis (<365d)
+  const realizedInYear = realizedDisposals.filter(d => d.anoFiscal === anoFiscal && !d.deferred && d.anexo === "G");
+  const realizedCryptoTaxableGains = Math.max(
+    0,
+    realizedInYear.filter(d => d.classe === "Crypto").reduce((s, d) => s + d.ganho, 0)
+  );
+  const realizedMobiliarioTaxableGains = Math.max(
+    0,
+    realizedInYear.filter(d => d.classe !== "Crypto").reduce((s, d) => s + d.ganho, 0)
+  );
+
+  // Agregar perdas elegíveis por ticker apenas a partir de lotes FIFO abertos
+  const lossByTicker = new Map<string, { ticker: string; nome: string; categoria: string; isCrypto: boolean; perdaLatente: number }>();
   const upcomingWindows: Array<{ ticker: string; nome: string; categoria: string; diasRestantes: number; marco: string; valorAtual: number }> = [];
 
-  for (const p of posicoes || []) {
-    if (!p || p.ticker === "USDC-EUR") continue;
-    const cur = Number(p.current) || 0;
-    const inv = Number(p.invested) || 0;
-    const pl = cur - inv;
-    const isCrypto = String(p.categoria || "").toLowerCase() === "crypto";
+  for (const lot of openLots) {
+    if (!lot || lot.quantidadeRemanescente <= 1e-9) continue;
+    const isCrypto = lot.classe === "Crypto";
 
-    if (pl < -25) {
-      harvesting.push({
-        ticker: p.ticker || "?",
-        nome: p.nome || p.ticker || "?",
-        categoria: p.categoria || "Outro",
-        perdaLatente: Math.abs(pl),
-        poupancaIrs28: Math.abs(pl) * 0.28,
-      });
+    // Excluir lotes cripto com ≥ 365 dias (isentos pelo Art. 10.º n.º 22: perdas não dedutíveis)
+    const eligibleForHarvest = !(isCrypto && lot.diasDetencao >= 365) && !isCertificadoAforroOrCatE(lot.classe, lot.nome, lot.ticker);
+    if (eligibleForHarvest && lot.maisValiaLatente < 0) {
+      const prev = lossByTicker.get(lot.ticker) || {
+        ticker: lot.ticker,
+        nome: lot.nome,
+        categoria: lot.classe,
+        isCrypto,
+        perdaLatente: 0,
+      };
+      prev.perdaLatente += Math.abs(lot.maisValiaLatente);
+      lossByTicker.set(lot.ticker, prev);
     }
 
-    const prAct = Number(p.precoActual) || 0;
-    for (const tx of p.transacoes || []) {
-      const tipo = tx.tipo || tx.type;
-      if (tipo !== "compra" && tipo !== "buy") continue;
-      const d = new Date(tx.data || tx.date || "");
-      if (isNaN(d.getTime())) continue;
-      const dias = Math.floor((nowMs - d.getTime()) / DAY_MS);
-      const valAtual = (Number(tx.quantidade) || 0) * prAct;
-
-      if (isCrypto && dias >= 0 && dias < 365) {
-        const left = 365 - dias;
-        if (left <= 180) {
-          upcomingWindows.push({
-            ticker: p.ticker || "?",
-            nome: p.nome || p.ticker || "?",
-            categoria: "Crypto",
-            diasRestantes: left,
-            marco: "Isenção 0% IRS (365 dias)",
-            valorAtual: valAtual,
-          });
-        }
-      } else if (!isCrypto && dias >= 0) {
-        const milestones = [
-          { days: 731, label: "Lei 31/2024 · 25,2% (>2 anos)" },
-          { days: 1826, label: "Lei 31/2024 · 22,4% (≥5 anos)" },
-          { days: 2922, label: "Lei 31/2024 · 19,6% (≥8 anos)" },
-        ];
-        const nextM = milestones.find(m => dias < m.days && m.days - dias <= 180);
-        if (nextM) {
-          upcomingWindows.push({
-            ticker: p.ticker || "?",
-            nome: p.nome || p.ticker || "?",
-            categoria: p.categoria || "ETF/Ação",
-            diasRestantes: nextM.days - dias,
-            marco: nextM.label,
-            valorAtual: valAtual,
-          });
-        }
+    // Próximas janelas fiscais (≤ 180 dias) apenas sobre lotes abertos e com contagem data-a-data
+    if (isCrypto && lot.diasDetencao >= 0 && lot.diasDetencao < 365) {
+      const left = 365 - lot.diasDetencao;
+      if (left <= 180) {
+        upcomingWindows.push({
+          ticker: lot.ticker,
+          nome: lot.nome,
+          categoria: "Crypto",
+          diasRestantes: left,
+          marco: "Isenção 0% IRS (365 dias)",
+          valorAtual: lot.valorAtual,
+        });
+      }
+    } else if (!isCrypto && !isCertificadoAforroOrCatE(lot.classe, lot.nome, lot.ticker) && lot.dataCompra) {
+      const m2 = addCalendarYearsUtc(lot.dataCompra, 2);
+      const m5 = addCalendarYearsUtc(lot.dataCompra, 5);
+      const m8 = addCalendarYearsUtc(lot.dataCompra, 8);
+      const milestones = [
+        // >2 anos exige 2 anos + 1 dia data-a-data
+        ...(m2 != null ? [{ targetMs: m2 + DAY_MS, label: "Lei 31/2024 · 25,2% (>2 anos)" }] : []),
+        ...(m5 != null ? [{ targetMs: m5, label: "Lei 31/2024 · 22,4% (≥5 anos)" }] : []),
+        ...(m8 != null ? [{ targetMs: m8, label: "Lei 31/2024 · 19,6% (≥8 anos)" }] : []),
+      ];
+      const nextM = milestones.find(m => {
+        const diffDays = Math.ceil((m.targetMs - nowUtcMs) / DAY_MS);
+        return diffDays > 0 && diffDays <= 180;
+      });
+      if (nextM) {
+        upcomingWindows.push({
+          ticker: lot.ticker,
+          nome: lot.nome,
+          categoria: lot.classe || "ETF/Ação",
+          diasRestantes: Math.ceil((nextM.targetMs - nowUtcMs) / DAY_MS),
+          marco: nextM.label,
+          valorAtual: lot.valorAtual,
+        });
       }
     }
   }
 
-  harvesting.sort((a, b) => b.perdaLatente - a.perdaLatente);
+  let remCryptoGains = realizedCryptoTaxableGains;
+  let remMobGains = realizedMobiliarioTaxableGains;
+  const harvesting: Array<{
+    ticker: string;
+    nome: string;
+    categoria: string;
+    bolsaFiscal: "Crypto" | "Mobiliário";
+    perdaLatente: number;
+    perdaCompensavelImediata: number;
+    poupancaIrs28: number;
+    poupancaReporte5Anos: number;
+  }> = [];
+
+  const sortedLosses = [...lossByTicker.values()]
+    .filter(x => x.perdaLatente > 25)
+    .sort((a, b) => b.perdaLatente - a.perdaLatente);
+
+  for (const item of sortedLosses) {
+    const availGains = item.isCrypto ? remCryptoGains : remMobGains;
+    const immediateOffsetLoss = Math.min(item.perdaLatente, availGains);
+    if (item.isCrypto) remCryptoGains = Math.max(0, remCryptoGains - immediateOffsetLoss);
+    else remMobGains = Math.max(0, remMobGains - immediateOffsetLoss);
+    const carryLoss = Math.max(0, item.perdaLatente - immediateOffsetLoss);
+    harvesting.push({
+      ticker: item.ticker,
+      nome: item.nome,
+      categoria: item.categoria,
+      bolsaFiscal: item.isCrypto ? "Crypto" : "Mobiliário",
+      perdaLatente: Number(item.perdaLatente.toFixed(2)),
+      perdaCompensavelImediata: Number(immediateOffsetLoss.toFixed(2)),
+      poupancaIrs28: Number((immediateOffsetLoss * 0.28).toFixed(2)),
+      poupancaReporte5Anos: Number((carryLoss * 0.28).toFixed(2)),
+    });
+  }
+
   upcomingWindows.sort((a, b) => a.diasRestantes - b.diasRestantes);
+  const totalHarvestableLoss = Number(harvesting.reduce((s, h) => s + h.perdaLatente, 0).toFixed(2));
+  const totalPotentialTaxOffset = Number(harvesting.reduce((s, h) => s + h.poupancaIrs28, 0).toFixed(2));
+  const totalCarryforwardLoss = Number(harvesting.reduce((s, h) => s + Math.max(0, h.perdaLatente - h.perdaCompensavelImediata), 0).toFixed(2));
+
   return {
     harvesting: harvesting.slice(0, 5),
     upcomingWindows: upcomingWindows.slice(0, 5),
-    totalHarvestableLoss: harvesting.reduce((s, h) => s + h.perdaLatente, 0),
-    totalPotentialTaxOffset: harvesting.reduce((s, h) => s + h.poupancaIrs28, 0),
+    totalHarvestableLoss,
+    totalPotentialTaxOffset,
+    totalCarryforwardLoss,
+    realizedCryptoTaxableGains: Number(realizedCryptoTaxableGains.toFixed(2)),
+    realizedMobiliarioTaxableGains: Number(realizedMobiliarioTaxableGains.toFixed(2)),
+    avisoEnglobamento: "Ring-fencing (Art. 55.º, n.º 1, al. d) CIRS): menos-valias de criptoativos só abatem mais-valias de criptoativos (<365d). O reporte de perdas remanescentes nos 5 anos seguintes exige opção pelo englobamento obrigatório.",
   };
 }

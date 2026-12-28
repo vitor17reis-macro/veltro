@@ -96,8 +96,10 @@ test("dedupeTransactions deteta duplicados por FITID e por chave composta data+v
     { date: "2026-12-18", description: "Farmácia", amount: -14.2 },
     { date: "2026-12-18", description: "Farmácia", amount: -14.2 },
   ];
+  // Compras legítimas idênticas no mesmo dia dentro do mesmo CSV (2x Farmácia) NÃO são auto-deduplicadas
   const { unique, duplicates } = dedupeTransactions(incoming, existing);
-  assert.equal(unique.length, 1);
+  assert.equal(unique.length, 2);
   assert.equal(unique[0].description, "Farmácia");
-  assert.equal(duplicates.length, 3);
+  assert.equal(unique[1].description, "Farmácia");
+  assert.equal(duplicates.length, 2);
 });

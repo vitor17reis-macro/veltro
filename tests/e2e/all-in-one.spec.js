@@ -105,6 +105,21 @@ test("Suíte E2E unificada: 1 janela Electron, cobertura estrita aba por aba", a
     // ── 7. CONFIGURAÇÕES & SEGURANÇA (#/configuracoes + LockScreen) ──────────
     await runConfiguracoesSuite(win, checkRoute);
 
+    // ── 7b. RELATÓRIO PDF (#/relatorio) — Reconciliação estrita com Home & Monte Carlo ──
+    await win.evaluate(() => { window.location.hash = "#/"; });
+    await win.waitForTimeout(300);
+    const homeBody = await win.locator("body").innerText();
+    await win.evaluate(() => { window.location.hash = "#/relatorio"; });
+    await win.waitForTimeout(450);
+    await checkRoute("Relatório PDF (#/relatorio)");
+    const relBody = await win.locator("body").innerText();
+    expect(relBody).not.toContain("Sem dados suficientes");
+    expect(relBody).not.toContain("Taxa de Poupança: 100,0%");
+    const homeNwMatch = homeBody.match(/Patrim[oó]nio L[ií]quido[^€\n]*([\d.\s]+,\d{2}\s*€|€\s*[\d.\s]+,\d{2})/i);
+    if (homeNwMatch && homeNwMatch[1]) {
+      expect(relBody).toContain(homeNwMatch[1].trim());
+    }
+
     await win.evaluate(() => { window.location.hash = "#/"; });
     await win.waitForTimeout(250);
 

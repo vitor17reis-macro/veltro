@@ -130,8 +130,12 @@ export default function Portfolio() {
   );
 
   const taxOpps = useMemo(
-    () => calcTaxOpportunitiesPT(posicoes),
-    [posicoes]
+    () => calcTaxOpportunitiesPT(posicoes, new Date(), {
+      taxLots: storeV2.taxLots,
+      realizedDisposals: storeV2.realizedDisposals,
+      anoFiscal,
+    }),
+    [posicoes, storeV2.taxLots, storeV2.realizedDisposals, anoFiscal]
   );
 
   const categorias = useMemo(() => {
@@ -1407,8 +1411,12 @@ export default function Portfolio() {
       {vista === "irs" && (() => {
         const anos = [...new Set(portfolio_posicoes.flatMap(p => (p.transacoes || []).map(t => Number((t.data || "").slice(0, 4))).filter(Boolean)))].sort((a, b) => b - a);
         if (!anos.includes(new Date().getFullYear())) anos.unshift(new Date().getFullYear());
-        const linhas = calcMaisValiasRealizadas(portfolio_posicoes, anoFiscal);
-        const saldoRealizado = linhas.reduce((s, l) => s + l.ganho, 0);
+        const disposalsAno = (storeV2.realizedDisposals || []).filter(d => d.anoFiscal === anoFiscal && !d.deferred);
+        const linhasAnexoG = disposalsAno.filter(d => d.anexo === "G");
+        const linhasAnexoG1 = disposalsAno.filter(d => d.anexo === "G1");
+        const saldoRealizadoG = linhasAnexoG.reduce((s, l) => s + l.ganho, 0);
+        const saldoRealizadoG1 = linhasAnexoG1.reduce((s, l) => s + l.ganho, 0);
+        const saldoRealizado = saldoRealizadoG;
         const impostoLatenteTotal = storeV2.taxLots.reduce((s, l) => s + (l.impostoEstimado || 0), 0);
         const lotesIsentosCrypto = storeV2.taxLots.filter(l => l.isento365d);
         const ganhoIsentoCrypto = lotesIsentosCrypto.reduce((s, l) => s + Math.max(0, l.maisValiaLatente), 0);
@@ -1443,7 +1451,7 @@ export default function Portfolio() {
             {/* Executive 4-KPI Tax Strip */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
               {[
-                { label: `Saldo Realizado (${anoFiscal})`, value: `${saldoRealizado >= 0 ? "+" : ""}${formatEur(saldoRealizado)}`, color: saldoRealizado >= 0 ? T.green : T.rose, sub: `${linhas.length} alienações no ano` },
+                { label: `Saldo Tributável Anexo G (${anoFiscal})`, value: `${saldoRealizado >= 0 ? "+" : ""}${formatEur(saldoRealizado)}`, color: saldoRealizado >= 0 ? T.green : T.rose, sub: `${linhasAnexoG.length} Anexo G · ${linhasAnexoG1.length} Anexo G1 (isento)` },
                 { label: "Imposto Latente (FIFO)", value: formatEur(impostoLatenteTotal), color: T.amber, sub: `${storeV2.taxLots.length} lotes abertos avaliados` },
                 { label: "Crypto Isento (0% ≥365d)", value: formatEur(ganhoIsentoCrypto), color: T.green, sub: `${lotesIsentosCrypto.length} lotes elegíveis` },
                 { label: "Poupança Tax-Loss Harvesting", value: formatEur(taxOpps.totalPotentialTaxOffset || 0), color: T.cyan, sub: `${taxOpps.harvesting.length} posições em menos-valia` },
@@ -1474,10 +1482,17 @@ export default function Portfolio() {
                         </div>
                         <div style={{ textAlign: "right" }}>
                           <div className="v-num money-blur" style={{ fontSize: 12, fontWeight: 800, color: T.green }}>+{formatEur((h.poupancaIrs28 || 0))}</div>
-                          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>Poupança IRS</div>
+                          <div style={{ fontSize: 9, color: T.textMuted, textTransform: "uppercase" }}>
+                            {h.bolsaFiscal} · {h.poupancaIrs28 > 0 ? "Abate imediato" : "Reporte 5a (englob.)"}
+                          </div>
                         </div>
                       </div>
                     ))}
+                  </div>
+                )}
+                {taxOpps.avisoEnglobamento && (
+                  <div style={{ fontSize: 10, color: T.textMuted, marginTop: 10, lineHeight: 1.45 }}>
+                    {taxOpps.avisoEnglobamento}
                   </div>
                 )}
               </div>
@@ -1559,29 +1574,65 @@ export default function Portfolio() {
               )}
             </div>
 
-            {/* Vendas Realizadas no Ano (Anexo G) */}
+            {/* Vendas Realizadas no Ano — Anexo G (Tributável FIFO) */}
             <div style={{ ...cardSurfaceStyle, padding: "20px 24px" }}>
               <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.text, marginBottom: 12 }}>
-                Alienações Realizadas em {anoFiscal} (Anexo G)
+                Alienações Tributáveis em {anoFiscal} — Anexo G (FIFO · Art. 43.º CIRS)
               </div>
-              {linhas.length === 0 ? (
-                <div style={{ fontSize: 12, color: T.textSub }}>Sem vendas registadas no ano fiscal {anoFiscal}.</div>
+              {linhasAnexoG.length === 0 ? (
+                <div style={{ fontSize: 12, color: T.textSub }}>Sem alienações tributáveis (Anexo G) no ano fiscal {anoFiscal}.</div>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                  {linhas.map((l, idx) => (
-                    <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: T.bgElevated, border: `1px solid ${T.border}`, borderRadius: 10, flexWrap: "wrap", gap: 8 }}>
+                  {linhasAnexoG.map((l) => (
+                    <div key={l.disposalId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: T.bgElevated, border: `1px solid ${T.border}`, borderRadius: 10, flexWrap: "wrap", gap: 8 }}>
                       <div>
                         <span style={{ fontSize: 12, fontWeight: 700, color: T.text }}>{l.nome}</span>
-                        <span style={{ fontSize: 11, color: T.textMuted, marginLeft: 8 }}>{l.data} · Qtd {l.quantidade}</span>
+                        <span style={{ fontSize: 11, color: T.textMuted, marginLeft: 8 }}>
+                          Compra {l.dataCompra} → Venda {l.dataVenda} · Qtd {Number(l.quantidade).toLocaleString("pt-PT", { maximumFractionDigits: 6 })} · {l.regimeLabel}
+                        </span>
                       </div>
-                      <div className="v-num money-blur" style={{ fontSize: 12, fontWeight: 800, color: l.ganho >= 0 ? T.green : T.rose }}>
-                        {l.ganho >= 0 ? "+" : ""}{formatEur(l.ganho)}
+                      <div style={{ textAlign: "right" }}>
+                        <div className="v-num money-blur" style={{ fontSize: 12, fontWeight: 800, color: l.ganho >= 0 ? T.green : T.rose }}>
+                          {l.ganho >= 0 ? "+" : ""}{formatEur(l.ganho)}
+                        </div>
+                        {l.impostoEstimado > 0 && (
+                          <div className="v-num money-blur" style={{ fontSize: 10, color: T.amber }}>
+                            IRS est.: {formatEur(l.impostoEstimado)}
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
                 </div>
               )}
             </div>
+
+            {/* Vendas Realizadas no Ano — Anexo G1 (Cripto ≥ 365d Isento) */}
+            {linhasAnexoG1.length > 0 && (
+              <div style={{ ...cardSurfaceStyle, padding: "20px 24px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.green }}>
+                    Alienações Isentas em {anoFiscal} — Anexo G1 (Cripto ≥ 365d · Art. 10.º n.º 22 CIRS)
+                  </div>
+                  <Badge color={T.green} filled>Total: {saldoRealizadoG1 >= 0 ? "+" : ""}{formatEur(saldoRealizadoG1)}</Badge>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  {linhasAnexoG1.map((l) => (
+                    <div key={l.disposalId} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: T.bgElevated, border: `1px solid ${T.border}`, borderRadius: 10, flexWrap: "wrap", gap: 8 }}>
+                      <div>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: T.text }}>{l.nome}</span>
+                        <span style={{ fontSize: 11, color: T.textMuted, marginLeft: 8 }}>
+                          Compra {l.dataCompra} → Venda {l.dataVenda} ({l.diasDetencao}d) · Qtd {Number(l.quantidade).toLocaleString("pt-PT", { maximumFractionDigits: 6 })}
+                        </span>
+                      </div>
+                      <div className="v-num money-blur" style={{ fontSize: 12, fontWeight: 800, color: T.green }}>
+                        {l.ganho >= 0 ? "+" : ""}{formatEur(l.ganho)} · 0% IRS
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Guia Legal Colapsável */}
             <div style={{ ...cardSurfaceStyle, padding: "14px 20px" }}>

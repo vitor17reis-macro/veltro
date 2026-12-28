@@ -4,12 +4,17 @@ function sqlStr(val) {
 }
 
 function mapCategoryToTrackerBucket(catName = '') {
-  const n = String(catName || '').trim().toLowerCase();
-  if (n === 'habitação' || n === 'habitacao' || n === 'renda') return 'd_renda';
-  if (n === 'alimentação' || n === 'alimentacao') return 'd_alimentacao';
-  if (n === 'transportes' || n === 'transporte' || n === 'carro') return 'd_transporte';
-  if (n === 'saúde' || n === 'saude' || n === 'seguros') return 'd_saude';
-  if (n === 'lazer') return 'd_lazer';
+  const n = String(catName || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  if (!n) return 'd_outros';
+  if (/habitac|renda|aluguer|hipotec|condomini|contas|agua|eletric|\bluz\b|\bgas\b|internet|telecom|energia/.test(n)) return 'd_renda';
+  if (/alimentac|supermercad|mercearia|comida|refeic|padaria|talho|continente|pingo doce|lidl|mercadona|aldi|auchan/.test(n)) return 'd_alimentacao';
+  if (/transport|carro|combustiv|gasolin|gasoleo|portag|estacion|oficina|mecan|passe|metro|uber|bolt|veicul/.test(n)) return 'd_transporte';
+  if (/saude|segur|ginasio|farmaci|medic|dentist|clinic|hospital|bem.?estar|fitness/.test(n)) return 'd_saude';
+  if (/lazer|restaur|cafe|\bbar\b|cinema|viage|ferias|entreten|subscric|streaming|netflix|spotify|jogos|hobby|cultura|desporto/.test(n)) return 'd_lazer';
   return 'd_outros';
 }
 

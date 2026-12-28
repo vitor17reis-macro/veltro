@@ -35,11 +35,12 @@ export default function ImportStatementModal({
   showToast,
 }) {
   const [importing, setImporting] = useState(false);
-  const containerRef = useModalA11y(open, onClose, { disabled: importing });
+  const { dialogProps } = useModalA11y(open, onClose, { disabled: importing });
   const fileInputRef = useRef(null);
 
   const [fileName, setFileName] = useState("");
   const [accountId, setAccountId] = useState("");
+  const [parsedRaw, setParsedRaw] = useState([]);
   const [rows, setRows] = useState([]);
   const [parseError, setParseError] = useState("");
 
@@ -48,6 +49,7 @@ export default function ImportStatementModal({
       setAccountId((prev) => prev || accounts[0]?.id || "");
     } else {
       setFileName("");
+      setParsedRaw([]);
       setRows([]);
       setParseError("");
       setImporting(false);
@@ -63,10 +65,49 @@ export default function ImportStatementModal({
           date: (t.date || "").slice(0, 10),
           description: t.description || "",
           amount: Math.round(signed * 100) / 100,
+          account_id: t.account_id || null,
+          fitid: t.fitid || undefined,
         };
       }),
     [existingTransactions],
   );
+
+  // Recalcula deduplicação sempre que os movimentos lidos ou a conta de destino mudam
+  useEffect(() => {
+    if (!parsedRaw.length) {
+      setRows([]);
+      return;
+    }
+    const { duplicates } = dedupeTransactions(parsedRaw, existingNormalized, { accountId });
+    const dupSet = new Set(duplicates);
+    const prepared = parsedRaw.map((tx, idx) => {
+      const isDuplicate = dupSet.has(tx);
+      const txType = tx.amount < 0 ? "expense" : "income";
+      const matchedCat = matchRuleCategory(tx.description, rules);
+      return {
+        _id: `${idx}-${tx.date}-${tx.amount}`,
+        date: tx.date,
+        description: tx.description,
+        amount: tx.amount,
+        type: txType,
+        categoryId: matchedCat,
+        toAccountId: "",
+        fitid: tx.fitid || null,
+        isDuplicate,
+        selected: !isDuplicate,
+        source: tx.source,
+      };
+    });
+    setRows(prepared);
+  }, [parsedRaw, existingNormalized, accountId, rules]);
+
+  const decodeStatementBuffer = (buffer) => {
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+    } catch {
+      return new TextDecoder("windows-1252").decode(buffer);
+    }
+  };
 
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
@@ -74,7 +115,9 @@ export default function ImportStatementModal({
     setParseError("");
     setFileName(file.name);
     try {
-      const text = await file.text();
+      const text = typeof file.arrayBuffer === "function"
+        ? decodeStatementBuffer(await file.arrayBuffer())
+        : await file.text();
       const lowerName = file.name.toLowerCase();
       const isOfx =
         lowerName.endsWith(".ofx") ||
@@ -83,6 +126,7 @@ export default function ImportStatementModal({
       const parsed = isOfx ? parseOfxStatement(text) : parseCsvStatement(text);
 
       if (!parsed.length) {
+        setParsedRaw([]);
         setRows([]);
         setParseError(
           "Não foi possível extrair movimentos deste ficheiro. Confirma o cabeçalho (Data;Descrição;Valor) ou formato OFX.",
@@ -90,28 +134,9 @@ export default function ImportStatementModal({
         return;
       }
 
-      const { unique, duplicates } = dedupeTransactions(parsed, existingNormalized);
-      const dupSet = new Set(duplicates);
-
-      const prepared = parsed.map((tx, idx) => {
-        const isDuplicate = dupSet.has(tx);
-        const txType = tx.amount < 0 ? "expense" : "income";
-        const matchedCat = matchRuleCategory(tx.description, rules);
-        return {
-          _id: `${idx}-${tx.date}-${tx.amount}`,
-          date: tx.date,
-          description: tx.description,
-          amount: tx.amount,
-          type: txType,
-          categoryId: matchedCat,
-          isDuplicate,
-          selected: !isDuplicate,
-          source: tx.source,
-        };
-      });
-
-      setRows(prepared);
+      setParsedRaw(parsed);
     } catch (err) {
+      setParsedRaw([]);
       setRows([]);
       setParseError("Erro ao ler o ficheiro: " + (err?.message || "falha inesperada"));
     }
@@ -133,6 +158,27 @@ export default function ImportStatementModal({
     );
   };
 
+  const setRowType = (id, nextType) => {
+    setRows((prev) =>
+      prev.map((r) =>
+        r._id === id
+          ? {
+              ...r,
+              type: nextType,
+              categoryId: nextType === "transfer" ? "" : r.categoryId,
+              toAccountId: nextType === "transfer" || nextType === "savings" ? r.toAccountId : "",
+            }
+          : r,
+      ),
+    );
+  };
+
+  const setRowToAccount = (id, toAccId) => {
+    setRows((prev) =>
+      prev.map((r) => (r._id === id ? { ...r, toAccountId: toAccId } : r)),
+    );
+  };
+
   const toggleSelectAllNonDuplicates = () => {
     const allNonDupSelected = rows
       .filter((r) => !r.isDuplicate)
@@ -151,21 +197,31 @@ export default function ImportStatementModal({
       return;
     }
     setImporting(true);
-    let okCount = 0;
-    let errCount = 0;
     try {
-      for (const r of selectedRows) {
-        const res = await window.electronAPI?.cashboardAddTx({
-          type: r.type,
-          amount: Math.abs(r.amount),
-          description: r.description,
-          date: r.date,
-          category: r.categoryId || null,
-          account_id: accountId,
-          notes: `Importado (${(r.source || "csv").toUpperCase()})`,
-        });
-        if (res?.ok) okCount++;
-        else errCount++;
+      const payload = selectedRows.map((r) => ({
+        type: r.type,
+        amount: Math.abs(r.amount),
+        description: r.description,
+        date: r.date,
+        category: r.categoryId || null,
+        account_id: accountId,
+        to_account_id: r.toAccountId || null,
+        fitid: r.fitid || null,
+        notes: `Importado (${(r.source || "csv").toUpperCase()})`,
+      }));
+
+      let okCount = 0;
+      let errCount = 0;
+      if (typeof window.electronAPI?.cashboardAddTxBatch === "function") {
+        const res = await window.electronAPI.cashboardAddTxBatch(payload);
+        if (res?.ok) okCount = res.count ?? payload.length;
+        else errCount = payload.length;
+      } else {
+        for (const item of payload) {
+          const res = await window.electronAPI?.cashboardAddTx(item);
+          if (res?.ok) okCount++;
+          else errCount++;
+        }
       }
 
       if (okCount > 0) {
@@ -191,9 +247,6 @@ export default function ImportStatementModal({
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Importar Extrato CSV ou OFX"
       onClick={(e) => {
         if (e.target === e.currentTarget && !importing) onClose?.();
       }}
@@ -210,10 +263,10 @@ export default function ImportStatementModal({
       }}
     >
       <div
-        ref={containerRef}
-        tabIndex={-1}
+        {...dialogProps}
+        aria-label="Importar Extrato CSV ou OFX"
         style={{
-          width: "min(920px, 96vw)",
+          width: "min(1040px, 96vw)",
           maxHeight: "88vh",
           display: "flex",
           flexDirection: "column",
@@ -393,14 +446,16 @@ export default function ImportStatementModal({
           {rows.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {rows.map((r) => {
-                const typeCats = (categories || []).filter((c) => c.type === r.type);
+                const typeCats = (categories || []).filter((c) => !c.type || c.type === r.type);
+                const needsToAcc = r.type === "transfer" || r.type === "savings";
+                const otherAccounts = (accounts || []).filter((a) => a.id !== accountId);
                 return (
                   <div
                     key={r._id}
                     style={{
                       display: "grid",
-                      gridTemplateColumns: "28px 92px 1fr 105px 180px 84px",
-                      gap: 10,
+                      gridTemplateColumns: "28px 88px 1fr 98px 128px 170px 84px",
+                      gap: 8,
                       alignItems: "center",
                       padding: "8px 10px",
                       borderRadius: 10,
@@ -436,27 +491,51 @@ export default function ImportStatementModal({
                         fontSize: 12,
                         fontWeight: 800,
                         textAlign: "right",
-                        color: r.type === "income" ? T.green : T.rose,
+                        color: r.type === "income" ? T.green : r.type === "transfer" ? T.cyan : T.rose,
                       }}
                     >
-                      {r.type === "income" ? "+" : "-"}
+                      {r.type === "income" ? "+" : r.type === "transfer" ? "⇄" : "-"}
                       {ff(Math.abs(r.amount))}
                     </span>
                     <DarkDropdown
-                      value={r.categoryId}
-                      onChange={(val) => setRowCategory(r._id, val)}
+                      value={r.type}
+                      onChange={(val) => setRowType(r._id, val)}
                       options={[
-                        { value: "", label: "Sem categoria" },
-                        ...typeCats.map((c) => ({ value: c.id, label: c.name })),
+                        { value: "expense", label: "Despesa" },
+                        { value: "income", label: "Receita" },
+                        { value: "savings", label: "Poupança" },
+                        { value: "investment", label: "Investimento" },
+                        { value: "transfer", label: "Transferência" },
                       ]}
-                      placeholder="Categoria..."
+                      placeholder="Tipo..."
                     />
+                    {needsToAcc ? (
+                      <DarkDropdown
+                        value={r.toAccountId}
+                        onChange={(val) => setRowToAccount(r._id, val)}
+                        options={[
+                          { value: "", label: "Conta destino..." },
+                          ...otherAccounts.map((a) => ({ value: a.id, label: a.name })),
+                        ]}
+                        placeholder="Conta destino..."
+                      />
+                    ) : (
+                      <DarkDropdown
+                        value={r.categoryId}
+                        onChange={(val) => setRowCategory(r._id, val)}
+                        options={[
+                          { value: "", label: "Sem categoria" },
+                          ...typeCats.map((c) => ({ value: c.id, label: c.name })),
+                        ]}
+                        placeholder="Categoria..."
+                      />
+                    )}
                     <div style={{ textAlign: "right" }}>
                       {r.isDuplicate ? (
                         <Badge color={T.amber}>Duplicado</Badge>
                       ) : (
-                        <Badge color={r.type === "income" ? T.green : T.rose}>
-                          {r.type === "income" ? "Receita" : "Despesa"}
+                        <Badge color={r.type === "income" ? T.green : r.type === "transfer" ? T.cyan : T.rose}>
+                          {r.type === "income" ? "Receita" : r.type === "transfer" ? "Transf." : r.type === "savings" ? "Poupança" : r.type === "investment" ? "Invest." : "Despesa"}
                         </Badge>
                       )}
                     </div>

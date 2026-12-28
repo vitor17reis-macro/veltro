@@ -63,6 +63,7 @@ export interface CashboardTransaction {
   description?: string;
   notes?: string;
   tags?: string[] | string;
+  fitid?: string | null;
 }
 
 export interface CashboardSummary {
@@ -96,6 +97,7 @@ export interface ElectronAPI {
   saveData?: (data: VeltroAppData) => Promise<{ ok: boolean }>;
   cashboardLoad?: () => Promise<CashboardSummary>;
   cashboardAddTx?: (tx: CashboardTransaction) => Promise<{ ok: boolean; id?: string; error?: string }>;
+  cashboardAddTxBatch?: (txs: CashboardTransaction[]) => Promise<{ ok: boolean; count?: number; ids?: string[]; error?: string }>;
   cashboardUpdateTx?: (tx: CashboardTransaction) => Promise<{ ok: boolean; error?: string }>;
   cashboardDeleteTx?: (id: string) => Promise<{ ok: boolean; error?: string }>;
   cashboardUpdateBudget?: (payload: { id?: string; categoryId?: string; budget: number } | string, budget?: number) => Promise<{ ok: boolean; error?: string }>;

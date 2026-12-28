@@ -125,10 +125,21 @@ async function runMovimentosSuite(win, checkRoute) {
   await win.getByRole("button", { name: "Atualizar", exact: true }).first().click();
   await win.waitForSelector("text=Conta E2E Editada", { timeout: 5000 });
 
-  await win.locator('div:has-text("Conta E2E Editada") button[title="Apagar conta"]').first().click();
+  // P1-04: Conta com transações associadas NÃO pode ser apagada
+  await win.getByRole("button", { name: "Apagar conta Conta E2E Editada", exact: true }).click();
   await win.locator('[data-testid="confirm-modal-submit"]').click();
   await win.waitForTimeout(350);
-  expect(await win.locator("text=Conta E2E Editada").count()).toBe(0);
+  expect(await win.locator("text=Conta E2E Editada").count()).toBeGreaterThan(0);
+
+  // Criar e apagar uma conta vazia (sem transações) deve funcionar
+  await win.locator('input[placeholder="Nome da conta"]').fill("Conta Vazia E2E");
+  await win.locator('input[placeholder="Saldo (€)"]').fill("0");
+  await win.getByRole("button", { name: "Criar", exact: true }).first().click();
+  await win.waitForSelector("text=Conta Vazia E2E", { timeout: 5000 });
+  await win.getByRole("button", { name: "Apagar conta Conta Vazia E2E", exact: true }).click();
+  await win.locator('[data-testid="confirm-modal-submit"]').click();
+  await win.waitForTimeout(350);
+  expect(await win.locator("text=Conta Vazia E2E").count()).toBe(0);
 
   // 9. Orçamentos, Análise & Stress
   await win.locator("text=/Orçamentos/i").first().click();
@@ -203,8 +214,8 @@ async function runMovimentosSuite(win, checkRoute) {
   });
   await expect(importDialog.locator("text=Continente E2E CSV").first()).toBeVisible({ timeout: 5000 });
   await expect(importDialog.locator("text=2 lidas")).toBeVisible({ timeout: 5000 });
-  await expect(importDialog.locator("text=1 novas")).toBeVisible({ timeout: 5000 });
-  await expect(importDialog.locator("text=1 duplicados")).toBeVisible({ timeout: 5000 });
+  await expect(importDialog.locator("text=2 novas")).toBeVisible({ timeout: 5000 });
+  await expect(importDialog.locator("text=/duplicados$/")).toHaveCount(0);
   await win.keyboard.press("Escape");
   await expect(importDialog).toBeHidden({ timeout: 5000 });
 }

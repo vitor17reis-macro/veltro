@@ -43,15 +43,14 @@ test("Configurações: auditoria E2E de abas, preferências e ausência de erros
 
     await checkPage("Configurações Inicial");
 
-    // Percorre os botões de aba em Configurações, se visíveis
-    const tabLabels = ["Segurança", "Parâmetros", "Aparência", "Dados", "Perfil"];
+    // Percorre obrigatoriamente todas as abas de Configurações (asserções estritas)
+    const tabLabels = ["Aparência", "Segurança", "Dados"];
     for (const lbl of tabLabels) {
       const el = win.locator(`button:has-text("${lbl}")`).first();
-      if (await el.count() > 0 && await el.isVisible()) {
-        await el.click();
-        await win.waitForTimeout(250);
-        await checkPage(`Aba ${lbl}`);
-      }
+      await el.waitFor({ state: "visible", timeout: 5000 });
+      await el.click();
+      await win.waitForTimeout(250);
+      await checkPage(`Aba ${lbl}`);
     }
 
     console.log("CONFIG FINDINGS:", findings.length ? findings : "NONE");

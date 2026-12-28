@@ -237,7 +237,7 @@ export function ModalForm({ ativo, prefil, onSave, onClose }) {
 }
 
 
-const EMPTY_TX = { tipo: "compra", quantidade: "", preco: "", data: new Date().toISOString().slice(0, 10), nota: "", destinoId: "", precoDestino: "" };
+const EMPTY_TX = { tipo: "compra", quantidade: "", preco: "", custos: "", data: new Date().toISOString().slice(0, 10), nota: "", destinoId: "", precoDestino: "" };
 
 export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, initialValorEur = null }) {
   const { T } = useApp();
@@ -294,23 +294,59 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
     setErro("");
     const id = `${ativo.id}_${Date.now()}`;
     const quantidade = Number(novaTx.quantidade), preco = Number(novaTx.preco);
+    const custos = Math.max(0, Number(novaTx.custos) || 0);
 
     if (isTroca) {
       const valor = quantidade * preco;
       const qtdDestino = valor / Number(novaTx.precoDestino);
-      // Convenção 2 (custo transportado): a compra de destino herda o custo médio
-      // do ativo de origem, não o valor de mercado — assim o total investido no
-      // portfólio não duplica numa troca. A quantidade continua calculada a
-      // valores de mercado (é a quantidade real de tokens recebidos).
-      const custoTotalTransportado = quantidade * (Number(ativo.precoMedio) || 0);
-      const custoTransportado = qtdDestino > 0 ? custoTotalTransportado / qtdDestino : 0;
-      setTransacoes(t => [...t, { id, tipo: "venda", quantidade, preco, data: novaTx.data, nota: `Troca por ${destino?.nome || ""}` }]);
-      setSwaps(s => [...s, {
-        destinoId: novaTx.destinoId,
-        transacao: { id: `${id}_dest`, tipo: "compra", quantidade: qtdDestino, preco: custoTransportado, data: novaTx.data, nota: `Troca de ${ativo.nome} (custo transportado)` },
-      }]);
+      const isOrigemCrypto = String(ativo.classe || ativo.categoria || "").toLowerCase() === "crypto" || String(ativo.categoria || "").toLowerCase() === "stablecoin";
+      const isDestinoCrypto = String(destino?.classe || destino?.categoria || "").toLowerCase() === "crypto" || String(destino?.categoria || "").toLowerCase() === "stablecoin";
+      const isCryptoToCrypto = isOrigemCrypto && isDestinoCrypto;
+
+      if (isCryptoToCrypto) {
+        // Art. 10.º, n.º 20 CIRS: diferimento fiscal apenas em permuta Cripto-para-Cripto com custo FIFO transportado
+        const sortedTxs = [...transacoes].sort((a, b) => String(a.data || "").localeCompare(String(b.data || "")));
+        const fifoQueue = [];
+        for (const tx of sortedTxs) {
+          const tp = String(tx.tipo || "").toLowerCase();
+          const tq = Number(tx.quantidade) || 0;
+          const tpr = Number(tx.preco) || 0;
+          const tc = Math.max(0, Number(tx.custos) || 0);
+          if (tp === "compra") fifoQueue.push({ qInit: tq, qRem: tq, preco: tpr, custos: tc });
+          else if (tp === "venda") {
+            let rem = tq;
+            while (rem > 1e-10 && fifoQueue.length > 0) {
+              if (fifoQueue[0].qRem <= rem + 1e-10) { rem -= fifoQueue[0].qRem; fifoQueue.shift(); }
+              else { fifoQueue[0].qRem -= rem; rem = 0; }
+            }
+          }
+        }
+        let remToTransport = quantidade;
+        let custoTotalTransportado = 0;
+        for (const lot of fifoQueue) {
+          if (remToTransport <= 1e-10) break;
+          const take = Math.min(lot.qRem, remToTransport);
+          const feeShare = lot.qInit > 0 ? lot.custos * (take / lot.qInit) : 0;
+          custoTotalTransportado += take * lot.preco + feeShare;
+          remToTransport -= take;
+        }
+        if (remToTransport > 1e-10) custoTotalTransportado += remToTransport * (Number(ativo.precoMedio) || 0);
+        const custoTransportado = qtdDestino > 0 ? custoTotalTransportado / qtdDestino : 0;
+        setTransacoes(t => [...t, { id, tipo: "venda", quantidade, preco, custos, data: novaTx.data, nota: `Troca por ${destino?.nome || ""}` }]);
+        setSwaps(s => [...s, {
+          destinoId: novaTx.destinoId,
+          transacao: { id: `${id}_dest`, tipo: "compra", quantidade: qtdDestino, preco: custoTransportado, custos: 0, data: novaTx.data, nota: `Troca de ${ativo.nome} (custo FIFO transportado)` },
+        }]);
+      } else {
+        // Troca envolvendo ETFs/Ações: alienação tributável normal (sem diferimento fiscal)
+        setTransacoes(t => [...t, { id, tipo: "venda", quantidade, preco, custos, data: novaTx.data, nota: `Alienação para ${destino?.nome || ""}` }]);
+        setSwaps(s => [...s, {
+          destinoId: novaTx.destinoId,
+          transacao: { id: `${id}_dest`, tipo: "compra", quantidade: qtdDestino, preco: Number(novaTx.precoDestino), custos: 0, data: novaTx.data, nota: `Aquisição com produto de ${ativo.nome}` },
+        }]);
+      }
     } else {
-      setTransacoes(t => [...t, { id, tipo: novaTx.tipo, quantidade, preco, data: novaTx.data, nota: novaTx.nota.trim() }]);
+      setTransacoes(t => [...t, { id, tipo: novaTx.tipo, quantidade, preco, custos, data: novaTx.data, nota: novaTx.nota.trim() }]);
     }
     setNovaTx(EMPTY_TX);
   };
@@ -430,6 +466,18 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
                     setNovaTx(f => ({ ...f, preco: val, quantidade: String(+(vNum / pNum).toFixed(8)) }));
                   }
                 }}
+                placeholder="0.00"
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label style={labelStyle}>Comissão (€)</label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={novaTx.custos}
+                onChange={e => setNovaTx(f => ({ ...f, custos: e.target.value }))}
                 placeholder="0.00"
                 style={inputStyle}
               />
