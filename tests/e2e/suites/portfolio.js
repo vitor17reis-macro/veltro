@@ -28,7 +28,7 @@ async function runPortfolioSuite(win, checkRoute) {
   await win.locator('input[placeholder="ex: IE00B5BMR087"]').fill("IE00E2ETEST1");
   await win.locator('textarea').fill("Tese E2E core longo prazo");
   await win.getByRole("button", { name: "Adicionar Ativo" }).click();
-  await win.waitForSelector("text=Ativo E2E", { timeout: 5000 });
+  await expect(win.getByText("Ativo E2E").first()).toBeVisible({ timeout: 10000 });
   await checkRoute("Portfólio (Ativo E2E criado com metadados v2)");
 
   // 1c. Editar Ativo E2E via DetalheAtivo → Editar (e confirmar ISIN + Tese no DetalheAtivo)
@@ -41,7 +41,7 @@ async function runPortfolioSuite(win, checkRoute) {
   await win.locator('input[placeholder="ex: Bitcoin"]').waitFor({ state: "visible", timeout: 5000 });
   await win.locator('input[placeholder="ex: Bitcoin"]').fill("Ativo E2E Editado");
   await win.getByRole("button", { name: "Guardar Alterações" }).click();
-  await win.waitForSelector("text=Ativo E2E Editado", { timeout: 5000 });
+  await expect(win.getByText("Ativo E2E Editado").first()).toBeVisible({ timeout: 10000 });
   await checkRoute("Portfólio (Ativo E2E Editado)");
 
   // 1d. Registar Compra + Venda + Ajuste em ModalTransacoes
@@ -55,7 +55,7 @@ async function runPortfolioSuite(win, checkRoute) {
   await txNums.nth(1).fill("50");
   await win.locator('input[placeholder="ex: DCA mensal"]').fill("Compra E2E");
   await win.getByRole("button", { name: "+ Adicionar Transação" }).click();
-  await win.waitForSelector("text=Compra E2E", { timeout: 5000 });
+  await expect(win.getByText("Compra E2E").first()).toBeVisible({ timeout: 10000 });
 
   await win.locator('div:has(> label:text-is("Tipo")) button').first().click();
   await win.locator('button:has-text("Venda")').last().click();
@@ -63,14 +63,14 @@ async function runPortfolioSuite(win, checkRoute) {
   await txNums.nth(1).fill("80");
   await win.locator('input[placeholder="ex: DCA mensal"]').fill("Venda E2E");
   await win.getByRole("button", { name: "+ Adicionar Transação" }).click();
-  await win.waitForSelector("text=Venda E2E", { timeout: 5000 });
+  await expect(win.getByText("Venda E2E").first()).toBeVisible({ timeout: 10000 });
 
   await win.locator('div:has(> label:text-is("Tipo")) button').first().click();
   await win.locator('button:has-text("Ajuste de quantidade")').last().click();
   await win.locator('input[type="number"]').first().fill("0.25");
   await win.locator('input[placeholder="ex: DCA mensal"]').fill("Ajuste E2E");
   await win.getByRole("button", { name: "+ Adicionar Transação" }).click();
-  await win.waitForSelector("text=Ajuste E2E", { timeout: 5000 });
+  await expect(win.getByText("Ajuste E2E").first()).toBeVisible({ timeout: 10000 });
 
   await win.getByRole("button", { name: "Guardar Transações" }).click();
   await win.getByRole("button", { name: "Guardar Transações" }).waitFor({ state: "hidden", timeout: 5000 });
@@ -80,7 +80,7 @@ async function runPortfolioSuite(win, checkRoute) {
   await win.getByText("Ativo E2E Editado", { exact: true }).first().click();
   await win.getByRole("button", { name: "DCA", exact: true }).waitFor({ state: "visible", timeout: 5000 });
   await win.getByRole("button", { name: "DCA", exact: true }).click();
-  await win.waitForSelector("text=Simulador de Compra & Preço Médio", { timeout: 5000 });
+  await expect(win.getByText("Simulador de Compra & Preço Médio").first()).toBeVisible({ timeout: 10000 });
   await win.getByRole("button", { name: "+€300", exact: true }).click();
   await win.waitForTimeout(150);
   await checkRoute("Portfólio (DCAModal +€300)");
@@ -99,7 +99,7 @@ async function runPortfolioSuite(win, checkRoute) {
   await estratTab.waitFor({ state: "visible", timeout: 5000 });
   await estratTab.click();
   await expect(win.getByText("Raio-X & Saúde Estrutural")).toBeVisible({ timeout: 10000 });
-  await win.waitForSelector("text=Stress Test de Cenários Extremos", { timeout: 5000 });
+  await expect(win.getByText("Stress Test de Cenários Extremos").first()).toBeVisible({ timeout: 10000 });
   await win.locator('button:has-text("Configurar Bandas")').click();
   const bandaInput = win.locator('div:has(> label:text-is("Banda ± (%)")) input').first();
   await bandaInput.waitFor({ state: "visible", timeout: 5000 });
@@ -107,7 +107,7 @@ async function runPortfolioSuite(win, checkRoute) {
   await win.getByRole("button", { name: "Guardar Estratégia" }).click();
   await expect(win.getByText("Rebalanceamento por Bandas (±7%)")).toBeVisible({ timeout: 10000 });
   await win.locator('button:has-text("Análise Quantitativa Avançada")').click();
-  await win.waitForSelector("text=Painel de Risco", { timeout: 5000 });
+  await expect(win.getByText("Painel de Risco").first()).toBeVisible({ timeout: 10000 });
   const quantText = await win.locator("body").innerText();
   expect(quantText).not.toMatch(/-\s*—/);
   expect(quantText).not.toMatch(/\bNaN\b/);
@@ -145,11 +145,11 @@ async function runPortfolioSuite(win, checkRoute) {
 
   // 7. Voltar a Posições e apagar Ativo E2E Editado via ModalConfirmar
   await win.locator('button:has-text("Posições")').first().click();
-  await win.waitForSelector("text=Ativo E2E Editado", { timeout: 5000 });
+  await expect(win.getByText("Ativo E2E Editado").first()).toBeVisible({ timeout: 10000 });
   await win.getByText("Ativo E2E Editado", { exact: true }).first().click();
   await win.getByRole("button", { name: "Remover", exact: true }).waitFor({ state: "visible", timeout: 5000 });
   await win.getByRole("button", { name: "Remover", exact: true }).click();
-  await win.waitForSelector("text=Remover Ativo", { timeout: 5000 });
+  await expect(win.getByText("Remover Ativo").first()).toBeVisible({ timeout: 10000 });
   await win.getByRole("button", { name: "Remover", exact: true }).last().click();
   await win.waitForTimeout(350);
   expect(await win.getByText("Ativo E2E Editado", { exact: true }).count()).toBe(0);

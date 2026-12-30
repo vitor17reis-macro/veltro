@@ -185,6 +185,7 @@ function createIsolatedEnv(prefix = "veltro-e2e-", overrides = {}) {
       HOME: tmpDir,
       VELTRO_USER_DATA_DIR: userDataDir,
       CASHBOARD_DB_PATH: cashboardDbPath,
+      CASHBOARD_ENC_PATH: `${cashboardDbPath}.enc`,
     },
     cleanup: () => fs.rmSync(tmpDir, { recursive: true, force: true }),
   };

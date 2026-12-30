@@ -171,6 +171,7 @@ export function loadElectronHarness({
       ...process.env,
       NODE_ENV: nodeEnv,
       CASHBOARD_DB_PATH: path.join(tmpDir, "cashboard.db"),
+      CASHBOARD_ENC_PATH: path.join(tmpDir, "cashboard.db.enc"),
     },
   };
   const quietConsole = {

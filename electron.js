@@ -11,13 +11,27 @@ if ((process.env.VELTRO_USER_DATA_DIR || app?.isPackaged) && !fs.existsSync(USER
 const DATA_PATH = path.join(USER_DATA_DIR, 'dados.json');
 
 function writeFileAtomicSync(targetPath, content) {
-  const tmpPath = targetPath + ".tmp";
-  if (Buffer.isBuffer(content)) {
-    fs.writeFileSync(tmpPath, content);
-  } else {
-    fs.writeFileSync(tmpPath, content, "utf8");
+  const tmpPath = `${targetPath}.tmp.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
+  try {
+    if (Buffer.isBuffer(content)) {
+      fs.writeFileSync(tmpPath, content, { mode: 0o600 });
+    } else {
+      fs.writeFileSync(tmpPath, content, { encoding: "utf8", mode: 0o600 });
+    }
+    if (process.platform !== "win32") {
+      fs.chmodSync(tmpPath, 0o600);
+    }
+    fs.renameSync(tmpPath, targetPath);
+  } catch (err) {
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch (cleanErr) {
+      if (cleanErr?.code !== "ENOENT") {
+        console.warn("[IO] Falha ao remover ficheiro temporário:", cleanErr.message);
+      }
+    }
+    throw err;
   }
-  fs.renameSync(tmpPath, targetPath);
 }
 
 

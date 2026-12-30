@@ -1,4 +1,36 @@
-Última atualização: 2026-12-30 (Release `v1.4.0` — Integridade QA `noUndef`, Estabilidade E2E, Desmonolitização `Planning`/`Tracker`, I/O Assíncrono & Idempotência `will-quit`)
+Última atualização: 2026-12-30 (Release `v1.5.0` — Hardening `0o600` + Limpeza `.tmp`, E2E Web-First em `portfolio.js`, Desmonolitização `PensoesPT`/`OnboardingTour` & Testes Comportamentais)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v1.5.0`, base `b364313`)
+
+## 1. FASE 1 — HARDENING `0o600` & ATOMICIDADE (`P2-01`)
+- **`electron/ipc/security.js` (`writeFileAtomicAsync`):** passa `{ mode: 0o600 }` em `fsp.writeFile` (UTF-8 e `Buffer`), aplica `await fsp.chmod(tmpPath, 0o600)` defensivamente em POSIX e envolve escrita + `fsp.rename(tmpPath, targetPath)` em `try/catch` que apaga `tmpPath` via `unlinkIfExistsAsync` antes de relançar o erro (zero `.tmp` órfão com dados sensíveis). Exporta `writeFileAtomicAsync` para testes comportamentais diretos.
+- **`electron.js` (`writeFileAtomicSync`):** gera `tmpPath` único (`pid` + timestamp + sufixo aleatório), aplica `{ mode: 0o600 }` + `fs.chmodSync(tmpPath, 0o600)` em POSIX e limpa `tmpPath` no `catch` (`fs.unlinkSync`, ignorando `ENOENT`) antes de relançar o erro.
+
+## 2. FASE 2 — ROBUSTEZ E2E (`P2-02`)
+- **`tests/e2e/suites/portfolio.js`:** migradas as 10 ocorrências restantes de `waitForSelector(..., { timeout: 5000 })` para asserções web-first `await expect(win.getByText(...).first()).toBeVisible({ timeout: 10000 })` (`0` `waitForSelector` em `portfolio.js` e `0` `isVisible()` em `tests/e2e/`).
+
+## 3. FASE 3 — DESMONOLITIZAÇÃO UI (`P3-01`) & VERSÃO
+- **`src/pages/PensoesPT.js` (`1.205 → 603` linhas, -50%):** extraído em 4 módulos coesos em `src/pages/pensoes/` (`pensoesHelpers.js`, `PensoesFireTab.js`, `PensoesBridgeTab.js`, `PensoesSegSocialTab.js`), preservando `<VeltroTabs>` imediatamente abaixo de `<PageHeader>`, todos os `.money-blur`, `InfoTip`, SSOT ligada a `O Meu Plano` e re-export de `calcAutoFireAge`.
+- **`src/layout/OnboardingTour.js` (`1.220 → 610` linhas, -50%):** extraído em 5 módulos coesos em `src/layout/onboarding/` (`onboardingConstants.js`, `OnboardingStep1Profile.js`, `OnboardingStep2Goals.js`, `OnboardingStep3Invest.js`, `OnboardingStep4Phases.js`), preservando integralmente o fluxo dos 4 passos e `tests/e2e/onboarding.spec.js`.
+- **`package.json`:** versão atualizada para `1.5.0`.
+- **Ficheiros `> 1.000` linhas (`src/` + `electron`):** reduzidos de **5 → 3** (`copilotExecutor.js`, `semanticEngine.js`, `components/ui/index.js`).
+
+## 4. FASE 4 — NOVOS TESTES COMPORTAMENTAIS (`tests/v150Behavioral.test.mjs`)
+- 3 novos testes 100% comportamentais (zero `.includes()` em código-fonte):
+  1. `writeFileAtomicAsync` aplica modo `0o600` (POSIX) em texto UTF-8 e `Buffer` em `os.tmpdir()`.
+  2. `writeFileAtomicAsync` limpa `tmpPath` quando `rename` falha (alvo diretório existente) sem deixar ficheiros `.tmp.` órfãos.
+  3. Regressão `security-enable-encryption` / `security-disable-encryption`: valida permissões `0o600` (POSIX) em `cashboard.db.enc`, `dados.json`, `.veltro-lockout.json`, `backups/dados_*.json` e no restauro `cashboard.db` / `dados.json`.
+
+## 5. MÉTRICAS ANTES / DEPOIS (`v1.4.0 b364313` → `v1.5.0`)
+- **Permissões `0o600` + limpeza `.tmp`:** `writeFileAtomicAsync` e `writeFileAtomicSync` endurecidos (antes: umask padrão / sem cleanup de `.tmp`).
+- **`*Sync(` (`electron.js` + `electron/`):** `49 → 51` (+2 defensivos em `writeFileAtomicSync`: `chmodSync` e `unlinkSync` em `catch`).
+- **`catch {}` silenciosos:** `14 → 14` (`electron`) / `21 → 21` (repo total).
+- **`!important` (`src/`):** `4 → 4` (`0` em `src/index.css`; apenas `@media print` em `Relatorio.js`).
+- **`sendSync`:** `0` | **`isVisible()` (`tests/e2e/`):** `0` | **`waitForSelector` (`portfolio.js`):** `10 → 0`.
+- **Ficheiros `> 1.000` linhas:** **`5 → 3`**.
+- Validado na VM (Node 18.20.4): `node --check` (`OK`), `IMPORT_ERRORS: 0`, `UNDECLARED_JSX_TAGS: 0`, simetria de props `100%` (7/7), e **`28/28`** testes compatíveis a passar (`v150Behavioral`, `v140Behavioral`, `securityCryptoPin`, `securityElectronCsp`, `market`).
+
+---
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v1.4.0`, base `bf8d33d`)
 

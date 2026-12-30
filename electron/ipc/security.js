@@ -17,12 +17,20 @@ async function fileExistsAsync(targetPath) {
 
 async function writeFileAtomicAsync(targetPath, content) {
   const tmpPath = `${targetPath}.tmp.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
-  if (Buffer.isBuffer(content)) {
-    await fsp.writeFile(tmpPath, content);
-  } else {
-    await fsp.writeFile(tmpPath, content, 'utf8');
+  try {
+    if (Buffer.isBuffer(content)) {
+      await fsp.writeFile(tmpPath, content, { mode: 0o600 });
+    } else {
+      await fsp.writeFile(tmpPath, content, { encoding: 'utf8', mode: 0o600 });
+    }
+    if (process.platform !== 'win32') {
+      await fsp.chmod(tmpPath, 0o600);
+    }
+    await fsp.rename(tmpPath, targetPath);
+  } catch (err) {
+    await unlinkIfExistsAsync(tmpPath);
+    throw err;
   }
-  await fsp.rename(tmpPath, targetPath);
 }
 
 async function unlinkIfExistsAsync(targetPath, warnLabel) {
@@ -447,4 +455,4 @@ ipcMain.handle('export-encrypted-backup', async (event) => {
 
 }
 
-module.exports = { registerSecurityHandlers };
+module.exports = { registerSecurityHandlers, writeFileAtomicAsync };
