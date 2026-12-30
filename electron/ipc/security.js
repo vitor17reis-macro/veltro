@@ -56,14 +56,14 @@ ipcMain.handle('security-status', async (event) => {
         enabled = !!(parsed.seguranca || {}).enabled;
       }
     }
-  } catch {}
+  } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao ler estado de encriptação:', e.message); }
   if (!encryptionEnabled) {
     try {
       const dados = lerDados();
       if (dados && dados.seguranca && typeof dados.seguranca.enabled === 'boolean') {
         enabled = dados.seguranca.enabled;
       }
-    } catch {}
+    } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao ler estado PIN:', e.message); }
   }
   // Nota: Touch ID via Electron só funciona fiavelmente numa app empacotada e
   // assinada digitalmente — não no processo genérico "Electron" usado em
@@ -168,13 +168,13 @@ function loadPinLockoutState() {
         lockUntil: Math.max(0, Number(parsed?.lockUntil) || 0),
       };
     }
-  } catch {}
+  } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao ler lockout PIN:', e.message); }
   return { attempts: 0, lockUntil: 0 };
 }
 function savePinLockoutState(attempts, lockUntil) {
   try {
     writeFileAtomicSync(PIN_LOCKOUT_PATH, JSON.stringify({ attempts, lockUntil }));
-  } catch {}
+  } catch (e) { console.warn('[Security] Erro ao persistir lockout PIN:', e.message); }
 }
 const _initLockout = loadPinLockoutState();
 let pinFailedAttempts = _initLockout.attempts;
@@ -228,7 +228,7 @@ ipcMain.handle('security-enable-encryption', async (event, pin) => {
       for (const suffix of ['', '-wal', '-shm']) {
         const p = `${CASHBOARD_DB_PATH}${suffix}`;
         if (fs.existsSync(p)) {
-          try { fs.unlinkSync(p); } catch {}
+          try { fs.unlinkSync(p); } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao remover ficheiro SQLite:', e.message); }
         }
       }
     } catch (e) {
@@ -246,7 +246,7 @@ ipcMain.handle('security-enable-encryption', async (event, pin) => {
     if (fs.existsSync(dataDir)) {
       for (const f of fs.readdirSync(dataDir)) {
         if (f.startsWith(baseName)) {
-          try { fs.unlinkSync(path.join(dataDir, f)); } catch {}
+          try { fs.unlinkSync(path.join(dataDir, f)); } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao remover backup pré-SQLite:', e.message); }
         }
       }
     }
@@ -263,7 +263,7 @@ ipcMain.handle('security-enable-encryption', async (event, pin) => {
           if (!parsedB.__encrypted) {
             writeFileAtomicSync(bPath, JSON.stringify(encryptJSON(parsedB, getCachedKey(), getCachedSalt())));
           }
-        } catch {}
+        } catch (e) { console.warn('[Security] Erro ao cifrar backup diário:', e.message); }
       }
     }
   } catch {}
@@ -332,7 +332,7 @@ ipcMain.handle('security-verify-pin', async (event, pin) => {
         pinSalt = seg.salt;
       }
     }
-  } catch {}
+  } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao ler metadados PIN encriptado:', e.message); }
   if (!encriptado) {
     try {
       const dados = lerDados();
@@ -341,7 +341,7 @@ ipcMain.handle('security-verify-pin', async (event, pin) => {
         pinHash = seg.pinHash;
         pinSalt = seg.salt;
       }
-    } catch {}
+    } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao ler seguranca:', e.message); }
   }
 
   if (!pinHash || !pinSalt) return { ok: false };
@@ -387,7 +387,7 @@ ipcMain.handle('security-touch-id', async (event, reason) => {
 ipcMain.handle('export-encrypted-backup', async (event) => {
   assertTrustedSender(event);
   try {
-    try { syncEncryptedSqlite(); } catch {}
+    try { syncEncryptedSqlite(); } catch (e) { console.warn('[Security] Erro ao sincronizar SQLite antes de backup:', e.message); }
     const encPath = CASHBOARD_ENC_PATH;
     if (!fs.existsSync(encPath)) {
       return { ok: false, error: 'Base de dados encriptada não encontrada' };
@@ -407,7 +407,7 @@ ipcMain.handle('export-encrypted-backup', async (event) => {
     }
 
     // Garante que o ficheiro mais recente em memória está sincronizado
-    try { syncEncryptedSqlite(); } catch {}
+    try { syncEncryptedSqlite(); } catch (e) { console.warn('[Security] Erro ao sincronizar SQLite antes de exportar:', e.message); }
 
     fs.copyFileSync(encPath, filePath);
     return { ok: true, path: filePath };

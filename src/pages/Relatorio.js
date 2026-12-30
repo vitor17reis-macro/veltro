@@ -306,7 +306,7 @@ export default function Relatorio() {
         <div className="veltro-print-section" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, marginBottom: 22 }}>
           <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 10, padding: "12px 14px" }}>
             <div style={{ fontSize: 9.5, fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: "0.06em" }}>Património Líquido</div>
-            <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 900, color: "#0f172a", marginTop: 4 }}>{ff(nw)}</div>
+            <div className="tabular-nums" style={{ fontSize: 22, fontWeight: 900, color: "#0f172a", marginTop: 4 }}><span className="money-blur">{ff(nw)}</span></div>
             {mom != null && (
               <div style={{ fontSize: 10.5, color: mom >= 0 ? "#047857" : "#be123c", fontWeight: 700, marginTop: 2 }}>
                 {mom >= 0 ? "▲" : "▼"} {Math.abs(mom).toFixed(1)}% MoM
@@ -319,7 +319,7 @@ export default function Relatorio() {
               {fireMetrics?.fireProgress != null ? `${(fireMetrics.fireProgress * 100).toFixed(1)}%` : "—"}
             </div>
             <div style={{ fontSize: 10.5, color: "#64748b", marginTop: 2 }}>
-              Alvo: {ff(activePlan?.fire_n1 ?? 0)}
+              Alvo: <span className="money-blur">{ff(activePlan?.fire_n1 ?? 0)}</span>
             </div>
           </div>
           <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 10, padding: "12px 14px" }}>
@@ -328,7 +328,7 @@ export default function Relatorio() {
               {fireMetrics?.avgSavingsRate != null ? `${(fireMetrics.avgSavingsRate * 100).toFixed(1)}%` : "—"}
             </div>
             <div style={{ fontSize: 10.5, color: "#64748b", marginTop: 2 }}>
-              Base: {ff(sal)}/mês
+              Base: <span className="money-blur">{ff(sal)}</span>/mês
             </div>
           </div>
           <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 10, padding: "12px 14px" }}>
@@ -368,7 +368,7 @@ export default function Relatorio() {
                         <div style={{ width: `${Math.min(100, pct)}%`, height: "100%", background: d.c, borderRadius: 999 }} />
                       </div>
                     </td>
-                    <td style={tdNum}>{ff(d.v)}</td>
+                    <td style={tdNum}><span className="money-blur">{ff(d.v)}</span></td>
                     <td style={{ ...tdNum, fontWeight: 700 }}>{pct.toFixed(1)}%</td>
                   </tr>
                 );
@@ -394,12 +394,12 @@ export default function Relatorio() {
                 return (
                   <tr key={k} style={{ background: idx % 2 === 1 ? "#f8fafc" : "#ffffff" }}>
                     <td style={{ ...td, fontWeight: 600 }}>{mLabel ? mLabel(k) : `Mês ${k}`}</td>
-                    <td style={tdNum}>{ff(r.fm ?? 0)}</td>
-                    <td style={tdNum}>{ff(r.sp ?? 0)}</td>
-                    <td style={tdNum}>{ff(r.crypto ?? 0)}</td>
-                    <td style={tdNum}>{ff(r.car ?? 0)}</td>
-                    <td style={tdNum}>{ff(r.cas ?? 0)}</td>
-                    <td style={{ ...tdNum, fontWeight: 800, color: "#0f172a" }}>{ff(total)}</td>
+                    <td style={tdNum}><span className="money-blur">{ff(r.fm ?? 0)}</span></td>
+                    <td style={tdNum}><span className="money-blur">{ff(r.sp ?? 0)}</span></td>
+                    <td style={tdNum}><span className="money-blur">{ff(r.crypto ?? 0)}</span></td>
+                    <td style={tdNum}><span className="money-blur">{ff(r.car ?? 0)}</span></td>
+                    <td style={tdNum}><span className="money-blur">{ff(r.cas ?? 0)}</span></td>
+                    <td style={{ ...tdNum, fontWeight: 800, color: "#0f172a" }}><span className="money-blur">{ff(total)}</span></td>
                   </tr>
                 );
               })}
@@ -419,7 +419,7 @@ export default function Relatorio() {
                 <tr style={{ background: "#f8fafc" }}><td style={{ ...td, fontWeight: 700 }}>Crossover Point (idade)</td><td style={tdNum}>{crossover.crossoverAge} anos</td></tr>
               )}
               {activePlan?.ms?.fnc?.date && (
-                <tr><td style={{ ...td, fontWeight: 700 }}>FIRE Number (s/ casa) — plano</td><td style={tdNum}>{ff(activePlan.fire_n1)} ({activePlan.ms.fnc.date})</td></tr>
+                <tr><td style={{ ...td, fontWeight: 700 }}>FIRE Number (s/ casa) — plano</td><td style={tdNum}><span className="money-blur">{ff(activePlan.fire_n1)}</span> ({activePlan.ms.fnc.date})</td></tr>
               )}
               {reformaFireResumo.coast && (
                 <tr style={{ background: "#f8fafc" }}>
@@ -429,7 +429,7 @@ export default function Relatorio() {
                   </td>
                 </tr>
               )}
-              <tr><td style={{ ...td, fontWeight: 700 }}>Salário Base / Despesas Fixas</td><td style={tdNum}>{ff(sal)} / {ff(desp)}</td></tr>
+              <tr><td style={{ ...td, fontWeight: 700 }}>Salário Base / Despesas Fixas</td><td style={tdNum}><span className="money-blur">{ff(sal)}</span> / <span className="money-blur">{ff(desp)}</span></td></tr>
             </tbody>
           </table>
         </div>
@@ -452,19 +452,19 @@ export default function Relatorio() {
             <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 8, padding: "10px 12px" }}>
               <div style={{ fontSize: 9.5, fontWeight: 800, color: "#475569", textTransform: "uppercase" }}>Pensão PT (Ageing vs. Base)</div>
               <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", marginTop: 3 }}>
-                {ff(reformaFireResumo.sim.pensaoEfetiva12)}/mês
+                <span className="money-blur">{ff(reformaFireResumo.sim.pensaoEfetiva12)}</span>/mês
               </div>
               <div style={{ fontSize: 10, color: "#64748b", marginTop: 2 }}>
-                Base legal: {ff(reformaFireResumo.simBase.pensaoEfetiva12)}/mês (equiv. 12m)
+                Base legal: <span className="money-blur">{ff(reformaFireResumo.simBase.pensaoEfetiva12)}</span>/mês (equiv. 12m)
               </div>
             </div>
             <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: 8, padding: "10px 12px" }}>
               <div style={{ fontSize: 9.5, fontWeight: 800, color: "#475569", textTransform: "uppercase" }}>Fosso &amp; Esforço ETF/PPR</div>
               <div style={{ fontSize: 14, fontWeight: 800, color: reformaFireResumo.sim.fossoMensal12 > 0 ? "#be123c" : "#047857", marginTop: 3 }}>
-                {ff(reformaFireResumo.sim.fossoMensal12)}/mês
+                <span className="money-blur">{ff(reformaFireResumo.sim.fossoMensal12)}</span>/mês
               </div>
               <div style={{ fontSize: 10, color: "#64748b", marginTop: 2 }}>
-                Esforço adicional: +{ff(reformaFireResumo.sim.esforcoAdicionalMes)}/mês
+                Esforço adicional: +<span className="money-blur">{ff(reformaFireResumo.sim.esforcoAdicionalMes)}</span>/mês
               </div>
             </div>
           </div>
@@ -473,7 +473,7 @@ export default function Relatorio() {
             <tbody>
               <tr>
                 <td style={{ ...td, fontWeight: 700 }}>Pensão Pública Estimada (×14m)</td>
-                <td style={tdNum}>{ff(reformaFireResumo.sim.pensaoEfetivaBruta14)} (equiv. 12m: {ff(reformaFireResumo.sim.pensaoEfetiva12)})</td>
+                <td style={tdNum}><span className="money-blur">{ff(reformaFireResumo.sim.pensaoEfetivaBruta14)}</span> (equiv. 12m: <span className="money-blur">{ff(reformaFireResumo.sim.pensaoEfetiva12)}</span>)</td>
               </tr>
               <tr style={{ background: "#f8fafc" }}>
                 <td style={{ ...td, fontWeight: 700 }}>Taxa de Substituição</td>

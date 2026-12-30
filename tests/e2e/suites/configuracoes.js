@@ -21,9 +21,11 @@ async function runConfiguracoesSuite(win, checkRoute) {
   await win.waitForTimeout(180);
   const bgLight = await win.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--v-bg").trim());
   await win.locator('button:has-text("Midnight Slate")').first().click();
-  await win.waitForTimeout(180);
+  await expect.poll(
+    () => win.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--v-bg").trim()),
+    { timeout: 5000 }
+  ).not.toBe(bgLight);
   const bgMidnight = await win.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--v-bg").trim());
-  expect(bgLight).not.toBe(bgMidnight);
   await checkRoute("Configurações (Tema Midnight Slate)");
 
   // 1b. Trocar Cor de Destaque (Violeta)

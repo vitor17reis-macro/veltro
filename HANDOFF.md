@@ -1,4 +1,38 @@
-Última atualização: 2026-12-30 (Sprint 4 — Polimento, Desmonolitização Segura, Higiene & Release v1.2.0)
+Última atualização: 2026-12-30 (Release `v1.3.0` — Isolamento de Testes, Observabilidade, Modularização UI, Privacidade & A11y)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v1.3.0`, base `a7b65bd`)
+
+## 1. FASE 1 — CORREÇÕES P1 (ISOLAMENTO, `MaxListeners` & E2E)
+- **`tests/sprint4Adversarial.test.mjs`:** backup encriptado de teste movido de `Documents/` para diretório temporário `fs.mkdtempSync(path.join(os.tmpdir(), "veltro-s4-bak-"))` com limpeza garantida em `finally` (`fs.rmSync(..., { recursive: true, force: true })`).
+- **`electron/ipc/cashboard.js`:** registo idempotente dos listeners de processo (`exit`, `SIGINT`, `SIGTERM`, `SIGHUP`) via `Symbol.for('veltro.cleanupRegistered')` e `Symbol.for('veltro.cleanupFn')`, eliminando `MaxListenersExceededWarning: 11 SIGHUP listeners` sob múltiplas cargas do harness de testes.
+- **`tests/e2e/suites/configuracoes.js`:** substituído `waitForTimeout(180)` + asserção imediata de tema por `await expect.poll(..., { timeout: 5000 }).not.toBe(bgLight)`.
+
+## 2. FASE 2 — OBSERVABILIDADE & DESMONOLITIZAÇÃO UI
+- **Redução de `catch {}` silenciosos (`46 → 23` no repo; `39 → 16` em `electron.js` + `electron/`):** convertidos blocos críticos de I/O, encriptação e SQLite em `electron.js`, `electron/ipc/cashboard.js` e `electron/ipc/security.js` para `console.warn` contextual (ignorando `ENOENT` e erros benignos de fecho).
+- **`src/pages/Movimentos.js` (`1.716 → 995` linhas, -42%):** extraído em 6 módulos coesos em `src/pages/movimentos/`:
+  - `movimentosHelpers.js` (`41` linhas — constantes e delegação de amortização para `lib/amortization.ts`),
+  - `MovimentosKpiBar.js` (`134` linhas), `MovimentosContasTab.js` (`332` linhas), `MovimentosOrcamentosTab.js` (`86` linhas), `MovimentosAnaliseTab.js` (`118` linhas), `MovimentosRecorrentesTab.js` (`185` linhas).
+- **`src/pages/Portfolio.js` (`1.707 → 920` linhas, -46%):** extraído em 3 módulos coesos em `src/pages/portfolio/` preservando integralmente a aba `Transações` (`vista === "transacoes"`):
+  - `PortfolioPosicoesTab.js` (`382` linhas), `PortfolioEstrategiaTab.js` (`299` linhas), `PortfolioFiscalidadeTab.js` (`277` linhas).
+- **Ficheiros `> 1.000` linhas (`src/` + `electron`):** reduzidos de **9 → 7** (`Movimentos.js` e `Portfolio.js` abaixo de `1.000` linhas).
+
+## 3. FASE 3 — PRIVACIDADE `.money-blur`, A11Y DE MODAIS, CSS & VERSÃO
+- **`.money-blur`:** adicionada proteção em `src/pages/Home.js` (`ytdDiff`), `src/pages/Tracker.js` (`diff`) e em 17 ocorrências monetárias `ff(...)` em `src/pages/Relatorio.js` (mantendo `@media print` nítido para PDF). `VeltroChartTooltip.js` confirmado já protegido.
+- **`useModalA11y`:** aplicado (`const { dialogProps } = useModalA11y(...)` + `{...dialogProps}`) no modal `showSliders` de `src/pages/Planning.js` e no modal fullscreen `ExpandableCard` de `src/components/ui/index.js`.
+- **CSS `!important` (`src/`):** removidos 3 `!important` redundantes em `src/index.css` (**7 → 4 linhas** com `!important` em `src/`, todas confinadas a `@media print` em `src/pages/Relatorio.js`; `0` em `src/index.css`).
+- **Versão:** `package.json` atualizado para `1.3.0`.
+
+## 4. FASE 4 — NOVOS TESTES COMPORTAMENTAIS (`tests/v130Behavioral.test.mjs`)
+- 3 testes comportamentais (zero `.includes()` em código-fonte):
+  1. Idempotência dos listeners `SIGHUP`/`exit` em múltiplas execuções de `loadElectronHarness`.
+  2. `export-encrypted-backup` gravado em `os.tmpdir()` sem artefactos residuais fora de `tmpdir`.
+  3. Consistência exata de amortização entre `lib/amortization.ts` e `src/pages/movimentos/movimentosHelpers.js` (12M, pro-rata a meio do mês, 3M/6M/Ano).
+
+## 5. VALIDAÇÃO NA VM & PENDENTES NO MAC
+- **Validado nesta VM (Node 18.20.4):** `node --check` em `electron.js` e `electron/ipc/*.js` (`OK`), e `24/24` testes a passar em `tests/noUndef.test.mjs`, `tests/securityCryptoPin.test.mjs` (zero `MaxListenersExceededWarning`), `tests/securityElectronCsp.test.mjs` e `tests/market.test.mjs`.
+- **Pendente no Mac (Node 22 + Electron GUI):** aplicar `veltro-v1.3.0.patch`, correr `npm run build`, `npm test` (deve validar `132/132`), `npx tsc --noEmit`, `npx playwright test tests/e2e/all-in-one.spec.js`, gerar `.dmg`, atualizar `/Applications/Veltro Pro.app`, fazer commit e `git push origin main`.
+
+---
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-30 — Sprint 4 / Release `v1.2.0`)
 

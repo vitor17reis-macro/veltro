@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, Fragment } from "react";
 import { useLocation } from "react-router-dom";
 import { useApp } from "../context/AppContext";
+import useModalA11y from "../hooks/useModalA11y";
 import { Card, Slider, InfoTip, PageHeader, PageShell, Slicer } from "../components/ui";
 import VeltroChartTooltip from "../components/VeltroChartTooltip";
 import {
@@ -200,6 +201,7 @@ export default function Planning() {
   const [mainTab, setMainTab] = useState(location.state?.tab === "compare" ? "compare" : "plan");
   const [chartView, setChartView] = useState("stack");
   const [showSliders, setShowSliders] = useState(false);
+  const { dialogProps: slidersDialogProps } = useModalA11y(showSliders, () => setShowSliders(false), { autoFocus: false });
 
   useEffect(() => {
     if (!showSliders) return undefined;
@@ -857,7 +859,8 @@ export default function Planning() {
           {/* 1.3 CONSTRUTOR E EDITOR UNIVERSAL DO PLANO (MODAL COM 4 SEPARADORES) */}
           {showSliders && (
             <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.78)", backdropFilter: "blur(6px)", zIndex: 3000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }} onClick={() => setShowSliders(false)}>
-            <Card style={{ padding: 24, border: `1px solid ${cCyan}50`, width: "min(1040px, 95vw)", maxHeight: "88vh", display: "flex", flexDirection: "column", overflow: "hidden" }} onClick={e => e.stopPropagation()}>
+            <div {...slidersDialogProps} style={{ width: "min(1040px, 95vw)", maxHeight: "88vh", display: "flex", flexDirection: "column" }} onClick={e => e.stopPropagation()}>
+            <Card style={{ padding: 24, border: `1px solid ${cCyan}50`, width: "100%", maxHeight: "88vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 14, paddingBottom: 12, borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
                 <div>
                   <div className="sec-title" style={{ color: cCyan, marginBottom: 4 }}>⚙️ Editor do Plano & Regras</div>
@@ -1347,6 +1350,7 @@ export default function Planning() {
                 </div>
               </div>
             </Card>
+            </div>
             </div>
           )}
 

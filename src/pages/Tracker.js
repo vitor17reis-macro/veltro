@@ -75,7 +75,7 @@ function CompactLedgerRow({ icon, label, value, planValue, onChange, disabled, c
                 </span>
                 {diff !== null && (
                   <span className="money-blur v-num" style={{ fontSize: 10, fontWeight: 800, color: diffCol }}>
-                    ({diff > 0 ? "+" : ""}{ff(diff)})
+                    (<span className="money-blur">{diff > 0 ? "+" : ""}{ff(diff)}</span>)
                   </span>
                 )}
               </div>

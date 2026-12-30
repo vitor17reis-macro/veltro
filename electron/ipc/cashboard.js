@@ -80,7 +80,7 @@ const initializedPortfolioHistoryPaths = new Set();
 
 function closeSharedSqliteDb() {
   if (sharedSqliteDb) {
-    try { sharedSqliteDb.exec('PRAGMA wal_checkpoint(TRUNCATE);'); } catch {}
+    try { sharedSqliteDb.exec('PRAGMA wal_checkpoint(TRUNCATE);'); } catch (e) { console.warn('[SQLite] wal_checkpoint ao fechar falhou:', e.message); }
     try { sharedSqliteDb.close(); } catch {}
     sharedSqliteDb = null;
     sharedSqliteDbPath = null;
@@ -104,23 +104,32 @@ function cleanupTempSqlite() {
       }
       unlockedSqliteTmpPath = null;
     }
-  } catch {}
+  } catch (e) { if (e?.code !== 'ENOENT') console.warn('[SQLite] Erro ao limpar temporário:', e.message); }
 }
 
 // Limpa ficheiros temporários órfãos de sessões anteriores (ex: crash ou kill -9)
 try {
   for (const f of fs.readdirSync(os.tmpdir())) {
     if (f.startsWith('veltro_cashboard_') && (f.endsWith('.db') || f.endsWith('.db-wal') || f.endsWith('.db-shm'))) {
-      try { fs.unlinkSync(path.join(os.tmpdir(), f)); } catch {}
+      try { fs.unlinkSync(path.join(os.tmpdir(), f)); } catch (e) { if (e?.code !== 'ENOENT') console.warn('[SQLite] Erro ao apagar tmp órfão:', e.message); }
     }
   }
-} catch {}
+} catch (e) { if (e?.code !== 'ENOENT') console.warn('[SQLite] Erro ao listar tmpdir:', e.message); }
 
 if (app && typeof app.on === 'function') app.on('will-quit', cleanupTempSqlite);
 if (typeof process?.on === 'function') {
-  process.on('exit', cleanupTempSqlite);
-  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-    process.on(sig, () => { cleanupTempSqlite(); process.exit(0); });
+  const REG_SYM = Symbol.for('veltro.cleanupRegistered');
+  const FN_SYM = Symbol.for('veltro.cleanupFn');
+  process[FN_SYM] = cleanupTempSqlite;
+  if (!process[REG_SYM]) {
+    process[REG_SYM] = true;
+    const runCleanup = () => {
+      try { process[FN_SYM]?.(); } catch (e) { console.warn('Erro ao limpar SQLite temporário:', e.message); }
+    };
+    process.on('exit', runCleanup);
+    for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+      process.on(sig, () => { runCleanup(); process.exit(0); });
+    }
   }
 }
 
@@ -242,7 +251,7 @@ function sqliteRunTx(statements) {
       // Consolida o WAL no ficheiro .db antes de encriptar em AES-256-GCM
       db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
     } catch (e) {
-      try { db.exec('ROLLBACK;'); } catch {}
+      try { db.exec('ROLLBACK;'); } catch (rbErr) { console.warn('[SQLite] ROLLBACK falhou:', rbErr.message); }
       closeSharedSqliteDb();
       throw e;
     }
@@ -309,12 +318,12 @@ ipcMain.handle('cashboard-load', async (event) => {
   let netWorthHistory = [];
   try {
     netWorthHistory = sqliteQueryJson('SELECT * FROM net_worth_history ORDER BY ym ASC');
-  } catch {}
+  } catch (e) { if (!String(e?.message || '').includes('no such table')) console.warn('[SQLite] net_worth_history:', e.message); }
   let portfolioHistory = [];
   try {
     ensurePortfolioHistoryTableOnce();
     portfolioHistory = sqliteQueryJson('SELECT * FROM portfolio_history ORDER BY date ASC');
-  } catch {}
+  } catch (e) { if (!String(e?.message || '').includes('no such table')) console.warn('[SQLite] portfolio_history:', e.message); }
   let planStartYear = 2026;
   let planStartMonth = 4;
   try {
@@ -323,7 +332,7 @@ ipcMain.handle('cashboard-load', async (event) => {
     if (Number.isInteger(Number(appData?.planStartMonth)) && Number(appData.planStartMonth) >= 1 && Number(appData.planStartMonth) <= 12) {
       planStartMonth = Number(appData.planStartMonth);
     }
-  } catch {}
+  } catch (e) { console.warn('[CashBoard] Erro ao ler início do plano:', e.message); }
   const { byPlanM, byYearMonth } = computeCashboardAggregates(accounts, categories, transactions, { planStartYear, planStartMonth });
   return {
     dbPath: CASHBOARD_DB_PATH,
@@ -750,7 +759,7 @@ ipcMain.handle('cashboard-delete-rule', async (event, id) => {
       for (const suffix of ['', '-wal', '-shm']) {
         const p = `${unlockedSqliteTmpPath}${suffix}`;
         if (fs.existsSync(p)) {
-          try { fs.unlinkSync(p); } catch {}
+          try { fs.unlinkSync(p); } catch (e) { if (e?.code !== 'ENOENT') console.warn('[SQLite] Erro ao remover tmp desbloqueado:', e.message); }
         }
       }
       unlockedSqliteTmpPath = null;

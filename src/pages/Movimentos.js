@@ -7,56 +7,18 @@ import PeriodSelector from "../components/PeriodSelector";
 import VeltroEmptyState from "../components/VeltroEmptyState";
 import ConfirmModal from "../components/ConfirmModal";
 import ImportStatementModal from "../components/ImportStatementModal";
-import AmortizationEvolutionCard from "../components/AmortizationEvolutionCard";
+import MovimentosKpiBar from "./movimentos/MovimentosKpiBar";
+import MovimentosContasTab from "./movimentos/MovimentosContasTab";
+import MovimentosOrcamentosTab from "./movimentos/MovimentosOrcamentosTab";
+import MovimentosAnaliseTab from "./movimentos/MovimentosAnaliseTab";
+import MovimentosRecorrentesTab from "./movimentos/MovimentosRecorrentesTab";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
-import { Card, KpiCard, PageHeader, PageShell, Badge, TableHeader, TableRow, ProgressBar, Slicer } from "../components/ui";
+import { Card, PageHeader, PageShell, Badge, TableHeader, TableRow, Slicer } from "../components/ui";
 import { ff2 as ff, fData, mLabel } from "../engine";
-import { computeAmortizationSlices, unitsToDurationMonths } from "../../lib/amortization";
-import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell,
-} from "recharts";
 
-const TYPE_META = {
-  income:     { label: "Receita",      colorKey: "green" },
-  expense:    { label: "Despesa",      colorKey: "rose" },
-  savings:    { label: "Poupança",     colorKey: "cyan" },
-  investment: { label: "Investimento", colorKey: "violet" },
-};
-
-const QUICK_AMOUNTS = [5, 10, 20, 50, 100, 200, 500];
-
-const UNIT_OPTIONS = [
-  { value: "months",     label: "Meses",     factor: 1 },
-  { value: "years",      label: "Anos",      factor: 12 },
-  { value: "weeks",      label: "Semanas",   factor: 12 / 52 },
-  { value: "fortnights", label: "Quinzenas", factor: 12 / 26 },
-  { value: "days",       label: "Dias",      factor: 1 / 30 },
-];
-
-function unitsToMonths(units, unitType) {
-  return Math.max(0.5, unitsToDurationMonths(Number(units) || 1, unitType || "months"));
-}
-
-function calcFV(pv, rate, years) {
-  return pv * Math.pow(1 + rate, years);
-}
-
-// Calcula fatias mensais de uma transação amortizada via motor canónico lib/amortization.ts
-function getAmortizedSliceForYm(tx, targetYm) {
-  if (!tx.is_amortized || !tx.total_units || Number(tx.total_units) <= 0) return 0;
-  const startDate = tx.amortization_start || tx.date;
-  if (!startDate || !targetYm) return 0;
-  const slices = computeAmortizationSlices({
-    startDate,
-    totalAmount: Number(tx.amount) || 0,
-    unitType: tx.unit_type || "months",
-    totalUnits: Number(tx.total_units) || 1,
-  });
-  const match = slices.find(s => s.monthKey === targetYm);
-  return match ? match.amount : 0;
-}
+import { TYPE_META, QUICK_AMOUNTS, UNIT_OPTIONS, unitsToMonths, calcFV, getAmortizedSliceForYm } from "./movimentos/movimentosHelpers";
 
 export default function Movimentos() {
   const { T, realData, updateReal, refreshCashboardSummary, cfg, planStartYear, planStartMonth } = useApp();
@@ -569,117 +531,21 @@ export default function Movimentos() {
       />
 
       {/* ── KPIs DO PERÍODO (CONTEXTUAIS: TRANSAÇÕES E ANÁLISE) ──────────── */}
-      {(subTab === "transacoes" || subTab === "analise") && (
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: T.sp(14), marginBottom: T.sp(14) }}>
-        <KpiCard
-          label="Património Contas SQLite"
-          value={<span className="money-blur">{ff(totalAccountsBalance)}</span>}
-          sub={`${dbState.accounts?.length || 0} contas · ${dbState.goals?.length || 0} metas`}
-          color={T.text}
-        />
-        <KpiCard
-          label="Receitas no Período"
-          value={<span className="money-blur">{ff(monthStats.inc)}</span>}
-          sub={
-            selectedYm === "all" ? "Total histórico"
-            : selectedYm === "last3" ? "Últimos 3 meses"
-            : selectedYm === "last6" ? "Últimos 6 meses"
-            : selectedYm.startsWith("year:") ? `Ano ${selectedYm.slice(5)}`
-            : `Mês ${selectedYm}`
-          }
-          color={T.green}
-        />
-        <KpiCard
-          label={isAmortizedMode ? "Despesas (Amortizadas)" : "Despesas (Brutas)"}
-          value={<span className="money-blur">{ff(monthStats.exp)}</span>}
-          sub={isAmortizedMode ? <span>Bruto: <span className="money-blur">{ff(monthStats.expRaw)}</span></span> : <span>Amortizado: <span className="money-blur">{ff(monthStats.expAmort)}</span></span>}
-          color={T.rose}
-        />
-        <KpiCard
-          label="Poupança + Investido"
-          value={<span className="money-blur">{ff(monthStats.sav + monthStats.inv)}</span>}
-          sub={<span>Poup: <span className="money-blur">{ff(monthStats.sav)}</span> · Inv: <span className="money-blur">{ff(monthStats.inv)}</span></span>}
-          color={T.violet}
-        />
-        <KpiCard
-          label="Fluxo Livre"
-          value={<span className="money-blur">{ff(monthStats.net)}</span>}
-          sub="Receitas − Despesas − Aportes"
-          color={monthStats.net >= 0 ? T.cyan : T.rose}
-        />
-      </div>
-      )}
+      <MovimentosKpiBar
+        T={T}
+        subTab={subTab}
+        monthStats={monthStats}
+        isAmortizedMode={isAmortizedMode}
+        stressTest={stressTest}
+        activeYm={activeYm}
+        dbState={dbState}
+        getAmortizedSliceForYm={getAmortizedSliceForYm}
+        setSubTab={setSubTab}
+        cfg={cfg}
+        selectedYm={selectedYm}
+        totalAccountsBalance={totalAccountsBalance}
+      />
 
-      {/* ── ALERTA DE RITMO DE GASTOS & SUBSCRIÇÕES (CONTEXTUAL) ────────────── */}
-      {(subTab === "transacoes" || subTab === "orcamentos") && (() => {
-        const hoje = new Date();
-        const diaDoMes = hoje.getDate();
-        const totalDiasNoMes = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
-        const diasRestantes = Math.max(1, totalDiasNoMes - diaDoMes + 1);
-
-        // Subscrições identificadas no SQLite
-        const subscricoesRecorrentes = (dbState.transactions || []).filter(t => t.type === "expense" && (t.is_recurring || (t.description || "").toLowerCase().match(/(spotify|netflix|gym|ginásio|icloud|youtube|prime|disney|vodafone|nos|meo)/i)));
-        const totalSubs = Array.from(new Set(subscricoesRecorrentes.map(s => (s.description || "").trim().toLowerCase()))).map(desc => {
-          return subscricoesRecorrentes.find(s => (s.description || "").trim().toLowerCase() === desc);
-        });
-        const custoSubsMes = totalSubs.reduce((s, x) => s + (Number(x.amount) || 0), 0);
-        const custoSubsAnual = custoSubsMes * 12;
-        const impactoFIRE = custoSubsMes * 300; // Regra dos 25x
-
-        const curYmKey = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
-        const isCurrentMonthSelected = selectedYm === curYmKey;
-        const expMes = isCurrentMonthSelected
-          ? monthStats.exp
-          : (dbState.transactions || [])
-              .reduce((s, t) => {
-                if (t.type !== "expense") return s;
-                if (isAmortizedMode && t.is_amortized) {
-                  return s + getAmortizedSliceForYm(t, curYmKey);
-                }
-                return (t.date || "").startsWith(curYmKey) ? s + (Number(t.amount) || 0) : s;
-              }, 0);
-        const tetoMensalPlano = Number(cfg?.desp ?? 500);
-        const ritmoDiarioRestante = Math.max(0, (tetoMensalPlano - expMes) / diasRestantes);
-
-        return (
-          <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: 14, marginBottom: T.sp(20) }}>
-            <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 12, padding: "12px 18px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <div>
-                <div style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", color: T.cyan, letterSpacing: "0.08em" }}>
-                  ⏱ Ritmo de Gastos Diário ({curYmKey})
-                </div>
-                <div style={{ fontSize: 11, color: T.textSub, marginTop: 4 }}>
-                  Passaram <strong>{diaDoMes} de {totalDiasNoMes} dias</strong>. Orçamento discricionário restante disponível:
-                </div>
-              </div>
-              <div style={{ textAlign: "right" }}>
-                <div className="v-num" style={{ fontSize: 18, fontWeight: 800, color: ritmoDiarioRestante > 10 ? T.green : T.amber }}>
-                  <span className="money-blur">{ff(ritmoDiarioRestante)}</span><span style={{ fontSize: 11, fontWeight: 500, color: T.textSub }}>/dia</span>
-                </div>
-                <div style={{ fontSize: 10, color: T.textMuted, marginTop: 2 }}>para manter o plano no verde</div>
-              </div>
-            </div>
-
-            <div style={{ background: `${T.rose}0a`, border: `1px solid ${T.rose}30`, borderRadius: 12, padding: "12px 18px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <div>
-                <div style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", color: T.rose, letterSpacing: "0.08em" }}>
-                  🔎 Subscrições & Custos Fixos Detetados ({totalSubs.length})
-                </div>
-                <div style={{ fontSize: 10, color: T.textSub, marginTop: 4 }}>
-                  Custo anual: <strong className="money-blur">{ff(custoSubsAnual)}/ano</strong> · Impacto FIRE: <strong style={{ color: T.rose }} className="money-blur">-{ff(impactoFIRE)}</strong>
-                </div>
-              </div>
-              <div className="v-num" style={{ fontSize: 18, fontWeight: 800, color: T.rose }}>
-                <span className="money-blur">{ff(custoSubsMes)}</span><span style={{ fontSize: 11, fontWeight: 500, color: T.textSub }}>/mês</span>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* ══════════════════════════════════════════════════════════════════════
-          TAB 1: TRANSAÇÕES & REGISTO (COM AMORTIZAÇÃO, CUSTO OPORTUNIDADE, EDIÇÃO)
-         ══════════════════════════════════════════════════════════════════════ */}
       {subTab === "transacoes" && (
         <div className="bento-grid">
           <Card style={{ gridColumn: "span 4", padding: T.sp(24) }}>
@@ -1036,655 +902,68 @@ export default function Movimentos() {
           TAB 2: CONTAS & METAS
          ══════════════════════════════════════════════════════════════════════ */}
       {subTab === "contas" && (
-        <div className="bento-grid">
-          <Card style={{ gridColumn: "span 7", padding: T.sp(24) }}>
-            <div style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.cyan, marginBottom: 16 }}>
-              Contas Ativas ({dbState.accounts?.length || 0})
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 12, marginBottom: 20 }}>
-              {(dbState.accounts || []).map(acc => (
-                <div
-                  key={acc.id}
-                  onClick={() => setAccForm({ id: acc.id, name: acc.name, type: acc.type, balance: String(acc.balance), color: acc.color || "#22d3ee" })}
-                  style={{
-                    background: T.bgInput, border: `1px solid ${accForm.id === acc.id ? T.cyan : T.border}`,
-                    borderRadius: 14, padding: "16px 18px", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center",
-                  }}
-                >
-                  <div>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: T.text }}>{acc.name}</div>
-                    <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", marginTop: 3 }}>{acc.type} · clicar para editar</div>
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <div className="money-blur v-num" style={{ fontSize: 18, fontWeight: 800, color: acc.color || T.green }}>
-                      {ff(acc.balance || 0)}
-                    </div>
-                    <button
-                      type="button"
-                      title="Apagar conta"
-                      aria-label={`Apagar conta ${acc.name}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPendingDelete({
-                          title: "Apagar conta",
-                          message: `Tens a certeza de que queres apagar a conta "${acc.name}"?`,
-                          detail: "Esta ação é irreversível.",
-                          confirmLabel: "Apagar conta",
-                          onConfirm: async () => {
-                            const res = await window.electronAPI?.cashboardDeleteAccount?.(acc.id);
-                            if (!res?.ok) {
-                              showToast("Erro ao apagar conta: " + (res?.error || "sem resposta"), "danger");
-                              return;
-                            }
-                            if (accForm.id === acc.id) setAccForm({ id: null, name: "", type: "checking", balance: "", color: "#22d3ee" });
-                            showToast("✓ Conta apagada", "info");
-                            loadCashboard();
-                          },
-                        });
-                      }}
-                      style={{ background: "transparent", border: `1px solid ${T.rose}40`, color: T.rose, borderRadius: 6, width: 24, height: 24, fontSize: 11, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
-                    >✕</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Form Criar / Editar Conta */}
-            <div style={{ borderTop: `1px solid ${T.border}`, paddingTop: 16 }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: T.textSub, textTransform: "uppercase", marginBottom: 10 }}>
-                {accForm.id ? `Editar Conta: ${accForm.name}` : "+ Nova Conta"}
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr 1fr auto", gap: 10 }}>
-                <input type="text" placeholder="Nome da conta" value={accForm.name} onChange={e => setAccForm(f => ({ ...f, name: e.target.value }))} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "9px 12px", color: T.text, fontSize: 12 }} />
-                <DarkDropdown
-                  value={accForm.type}
-                  onChange={val => setAccForm(f => ({ ...f, type: val }))}
-                  T={T}
-                  style={{ width: "100%" }}
-                  buttonStyle={{ background: T.bgInput, padding: "9px 10px", fontSize: 12 }}
-                  options={[
-                    { value: "checking", label: "Conta à Ordem" },
-                    { value: "savings", label: "Poupança" },
-                    { value: "investment", label: "Investimento" },
-                    { value: "cash", label: "Numerário" },
-                  ]}
-                />
-                <input type="number" step="0.01" placeholder="Saldo (€)" value={accForm.balance} onChange={e => setAccForm(f => ({ ...f, balance: e.target.value }))} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "9px 12px", color: T.text, fontSize: 12 }} />
-                <button
-                  onClick={async () => {
-                    if (!accForm.name) return;
-                    const res = await window.electronAPI?.cashboardSaveAccount(accForm);
-                    if (!res?.ok) {
-                      showToast("Erro ao guardar conta: " + (res?.error || "sem resposta"), "danger");
-                      return;
-                    }
-                    setAccForm({ id: null, name: "", type: "checking", balance: "", color: "#22d3ee" });
-                    showToast("✓ Conta guardada", "success");
-                    loadCashboard();
-                  }}
-                  style={{ padding: "9px 16px", borderRadius: 8, background: T.cyan, color: "#000", fontWeight: 800, fontSize: 12, border: "none", cursor: "pointer" }}
-                >
-                  {accForm.id ? "Atualizar" : "Criar"}
-                </button>
-              </div>
-            </div>
-
-            {/* Transferência Entre Contas */}
-            {(dbState.accounts || []).length >= 2 && (
-              <div style={{ borderTop: `1px solid ${T.border}`, paddingTop: 16, marginTop: 16 }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: T.violet, textTransform: "uppercase", marginBottom: 10 }}>
-                  ⇄ Transferência Entre Contas
-                </div>
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const formEl = e.currentTarget;
-                    const fd = new FormData(formEl);
-                    const fromId = String(fd.get("fromId") || "");
-                    if (isSubmittingTransfer) return;
-                    const toId = String(fd.get("toId") || "");
-                    const amt = Number(String(transferAmount || fd.get("amount") || "").trim().replace(",", "."));
-                    if (!fromId || !toId || fromId === toId || !(amt > 0)) {
-                      showToast("Escolhe contas diferentes e um valor válido", "error");
-                      return;
-                    }
-                    const fromAcc = dbState.accounts.find(a => String(a.id) === fromId);
-                    const toAcc = dbState.accounts.find(a => String(a.id) === toId);
-                    if (!fromAcc || !toAcc) {
-                      showToast("Conta não encontrada", "error");
-                      return;
-                    }
-                    setIsSubmittingTransfer(true);
-                    try {
-                      const txRes = await window.electronAPI?.cashboardAddTx({
-                        type: "transfer",
-                        amount: amt,
-                        description: `Transferência: ${fromAcc.name} → ${toAcc.name}`,
-                        category: "Transfer",
-                        account_id: fromAcc.id,
-                        to_account_id: toAcc.id,
-                        date: new Date().toISOString().slice(0, 10),
-                      });
-                      if (!txRes?.ok) {
-                        showToast("Erro ao transferir entre contas: " + (txRes?.error || ""), "error");
-                        return;
-                      }
-                      setTransferAmount("");
-                      showToast(`✓ Transferido ${ff(amt)} de ${fromAcc.name} para ${toAcc.name}`, "success");
-                      loadCashboard();
-                    } finally {
-                      setIsSubmittingTransfer(false);
-                    }
-                  }}
-                  style={{ display: "flex", flexDirection: "column", gap: 10 }}
-                >
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                    <div>
-                      <input type="hidden" name="fromId" value={transferFromId || dbState.accounts[0]?.id || ""} />
-                      <DarkDropdown
-                        value={transferFromId || dbState.accounts[0]?.id || ""}
-                        onChange={val => setTransferFromId(val)}
-                        T={T}
-                        style={{ width: "100%", minWidth: 0 }}
-                        buttonStyle={{ background: T.bgInput, padding: "9px 10px", fontSize: 12 }}
-                        options={dbState.accounts.map(a => ({ value: a.id, label: `De: ${a.name} (${ff(a.balance || 0)})` }))}
-                      />
-                    </div>
-                    <div>
-                      <input type="hidden" name="toId" value={transferToId || dbState.accounts[1]?.id || ""} />
-                      <DarkDropdown
-                        value={transferToId || dbState.accounts[1]?.id || ""}
-                        onChange={val => setTransferToId(val)}
-                        T={T}
-                        style={{ width: "100%", minWidth: 0 }}
-                        buttonStyle={{ background: T.bgInput, padding: "9px 10px", fontSize: 12 }}
-                        options={dbState.accounts.map(a => ({ value: a.id, label: `Para: ${a.name} (${ff(a.balance || 0)})` }))}
-                      />
-                    </div>
-                  </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 10 }}>
-                    <input name="amount" type="text" inputMode="decimal" value={transferAmount} onChange={e => setTransferAmount(e.target.value)} placeholder="Valor a transferir (€)" style={{ width: "100%", minWidth: 0, background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "9px 12px", color: T.text, fontSize: 12 }} />
-                    <button type="submit" disabled={isSubmittingTransfer} style={{ padding: "9px 20px", borderRadius: 8, background: T.violet, color: "#fff", fontWeight: 800, fontSize: 12, border: "none", cursor: isSubmittingTransfer ? "wait" : "pointer", opacity: isSubmittingTransfer ? 0.65 : 1, whiteSpace: "nowrap" }}>
-                      {isSubmittingTransfer ? "A transferir…" : "⇄ Transferir"}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            )}
-          </Card>
-
-          <Card style={{ gridColumn: "span 5", padding: T.sp(24) }}>
-            <div style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.green, marginBottom: 16 }}>
-              Metas Financeiras ({dbState.goals?.length || 0})
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 20 }}>
-              {(dbState.goals || []).map(g => {
-                const cur = Number(g.current_amount) || 0;
-                const tar = Number(g.target_amount) || 1;
-                const pct = Math.min(1, cur / tar);
-                return (
-                  <div
-                    key={g.id}
-                    onClick={() => setGoalForm({ id: g.id, name: g.name, target_amount: String(g.target_amount), current_amount: String(g.current_amount), deadline: g.deadline || "", color: g.color || "#34d399" })}
-                    style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 12, padding: 14, cursor: "pointer" }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                      <span style={{ fontSize: 13, fontWeight: 700, color: T.text }}>{g.name}</span>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span className="money-blur" style={{ fontSize: 12, fontWeight: 800, color: T.green }}>
-                          {ff(cur)} / {ff(tar)} ({(pct * 100).toFixed(0)}%)
-                        </span>
-                        <button
-                          type="button"
-                          title="Apagar meta"
-                          aria-label={`Apagar meta ${g.name}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setPendingDelete({
-                              title: "Apagar meta financeira",
-                              message: `Tens a certeza de que queres apagar a meta "${g.name}"?`,
-                              confirmLabel: "Apagar meta",
-                              onConfirm: async () => {
-                                const res = await window.electronAPI?.cashboardDeleteGoal?.(g.id);
-                                if (!res?.ok) {
-                                  showToast("Erro ao apagar meta: " + (res?.error || "sem resposta"), "danger");
-                                  return;
-                                }
-                                if (goalForm.id === g.id) setGoalForm({ id: null, name: "", target_amount: "", current_amount: "", deadline: "", color: "#34d399" });
-                                showToast("✓ Meta apagada", "info");
-                                loadCashboard();
-                              },
-                            });
-                          }}
-                          style={{ background: "transparent", border: `1px solid ${T.rose}40`, color: T.rose, borderRadius: 6, width: 22, height: 22, fontSize: 10, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
-                        >✕</button>
-                      </div>
-                    </div>
-                    <ProgressBar pct={pct} color={g.color || T.green} height={4} />
-                  </div>
-                );
-              })}
-            </div>
-
-            <div style={{ borderTop: `1px solid ${T.border}`, paddingTop: 14, display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: T.textSub, textTransform: "uppercase" }}>
-                {goalForm.id ? `Editar Meta: ${goalForm.name}` : "+ Nova Meta"}
-              </div>
-              <input type="text" placeholder="Nome da Meta" value={goalForm.name} onChange={e => setGoalForm(f => ({ ...f, name: e.target.value }))} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 12px", color: T.text, fontSize: 12 }} />
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                <input type="number" placeholder="Atual (€)" value={goalForm.current_amount} onChange={e => setGoalForm(f => ({ ...f, current_amount: e.target.value }))} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 12px", color: T.text, fontSize: 12 }} />
-                <input type="number" placeholder="Alvo (€)" value={goalForm.target_amount} onChange={e => setGoalForm(f => ({ ...f, target_amount: e.target.value }))} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 12px", color: T.text, fontSize: 12 }} />
-              </div>
-              <button
-                onClick={async () => {
-                  if (!goalForm.name || !goalForm.target_amount) return;
-                  const res = await window.electronAPI?.cashboardSaveGoal(goalForm);
-                  if (!res?.ok) {
-                    showToast("Erro ao guardar meta: " + (res?.error || "sem resposta"), "danger");
-                    return;
-                  }
-                  setGoalForm({ id: null, name: "", target_amount: "", current_amount: "", deadline: "", color: "#34d399" });
-                  showToast("✓ Meta guardada", "success");
-                  loadCashboard();
-                }}
-                style={{ padding: "10px 14px", borderRadius: 8, background: T.green, color: "#000", fontWeight: 800, fontSize: 12, border: "none", cursor: "pointer" }}
-              >
-                {goalForm.id ? "Atualizar Meta" : "Criar Meta"}
-              </button>
-            </div>
-
-            {/* Despesas a Amortizar */}
-            {(() => {
-              const amortList = (dbState.transactions || []).filter(t => t.type === "expense" && t.is_amortized && Number(t.total_units) > 0);
-              return (
-                <div style={{ borderTop: `1px solid ${T.border}`, paddingTop: 16, marginTop: 18 }}>
-                  <div style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.amber, marginBottom: 12 }}>
-                    📉 Despesas a Amortizar ({amortList.length})
-                  </div>
-                  {amortList.length === 0 ? (
-                    <div style={{ fontSize: 11, color: T.textMuted, fontStyle: "italic" }}>Sem despesas parceladas/amortizadas ativas.</div>
-                  ) : (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 220, overflowY: "auto" }}>
-                      {amortList.map(tx => {
-                        const total = Number(tx.amount) || 0;
-                        const meses = Math.max(1, Math.round(unitsToMonths(tx.total_units, tx.unit_type || "months")));
-                        const mensal = total / meses;
-                        const inicio = (tx.amortization_start || tx.date || "").slice(0, 7);
-                        let fim = "—";
-                        if (inicio && /^\d{4}-\d{2}$/.test(inicio)) {
-                          const [y, m] = inicio.split("-").map(Number);
-                          const dFim = new Date(y, (m - 1) + Math.max(0, meses - 1), 1);
-                          fim = `${dFim.getFullYear()}-${String(dFim.getMonth() + 1).padStart(2, "0")}`;
-                        }
-                        return (
-                          <div key={tx.id} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 10, padding: "10px 12px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                            <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: 12, fontWeight: 700, color: T.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                                {tx.description || tx.category || "Despesa Amortizada"}
-                              </div>
-                              <div style={{ fontSize: 10, color: T.textSub, marginTop: 2 }}>
-                                Total: {ff(total)} · {meses}x · Início {inicio || "—"} · Fim {fim}
-                              </div>
-                            </div>
-                            <div className="v-num money-blur" style={{ fontSize: 13, fontWeight: 800, color: T.amber, whiteSpace: "nowrap" }}>
-                              {ff(mensal)}/mês
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-          </Card>
-
-        </div>
+        <MovimentosContasTab
+          T={T}
+          dbState={dbState}
+          accForm={accForm}
+          setAccForm={setAccForm}
+          goalForm={goalForm}
+          setGoalForm={setGoalForm}
+          transferFromId={transferFromId}
+          setTransferFromId={setTransferFromId}
+          transferToId={transferToId}
+          setTransferToId={setTransferToId}
+          transferAmount={transferAmount}
+          setTransferAmount={setTransferAmount}
+          isSubmittingTransfer={isSubmittingTransfer}
+          setIsSubmittingTransfer={setIsSubmittingTransfer}
+          setPendingDelete={setPendingDelete}
+          loadCashboard={loadCashboard}
+          showToast={showToast}
+          unitsToMonths={unitsToMonths}
+        />
       )}
-
-      {/* ══════════════════════════════════════════════════════════════════════
-          TAB 3: ORÇAMENTOS MENSAIS POR CATEGORIA (BUDGET MANAGER DO VELTRO)
-         ══════════════════════════════════════════════════════════════════════ */}
       {subTab === "orcamentos" && (
-        <Card style={{ padding: T.sp(24) }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.amber }}>
-                Orçamentos Mensais por Categoria ({activeYm})
-              </div>
-              <div style={{ fontSize: 11, color: T.textSub, marginTop: 2 }}>
-                Define limites mensais em € · alertas visuais aos 80% (PRÓXIMO) e 100% (ACIMA)
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 12 }}>
-            {expenseCategoriesWithSpent.map(cat => {
-              const isOver = cat.limit > 0 && cat.spent > cat.limit;
-              const isNear = !isOver && cat.limit > 0 && cat.pct >= 80;
-              const statusCol = isOver ? T.rose : isNear ? T.amber : T.green;
-              const val = localBudgets[cat.id] !== undefined ? localBudgets[cat.id] : (cat.limit > 0 ? String(cat.limit) : "");
-
-              return (
-                <div key={cat.id} style={{ background: T.bgInput, border: `1px solid ${isOver ? T.rose + "60" : isNear ? T.amber + "60" : T.border}`, borderRadius: 12, padding: "14px 16px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                    <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span style={{ fontSize: 13, fontWeight: 800, color: T.text }}>{cat.name}</span>
-                        {isOver && <Badge color={T.rose}>ACIMA ({cat.pct.toFixed(0)}%)</Badge>}
-                        {isNear && <Badge color={T.amber}>PRÓXIMO ({cat.pct.toFixed(0)}%)</Badge>}
-                      </div>
-                      <div className="money-blur" style={{ fontSize: 11, color: T.textSub, marginTop: 4 }}>
-                        Gasto: <strong style={{ color: statusCol }}>{ff(cat.spent)}</strong>
-                        {cat.limit > 0 ? ` / Limite: ${ff(cat.limit)}` : " · Sem limite definido"}
-                      </div>
-                    </div>
-
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ fontSize: 11, color: T.textSub }}>€</span>
-                      <input
-                        type="number"
-                        placeholder="Limite"
-                        value={val}
-                        onChange={e => setLocalBudgets(b => ({ ...b, [cat.id]: e.target.value }))}
-                        onBlur={async (e) => {
-                          const num = Math.max(0, Number(e.target.value) || 0);
-                          try {
-                            const res = await window.electronAPI?.cashboardUpdateBudget({ id: cat.id, budget: num });
-                            if (res?.ok === false) {
-                              showToast("Erro ao guardar orçamento: " + (res?.error || ""), "danger");
-                              return;
-                            }
-                            showToast(`✓ Orçamento de ${cat.name} guardado`, "success");
-                            loadCashboard();
-                          } catch (err) {
-                            showToast("Erro ao guardar orçamento: " + (err?.message || ""), "danger");
-                          }
-                        }}
-                        onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}
-                        style={{ width: 96, background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 8, padding: "7px 10px", color: T.text, fontSize: 12, fontWeight: 700, textAlign: "right" }}
-                      />
-                    </div>
-                  </div>
-                  {cat.limit > 0 && (
-                    <div style={{ marginTop: 10 }}>
-                      <ProgressBar pct={Math.min(1, cat.pct / 100)} color={statusCol} height={4} />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </Card>
+        <MovimentosOrcamentosTab
+          T={T}
+          activeYm={activeYm}
+          expenseCategoriesWithSpent={expenseCategoriesWithSpent}
+          localBudgets={localBudgets}
+          setLocalBudgets={setLocalBudgets}
+          loadCashboard={loadCashboard}
+          showToast={showToast}
+        />
       )}
-
-      {/* ══════════════════════════════════════════════════════════════════════
-          TAB 4: ANÁLISE & STRESS TEST (COCKPIT DO VELTRO)
-         ══════════════════════════════════════════════════════════════════════ */}
       {subTab === "analise" && (
-        <div className="bento-grid">
-          <Card style={{ gridColumn: "span 5", padding: T.sp(24) }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.violet }}>
-                  Stress Test Calibrado ({activeYm})
-                </div>
-                <div style={{ fontSize: 11, color: T.textSub, marginTop: 2 }}>
-                  Simula choque simultâneo de −20% nas Receitas e +10% nas Despesas
-                </div>
-              </div>
-              <button
-                onClick={() => setStressTest(v => !v)}
-                style={{
-                  padding: "8px 14px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800,
-                  border: `1px solid ${stressTest ? T.rose : T.border}`,
-                  background: stressTest ? `${T.rose}20` : T.bgInput,
-                  color: stressTest ? T.rose : T.textSub,
-                }}
-              >
-                {stressTest ? "● STRESS ATIVO" : "○ Ativar Stress Test"}
-              </button>
-            </div>
-
-            {(() => {
-              const incVal = stressTest ? monthStats.inc * 0.8 : monthStats.inc;
-              const expVal = stressTest ? monthStats.exp * 1.1 : monthStats.exp;
-              const netVal = incVal - expVal - monthStats.sav - monthStats.inv;
-              const survives = netVal >= 0;
-              return (
-                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div style={{ background: survives ? `${T.green}12` : `${T.rose}12`, border: `1px solid ${survives ? T.green : T.rose}`, borderRadius: 12, padding: 16, textAlign: "center" }}>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: survives ? T.green : T.rose }}>
-                      {stressTest
-                        ? (survives ? "✓ SOBREVIVES AO CHOQUE" : "⚠ DÉFICE EM CENÁRIO DE CHOQUE")
-                        : (survives ? "✓ FLUXO NORMAL POSITIVO" : "⚠ DÉFICE NO PERÍODO NORMAL")}
-                    </div>
-                    <div className="money-blur" style={{ fontSize: 13, color: T.text, marginTop: 4 }}>
-                      {stressTest
-                        ? <>Saldo após choque: <strong>{ff(netVal)}</strong> (Normal: {ff(monthStats.net)})</>
-                        : <>Saldo atual: <strong>{ff(netVal)}</strong> (Ativa o Stress Test para simular −20% / +10%)</>}
-                    </div>
-                  </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                    <div style={{ background: T.bgInput, padding: 12, borderRadius: 10 }}>
-                      <div style={{ fontSize: 10, color: T.textSub }}>{stressTest ? "Receita (−20%)" : "Receita (Normal)"}</div>
-                      <div className="money-blur" style={{ fontSize: 15, fontWeight: 800, color: T.green, marginTop: 2 }}>{ff(incVal)}</div>
-                    </div>
-                    <div style={{ background: T.bgInput, padding: 12, borderRadius: 10 }}>
-                      <div style={{ fontSize: 10, color: T.textSub }}>{stressTest ? "Despesa (+10%)" : "Despesa (Normal)"}</div>
-                      <div className="money-blur" style={{ fontSize: 15, fontWeight: 800, color: T.rose, marginTop: 2 }}>{ff(expVal)}</div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-          </Card>
-
-          <Card style={{ gridColumn: "span 7", padding: T.sp(24) }}>
-            <div style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.cyan, marginBottom: 14 }}>
-              Onde Gastas por Categoria ({activeYm} {isAmortizedMode ? "· Amortizado" : "· Bruto"})
-            </div>
-            <div style={{ height: 260 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={expenseCategoriesWithSpent.filter(c => c.spent > 0).slice(0, 8)} layout="vertical" margin={{ left: 20, right: 20 }}>
-                  <CartesianGrid stroke={T.gridStroke} horizontal={false} />
-                  <XAxis type="number" stroke={T.textMuted} tick={{ fontSize: 11 }} tickFormatter={v => `€${v}`} />
-                  <YAxis type="category" dataKey="name" stroke={T.textSub} tick={{ fontSize: 11 }} width={120} />
-                  <Tooltip
-                    formatter={v => ff(v)}
-                    contentStyle={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 10, color: T.text }}
-                    itemStyle={{ color: T.text, fontWeight: 700 }}
-                    labelStyle={{ color: T.cyan, fontWeight: 800, marginBottom: 2 }}
-                    cursor={{ fill: "rgba(255,255,255,0.04)" }}
-                  />
-                  <Bar dataKey="spent" name="Gasto" radius={[0, 6, 6, 0]}>
-                    {expenseCategoriesWithSpent.filter(c => c.spent > 0).slice(0, 8).map((entry, idx) => (
-                      <Cell key={idx} fill={entry.color || T.cyan} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </Card>
-
-          <AmortizationEvolutionCard
-            T={T}
-            transactions={dbState.transactions}
-            activeYm={activeYm}
-            monthStats={monthStats}
-            getAmortizedSliceForYm={getAmortizedSliceForYm}
-            unitsToMonths={unitsToMonths}
-          />
-
-        </div>
+        <MovimentosAnaliseTab
+          T={T}
+          activeYm={activeYm}
+          dbState={dbState}
+          monthStats={monthStats}
+          expenseCategoriesWithSpent={expenseCategoriesWithSpent}
+          isAmortizedMode={isAmortizedMode}
+          stressTest={stressTest}
+          setStressTest={setStressTest}
+          getAmortizedSliceForYm={getAmortizedSliceForYm}
+          unitsToMonths={unitsToMonths}
+        />
       )}
-
-      {/* ══════════════════════════════════════════════════════════════════════
-          TAB 5: RECORRENTES / SUBSCRIÇÕES, CALENDÁRIO & REGRAS
-         ══════════════════════════════════════════════════════════════════════ */}
       {subTab === "recorrentes" && (
-        <div className="bento-grid">
-          {/* Sazonalidade Anual de Despesas & Buffer de Liquidez */}
-          <Card style={{ gridColumn: "span 12", padding: T.sp(24), overflow: "hidden" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.cyan }}>
-                  📅 Sazonalidade & Planeamento Anual de Cash-Flow
-                </div>
-                <div style={{ fontSize: 11, color: T.textSub }}>
-                  Média mensal por ano histórico para prever meses de pico (IUC, IMI, Seguros, Férias) e proteger os aportes.
-                </div>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                {(() => {
-                  const expTxs = (dbState.transactions || []).filter(t => t.type === "expense");
-                  const mesesUnicos = Math.max(1, new Set(expTxs.map(t => (t.date || "").slice(0, 7)).filter(Boolean)).size);
-                  const mediaGlobal = expTxs.reduce((s, t) => s + (Number(t.amount) || 0), 0) / mesesUnicos;
-                  return <Badge color={T.amber} filled>Média: {ff(mediaGlobal)}/mês</Badge>;
-                })()}
-                <Badge color={T.cyan} filled>Média Anual</Badge>
-              </div>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(12, minmax(0, 1fr))", gap: 6 }}>
-              {["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"].map((mNome, idx) => {
-                const mesStr = String(idx + 1).padStart(2, "0");
-                const txsMes = (dbState.transactions || []).filter(t => t.type === "expense" && (t.date || "").slice(5, 7) === mesStr);
-                const anosDistintos = Math.max(1, new Set(txsMes.map(t => (t.date || "").slice(0, 4)).filter(Boolean)).size);
-                const totalGasto = txsMes.reduce((s, t) => s + (Number(t.amount) || 0), 0);
-                const mediaGasto = totalGasto / anosDistintos;
-                const isPico = mediaGasto > 800;
-                return (
-                  <div key={mNome} style={{ background: T.bgInput, border: `1px solid ${isPico ? T.amber : T.border}`, borderRadius: 10, padding: "8px 4px", textAlign: "center", minWidth: 0 }}>
-                    <div style={{ fontSize: 10, fontWeight: 800, color: isPico ? T.amber : T.textSub, textTransform: "uppercase" }}>{mNome}</div>
-                    <div className="v-num money-blur" style={{ fontSize: 11, fontWeight: 800, color: mediaGasto > 0 ? T.text : T.textMuted, margin: "6px 0 2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {mediaGasto > 0 ? ff(mediaGasto) : "—"}
-                    </div>
-                    <div style={{ fontSize: 10, color: isPico ? T.amber : T.textMuted }}>
-                      {isPico ? "⚠️ Pico" : `${txsMes.length} mov.`}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-
-          {/* Subscrições & Despesas Recorrentes Detetadas */}
-          <Card style={{ gridColumn: "span 6", padding: T.sp(24) }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.amber }}>
-                  Despesas Recorrentes & Subscrições ({recurringDetected.length})
-                </div>
-                <div style={{ fontSize: 11, color: T.textSub }}>
-                  Total anual estimado: <strong className="money-blur" style={{ color: T.text }}>{ff(recurringDetected.reduce((s, r) => s + r.annualEst, 0))}/ano</strong>
-                </div>
-              </div>
-            </div>
-            <div style={{ maxHeight: 340, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
-              {recurringDetected.map(r => (
-                <div key={r.key} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 10, padding: "10px 14px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: T.text }}>{r.desc}</div>
-                    <div style={{ fontSize: 10, color: T.textSub }}>{r.catName} · {r.count} ocorrências · últ: {fData(r.lastDate)}</div>
-                  </div>
-                  <div style={{ textAlign: "right" }}>
-                    <div className="money-blur v-num" style={{ fontSize: 14, fontWeight: 800, color: T.rose }}>{ff(r.avgAmount)}/mês</div>
-                    <div className="money-blur" style={{ fontSize: 10, color: T.textMuted }}>≈ {ff(r.annualEst)}/ano</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          {/* Calendário Mensal + Regras de Automação */}
-          <Card style={{ gridColumn: "span 6", padding: T.sp(24), display: "flex", flexDirection: "column", gap: 18 }}>
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.cyan, marginBottom: 10 }}>
-                Calendário de Fluxos ({activeYm})
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 6 }}>
-                {calendarDays.map(d => (
-                  <div
-                    key={d.day}
-                    style={{
-                      background: d.count > 0 ? T.bgInput : "transparent",
-                      border: `1px solid ${d.exp > 0 ? T.rose + "50" : d.inc > 0 ? T.green + "50" : T.border}`,
-                      borderRadius: 8, padding: "6px 6px", minHeight: 46,
-                    }}
-                  >
-                    <div style={{ fontSize: 10, fontWeight: 700, color: T.textSub }}>{d.day}</div>
-                    {d.inc > 0 && <div className="money-blur" style={{ fontSize: 10, color: T.green, fontWeight: 700 }}>+{d.inc.toFixed(2)}€</div>}
-                    {d.exp > 0 && <div className="money-blur" style={{ fontSize: 10, color: T.rose, fontWeight: 700 }}>-{d.exp.toFixed(2)}€</div>}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ borderTop: `1px solid ${T.border}`, paddingTop: 14 }}>
-              <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", color: T.violet, marginBottom: 8 }}>
-                ⚡ Regras de Auto-Categorização ({dbState.rules?.length || 0})
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8, marginBottom: 10 }}>
-                <input type="text" placeholder="Se descrição contém (ex: Continente)" value={ruleKeyword} onChange={e => setRuleKeyword(e.target.value)} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 10px", color: T.text, fontSize: 11 }} />
-                <DarkDropdown
-                  value={ruleCategoryId}
-                  onChange={val => setRuleCategoryId(val)}
-                  T={T}
-                  style={{ width: "100%" }}
-                  buttonStyle={{ background: T.bgInput, padding: "8px 10px", fontSize: 11 }}
-                  options={[
-                    { value: "", label: "Atribuir categoria..." },
-                    ...(dbState.categories || []).map(c => ({ value: c.id, label: `${c.name} (${c.type})` })),
-                  ]}
-                />
-                <button
-                  onClick={async () => {
-                    if (!ruleKeyword || !ruleCategoryId) return;
-                    const res = await window.electronAPI?.cashboardSaveRule({ name: `Auto: ${ruleKeyword}`, keyword: ruleKeyword, categoryId: ruleCategoryId });
-                    if (!res?.ok) {
-                      showToast("Erro ao criar regra: " + (res?.error || "sem resposta"), "danger");
-                      return;
-                    }
-                    setRuleKeyword("");
-                    showToast("✓ Regra criada", "success");
-                    loadCashboard();
-                  }}
-                  style={{ padding: "8px 14px", borderRadius: 8, background: T.violet, color: "#fff", fontWeight: 800, fontSize: 11, border: "none", cursor: "pointer" }}
-                >
-                  + Regra
-                </button>
-              </div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {(dbState.rules || []).map(r => (
-                  <div key={r.id} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "4px 10px", fontSize: 11, display: "flex", alignItems: "center", gap: 6 }}>
-                    <span style={{ color: T.text }}>"{r.condition_value}" → <strong>{catMap.get(r.action_value)?.name || "Categoria"}</strong></span>
-                    <button
-                      type="button"
-                      title="Apagar regra"
-                      aria-label={`Apagar regra ${r.condition_value}`}
-                      onClick={() => setPendingDelete({
-                        title: "Apagar regra de auto-categorização",
-                        message: `Tens a certeza de que queres apagar a regra "${r.condition_value}"?`,
-                        confirmLabel: "Apagar regra",
-                        onConfirm: async () => {
-                          const res = await window.electronAPI?.cashboardDeleteRule(r.id);
-                          if (res?.ok === false) {
-                            showToast("Erro ao apagar regra: " + (res?.error || ""), "danger");
-                            return;
-                          }
-                          showToast("✓ Regra apagada", "info");
-                          loadCashboard();
-                        },
-                      })}
-                      style={{ background: "transparent", border: "none", color: T.rose, cursor: "pointer" }}
-                    >✕</button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </Card>
-
-        </div>
+        <MovimentosRecorrentesTab
+          T={T}
+          activeYm={activeYm}
+          dbState={dbState}
+          catMap={catMap}
+          calendarDays={calendarDays}
+          recurringDetected={recurringDetected}
+          ruleKeyword={ruleKeyword}
+          setRuleKeyword={setRuleKeyword}
+          ruleCategoryId={ruleCategoryId}
+          setRuleCategoryId={setRuleCategoryId}
+          setPendingDelete={setPendingDelete}
+          loadCashboard={loadCashboard}
+          showToast={showToast}
+        />
       )}
       <ImportStatementModal
         open={showImportModal}

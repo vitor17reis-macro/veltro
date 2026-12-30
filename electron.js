@@ -46,7 +46,7 @@ try {
 
 function openSqliteDb(dbFile) {
   const db = new DatabaseSync(dbFile);
-  try { db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 3000;'); } catch {}
+  try { db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 3000;'); } catch (e) { console.warn('[SQLite] PRAGMA WAL falhou:', e.message); }
   return db;
 }
 
@@ -185,7 +185,7 @@ function guardarDados(dados) {
   let anterior = null;
   try {
     anterior = lerDados();
-  } catch {}
+  } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Dados] Falha ao ler estado anterior:', e.message); }
 
   if (!dados._allowEmptyPortfolio && anterior && typeof anterior === 'object') {
     if ((!Array.isArray(dados.portfolio_posicoes) || dados.portfolio_posicoes.length === 0) && Array.isArray(anterior.portfolio_posicoes) && anterior.portfolio_posicoes.length > 0) {
@@ -410,11 +410,11 @@ function createTray() {
 }
 
 function lockSession(notifyRenderer = true) {
-  try { cleanupTempSqlite(); } catch {}
+  try { cleanupTempSqlite(); } catch (e) { console.warn('[Lock] Falha ao limpar SQLite temporário:', e.message); }
   cachedKey = null;
   cachedSalt = null;
   if (tray) {
-    try { tray.setContextMenu(buildTrayMenu({ locked: true })); } catch {}
+    try { tray.setContextMenu(buildTrayMenu({ locked: true })); } catch (e) { console.warn('[Tray] Falha ao atualizar menu em lock:', e.message); }
   }
   if (notifyRenderer && mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('auth-locked');

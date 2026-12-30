@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { createRequire } from "node:module";
 import { DatabaseSync } from "node:sqlite";
 
@@ -35,7 +36,8 @@ function seedFullCashboardDb(dbPath) {
 
 // 1. Roundtrip completo de encriptação SQLite
 test("Sprint 4: roundtrip completo SQLite (enable -> cleanup WAL/SHM/BAK -> locked -> unlock -> backup -> disable)", async () => {
-  const backupOut = path.join(path.dirname(path.resolve(".")), `veltro-s4-bak-${Date.now()}.enc`);
+  const backupDir = fs.mkdtempSync(path.join(os.tmpdir(), "veltro-s4-bak-"));
+  const backupOut = path.join(backupDir, "backup.enc");
   const h = loadElectronHarness({
     initialData: { sal: 1850, desp: 720, portfolio_posicoes: [] },
     dialogSaveResult: { canceled: false, filePath: backupOut },
@@ -90,7 +92,7 @@ test("Sprint 4: roundtrip completo SQLite (enable -> cleanup WAL/SHM/BAK -> lock
     assert.ok(row && Math.abs(row.balance - 2345.67) < 1e-9);
     restoredDb.close();
   } finally {
-    try { if (fs.existsSync(backupOut)) fs.unlinkSync(backupOut); } catch {}
+    try { fs.rmSync(backupDir, { recursive: true, force: true }); } catch {}
     h.cleanup();
   }
 });

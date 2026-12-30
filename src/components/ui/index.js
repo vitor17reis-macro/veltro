@@ -172,6 +172,7 @@ export function Card({ children, style = {}, onClick, variant = "default" }) {
 export function FocusableCard({ children, style = {}, title }) {
   const { T } = useApp();
   const [focused, setFocused] = useState(false);
+  const { dialogProps: expandDialogProps } = useModalA11y(focused, () => setFocused(false), { autoFocus: false });
   const [hover, setHover] = useState(false);
   const surf = T.cardSurface || { background: T.bgCard, borderColor: T.border, boxShadow: T.shadow, backdropFilter: "none" };
   const blur = surf.backdropFilter && surf.backdropFilter !== "none" ? surf.backdropFilter : undefined;
@@ -216,6 +217,7 @@ export function FocusableCard({ children, style = {}, title }) {
           style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.78)", zIndex: 4000, display: "flex", alignItems: "center", justifyContent: "center", padding: 40 }}
         >
           <div
+            {...expandDialogProps}
             className="veltro-modal-panel"
             onClick={e => e.stopPropagation()}
             style={{ background: T.bgCard, border: `1px solid ${T.borderHover}`, borderRadius: T.radiusLg || 24, padding: 36, width: "min(1040px, 92vw)", maxHeight: "88vh", overflowY: "auto", boxShadow: T.shadowHover }}

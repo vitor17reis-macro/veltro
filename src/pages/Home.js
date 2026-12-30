@@ -577,7 +577,7 @@ export default function Home() {
                           color: ytdDiff >= 0 ? T.green : T.rose,
                           border: `1px solid ${ytdDiff >= 0 ? T.green : T.rose}40`,
                         }}>
-                          {ytdDiff >= 0 ? "+" : ""}{ff(ytdDiff)} ({ytdDiff >= 0 ? "+" : ""}{ytdPct.toFixed(1)}% YTD)
+                          <span className="money-blur">{ytdDiff >= 0 ? "+" : ""}{ff(ytdDiff)}</span> ({ytdDiff >= 0 ? "+" : ""}{ytdPct.toFixed(1)}% YTD)
                         </span>
                       )}
                       {loadingHist && <span style={{ fontSize: 10, color: T.textMuted }}>↻ a atualizar cotações históricas...</span>}

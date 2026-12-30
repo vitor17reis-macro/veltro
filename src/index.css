@@ -130,8 +130,8 @@ table, td, th, .money-blur {
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .page-transition, .veltro-tab-panel { animation: none !important; will-change: auto; }
-  .veltro-tab-indicator, .veltro-nav-indicator { transition: none !important; }
+  .page-transition, .veltro-tab-panel { animation: none; will-change: auto; }
+  .veltro-tab-indicator, .veltro-nav-indicator { transition: none; }
 }
 
 .money-blur { transition: filter 0.1s ease; }
@@ -174,5 +174,5 @@ body.theme-light .veltro-skeleton {
 }
 
 @media print {
-  body.hide-values .money-blur { filter: none !important; user-select: auto; }
+  body.hide-values .money-blur { filter: none; user-select: auto; }
 }
