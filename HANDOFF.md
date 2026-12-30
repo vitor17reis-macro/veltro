@@ -1,4 +1,34 @@
-Última atualização: 2026-12-30 (Release `v1.7.0` — Alerta Visual `hybridState` em Configurações, Backups SQLite Assíncronos Coalescidos `<= 52` `*Sync(`, Observabilidade `catch {}` & `Movimentos.js` `< 850` Linhas)
+Última atualização: 2026-12-30 (Release `v1.8.0` — Reconciliação Direta `hybridState` em 1 Passo, `Configuracoes.js` `< 700` Linhas & Auditoria `npm audit --omit=dev`)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v1.8.0`, base `291898a`)
+
+## 1. FASE 1 — RECONCILIAÇÃO DIRETA EM 1 PASSO PARA `hybridState` (`P3-01`)
+- **`electron/ipc/security.js` (`security-reconcile-encryption`):** novo handler IPC fail-closed protegido por `assertTrustedSender`, rate-limiting/lockout persistido (`.veltro-lockout.json`), validação prévia do cenário exato (`encryptionEnabled && plainExists && !encExists`) e confirmação de decifragem em memória de `dados.json` antes de cifrar `cashboard.db` → `cashboard.db.enc` em AES-256-GCM com o mesmo `salt`/`authPinHash`/`authPinSalt` (`0o600` + cleanup `.tmp`), checkpoint `PRAGMA wal_checkpoint(TRUNCATE)`, remoção segura de `cashboard.db`/`-wal`/`-shm` apenas após escrita atómica bem-sucedida, cifragem/limpeza de `cashboard_*.db` em `backups/` e `await onPostUnlockBackup()`.
+- **`preload.js`:** exposto `securityReconcileEncryption(pin)` via `ipcRenderer.invoke("security-reconcile-encryption", pin)`.
+- **`src/pages/configuracoes/ConfiguracoesSegurancaCard.js`:** no cenário `encryptionEnabled && plainExists && !encExists`, o botão **Reconciliar / Re-encriptar** abre o modal de PIN em modo `"reconcile"` (1 passo direto), atualizando `refreshSecStatus(false)` com toast `pt-PT` sem obrigar a desativar e reativar a encriptação.
+
+## 2. FASE 2 — MODULARIZAÇÃO DE `Configuracoes.js` (`P3-02`) & DEPENDÊNCIAS
+- **`src/pages/Configuracoes.js` (`942 → 688` linhas, -27%):** extraído o cartão de **Segurança & Encriptação** (bloqueio com PIN, auto-lock, encriptação, banner `hybridState` e modais de PIN) para `src/pages/configuracoes/ConfiguracoesSegurancaCard.js` (`301` linhas), preservando `<VeltroTabs>` abaixo de `<PageHeader>`, `.money-blur`, `useModalA11y` e compatibilidade total com `tests/e2e/suites/configuracoes.js`.
+- **`npm audit --omit=dev`:** auditadas dependências de runtime (3 vulnerabilidades `high` transitivas em `lodash` e `react-router`/`react-router-dom` em superfícies SSR/RSC não utilizadas pelo desktop local-first com `HashRouter`; zero upgrades arriscados aplicados).
+- **`package.json`:** versão atualizada para `1.8.0`.
+
+## 3. FASE 3 — NOVOS TESTES COMPORTAMENTAIS (`tests/v180Behavioral.test.mjs`)
+- 3 novos testes 100% comportamentais em `os.tmpdir()` (zero `.includes()` em código-fonte):
+  1. Happy path de `security-reconcile-encryption`: cria `cashboard.db.enc` com `0o600`, remove `cashboard.db`/`-wal`/`-shm`, limpa `hybridState`, preserva `dados.json` encriptado e permite `cashboard-load` imediato.
+  2. Fail-closed com PIN errado: recusa com erro, preserva `cashboard.db`, não cria `.db.enc`, mantém `hybridState === true` e incrementa `.veltro-lockout.json`.
+  3. Guarda contra cenário não elegível (plaintext sem `hybridState`): recusa sem modificar nenhum ficheiro.
+
+## 4. MÉTRICAS ANTES / DEPOIS (`v1.7.0 291898a` → `v1.8.0`)
+| Métrica | `v1.7.0` (`291898a`) | `v1.8.0` |
+|---|---|---|
+| `src/pages/Configuracoes.js` | `942` linhas | **`688` linhas** (`< 700`) |
+| Reconciliação `hybridState` (`enc && plain && !encDb`) | 2 passos (desativar/reativar) | **1 passo direto** (`security-reconcile-encryption`) |
+| `*Sync(` em `electron.js` + `electron/` | `48` ocorrências | **`48` ocorrências** (`<= 48`) |
+| `catch {}` silenciosos (`electron*` / repo) | `13` / `20` | **`13` / `19`** (`<= 14` / `<= 21`) |
+| Ficheiros `> 1.000` linhas (`src/` + `electron*`) | `0` | **`0`** |
+| `waitForSelector` / `isVisible()` (`tests/e2e/`) | `0` / `0` | **`0` / `0`** |
+
+---
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v1.7.0`, base `94eb795`)
 

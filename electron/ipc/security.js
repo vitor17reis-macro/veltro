@@ -353,6 +353,155 @@ ipcMain.handle('security-enable-encryption', async (event, pin) => {
   return { ok: true };
 });
 
+ipcMain.handle('security-reconcile-encryption', async (event, pin) => {
+  assertTrustedSender(event);
+  if (Date.now() < pinLockUntil) {
+    return {
+      ok: false,
+      locked: true,
+      retryAfterMs: pinLockUntil - Date.now(),
+      error: 'Demasiadas tentativas. Aguarda um momento.',
+    };
+  }
+
+  let parsed = null;
+  try {
+    parsed = JSON.parse(await fsp.readFile(DATA_PATH, 'utf8'));
+  } catch (e) {
+    if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao ler dados.json na reconciliação:', e.message);
+  }
+  const encryptionEnabled = Boolean(parsed && parsed.__encrypted && parsed.salt && parsed.authPinHash && parsed.authPinSalt);
+  const plainExists = await fileExistsAsync(CASHBOARD_DB_PATH);
+  const encExists = await fileExistsAsync(CASHBOARD_ENC_PATH);
+
+  if (!(encryptionEnabled && plainExists && !encExists)) {
+    return {
+      ok: false,
+      error: 'A reconciliação direta só se aplica quando dados.json está encriptado e cashboard.db ainda está em texto simples.',
+    };
+  }
+
+  const attempt = hashPin(String(pin || ''), parsed.authPinSalt);
+  let match = false;
+  try {
+    match = crypto.timingSafeEqual(Buffer.from(attempt, 'hex'), Buffer.from(parsed.authPinHash, 'hex'));
+  } catch (e) {
+    console.warn('[Security] Erro ao comparar hash de PIN na reconciliação:', e.message);
+    match = false;
+  }
+
+  if (!match) {
+    pinFailedAttempts++;
+    if (pinFailedAttempts >= 5) {
+      pinLockUntil = Date.now() + 30000;
+    }
+    await savePinLockoutState(pinFailedAttempts, pinLockUntil);
+    return { ok: false, error: 'PIN incorreto' };
+  }
+
+  const key = deriveKey(pin, parsed.salt);
+  try {
+    decryptJSON(parsed, key);
+  } catch (e) {
+    console.warn('[Security] Validação de decifragem de dados.json falhou na reconciliação:', e.message);
+    return { ok: false, error: 'Não foi possível validar a chave de encriptação de dados.json.' };
+  }
+
+  pinFailedAttempts = 0;
+  pinLockUntil = 0;
+  await savePinLockoutState(0, 0);
+
+  try {
+    closeSharedSqliteDb();
+    if (DatabaseSync) {
+      let db;
+      try {
+        db = openSqliteDb(CASHBOARD_DB_PATH);
+        db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+      } finally {
+        try {
+          db?.close();
+        } catch (e) {
+          console.warn('[Security] Erro ao fechar SQLite após checkpoint na reconciliação:', e.message);
+        }
+      }
+    }
+    const dbBuf = await fsp.readFile(CASHBOARD_DB_PATH);
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const encBuf = Buffer.concat([cipher.update(dbBuf), cipher.final()]);
+    await writeFileAtomicAsync(CASHBOARD_ENC_PATH, JSON.stringify({
+      __encrypted: true,
+      format: 'sqlite-aes-256-gcm',
+      salt: parsed.salt,
+      iv: iv.toString('hex'),
+      authTag: cipher.getAuthTag().toString('hex'),
+      data: encBuf.toString('base64'),
+      authPinHash: parsed.authPinHash,
+      authPinSalt: parsed.authPinSalt,
+    }));
+    for (const suffix of ['', '-wal', '-shm']) {
+      await unlinkIfExistsAsync(`${CASHBOARD_DB_PATH}${suffix}`, '[Security] Erro ao remover ficheiro SQLite reconciliado:');
+    }
+    if (typeof resetUnlockedSqliteState === 'function') {
+      resetUnlockedSqliteState();
+    }
+    setCachedKey(key);
+    setCachedSalt(parsed.salt);
+  } catch (e) {
+    console.error('Erro ao reconciliar SQLite encriptado:', e.message);
+    return { ok: false, error: 'Falha ao cifrar a base de dados SQLite' };
+  }
+
+  // Cifrar/remover qualquer backup SQLite plaintext (cashboard_*.db) em backups/
+  try {
+    const backupDir = BACKUP_DIR || path.join(USER_DATA_DIR, 'backups');
+    if (await fileExistsAsync(backupDir)) {
+      const entries = await fsp.readdir(backupDir);
+      const plainDbBackups = entries.filter(f => f.startsWith('cashboard_') && f.endsWith('.db'));
+      for (const f of plainDbBackups) {
+        const bPath = path.join(backupDir, f);
+        const encBPath = `${bPath}.enc`;
+        try {
+          const rawBuf = await fsp.readFile(bPath);
+          const ivB = crypto.randomBytes(12);
+          const cipherB = crypto.createCipheriv('aes-256-gcm', key, ivB);
+          const encB = Buffer.concat([cipherB.update(rawBuf), cipherB.final()]);
+          await writeFileAtomicAsync(encBPath, JSON.stringify({
+            __encrypted: true,
+            format: 'sqlite-aes-256-gcm',
+            salt: parsed.salt,
+            iv: ivB.toString('hex'),
+            authTag: cipherB.getAuthTag().toString('hex'),
+            data: encB.toString('base64'),
+            authPinHash: parsed.authPinHash,
+            authPinSalt: parsed.authPinSalt,
+          }));
+        } catch (e) {
+          console.warn('[Security] Erro ao cifrar backup SQLite diário na reconciliação:', e.message);
+        } finally {
+          await unlinkIfExistsAsync(bPath, '[Security] Erro ao remover backup SQLite plaintext na reconciliação:');
+        }
+      }
+    }
+  } catch (e) {
+    if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao limpar backups SQLite na reconciliação:', e.message);
+  }
+
+  if (typeof onPostUnlockBackup === 'function') {
+    try {
+      await onPostUnlockBackup();
+    } catch (e) {
+      console.warn('[Security] Erro no backup SQLite pós-reconciliação:', e.message);
+    }
+  }
+
+  return {
+    ok: true,
+    dbStatus: { plainExists: false, encExists: true, hybridState: false },
+  };
+});
+
 ipcMain.handle('security-disable-encryption', async (event, pin) => {
   assertTrustedSender(event);
   if (!ficheiroPrincipalEstaEncriptado()) return { ok: false, error: 'Não está encriptado' };

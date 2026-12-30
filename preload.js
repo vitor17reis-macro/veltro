@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   securityTouchID: (reason) => ipcRenderer.invoke("security-touch-id", reason),
   securityEnableEncryption:  (pin) => ipcRenderer.invoke("security-enable-encryption", pin),
   securityDisableEncryption: (pin) => ipcRenderer.invoke("security-disable-encryption", pin),
+  securityReconcileEncryption: (pin) => ipcRenderer.invoke("security-reconcile-encryption", pin),
   cashboardLoad:             () => ipcRenderer.invoke("cashboard-load"),
   cashboardSaveNetWorthSnapshot: (row) => ipcRenderer.invoke("cashboard-save-networth-snapshot", row),
   cashboardSavePortfolioHistory: (rows) => ipcRenderer.invoke("cashboard-save-portfolio-history", rows),
