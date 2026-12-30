@@ -7,176 +7,13 @@ import makeTheme from "../theme";
 import { PageHeader, PageShell, Badge, KpiCard, Card } from "../components/ui";
 import VeltroTabs from "../components/VeltroTabs";
 import { useToast } from "../context/ToastContext";
-import VeltroChartTooltip from "../components/VeltroChartTooltip";
 import ConfirmModal from "../components/ConfirmModal";
 import useModalA11y from "../hooks/useModalA11y";
-import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Cell, ReferenceLine } from "recharts";
+import { DESP_CATS, INV_CATS_STATIC, getInvCats, CompactLedgerRow, ModalCompararMeses } from "./tracker/TrackerComponents";
+import TrackerAnaliseTab from "./tracker/TrackerAnaliseTab";
+import TrackerChecklistModal from "./tracker/TrackerChecklistModal";
 
 const FALLBACK_T = makeTheme();
-
-const DESP_CATS = [
-  { k: "d_renda", l: "Renda / Habitação", icon: "🏠" },
-  { k: "d_alimentacao", l: "Alimentação", icon: "🛒" },
-  { k: "d_transporte", l: "Transporte", icon: "🚗" },
-  { k: "d_saude", l: "Saúde / Seguros", icon: "🩺" },
-  { k: "d_lazer", l: "Lazer", icon: "🎉" },
-  { k: "d_outros", l: "Outras Despesas (Ginásio, Café, etc.)", icon: "📦" },
-];
-
-const INV_CATS_STATIC = [
-  { k: "fm", l: "Fundo de Maneio" },
-  { k: "sp", l: "S&P 500" },
-  { k: "car", l: "Meta Veículo" },
-  { k: "cas", l: "Meta Imóvel" },
-  { k: "crypto", l: "Criptoativos" },
-];
-
-const getInvCats = (T) => [
-  { k: "fm", l: "Fundo de Maneio", p: "fm", c: T.cyan, icon: "🛡️" },
-  { k: "sp", l: "S&P 500 (ETF)", p: "sp", c: "#b000ff", icon: "📈" },
-  { k: "crypto", l: "Criptoativos", p: "crypto", c: "#ff5500", icon: "₿" },
-  { k: "car", l: "Poupança Veículo", p: "car", c: T.amber, icon: "🚘" },
-  { k: "cas", l: "Poupança Imóvel", p: "cas", c: T.green, icon: "🏡" },
-];
-
-function CompactLedgerRow({ icon, label, value, planValue, onChange, disabled, color, isReadOnly, isOutflow = false, compact = false }) {
-  const { T } = useApp();
-  const numVal = Number(value || 0);
-  const hasPlan = planValue !== undefined && planValue !== null && planValue > 0;
-  const diff = hasPlan ? numVal - planValue : null;
-  const pctOfPlan = hasPlan ? Math.min(140, (numVal / planValue) * 100) : null;
-  const isGood = diff === null ? true : isOutflow ? diff <= 0 : diff >= 0;
-  const diffCol = diff === 0 ? T.textMuted : isGood ? T.green : T.rose;
-
-  return (
-    <div style={{
-      padding: compact ? "9px 11px" : "11px 14px",
-      background: T.bgInput,
-      border: `1px solid ${T.border}`,
-      borderRadius: 10,
-      display: "flex",
-      flexDirection: "column",
-      gap: 6,
-      minWidth: 0,
-      overflow: "hidden",
-      transition: "border-color 0.15s",
-    }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: compact ? 8 : 12, minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0, flex: 1, overflow: "hidden" }}>
-          {icon && <span style={{ fontSize: 13 }}>{icon}</span>}
-          <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: T.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {label}
-            </span>
-            {hasPlan && (
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2 }}>
-                <span style={{ fontSize: 10, color: T.textMuted }}>
-                  Plano: <span className="money-blur" style={{ color: T.textSub, fontWeight: 600 }}>{ff(planValue)}</span>
-                </span>
-                {diff !== null && (
-                  <span className="money-blur v-num" style={{ fontSize: 10, fontWeight: 800, color: diffCol }}>
-                    (<span className="money-blur">{diff > 0 ? "+" : ""}{ff(diff)}</span>)
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <input
-          className="ledger-num-input v-num money-blur"
-          aria-label={label}
-          type={disabled || isReadOnly ? "text" : "number"}
-          step="0.01"
-          inputMode="decimal"
-          disabled={disabled || isReadOnly}
-          value={
-            disabled || isReadOnly
-              ? (value !== "" && value != null && Number.isFinite(Number(value))
-                  ? Number(value).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                  : "")
-              : (value ?? "")
-          }
-          onChange={(e) => onChange && onChange(e.target.value)}
-          placeholder="0.00"
-          style={{
-            width: compact ? 86 : 112,
-            flexShrink: 0,
-            background: disabled || isReadOnly ? "transparent" : (T.bgCardAlt || T.bgCard),
-            border: disabled || isReadOnly ? "none" : `1px solid ${T.border}`,
-            borderRadius: 7,
-            padding: compact ? "5px 6px" : "6px 10px",
-            color: disabled || isReadOnly ? T.textSub : color,
-            fontSize: compact ? 13 : 14,
-            fontWeight: 800,
-            fontFamily: "var(--v-font-num)",
-            textAlign: "right",
-            outline: "none",
-          }}
-        />
-      </div>
-
-      {hasPlan && (
-        <div style={{ height: 3, background: T.trackBg, borderRadius: 2, overflow: "hidden" }}>
-          <div style={{
-            height: "100%",
-            width: `${Math.min(100, pctOfPlan)}%`,
-            background: isGood ? color : T.rose,
-            borderRadius: 2,
-            transition: "width 0.25s ease",
-          }} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ModalCompararMeses({ mesesA, mesesB, realData, T, onClose }) {
-  const { dialogProps } = useModalA11y(true, onClose);
-  const rvA = realData?.[mesesA] || {};
-  const rvB = realData?.[mesesB] || {};
-
-  const totalA = Number(rvA.sp || 0) + Number(rvA.fm || 0) + Number(rvA.car || 0) + Number(rvA.cas || 0) + Number(rvA.crypto || 0);
-  const totalB = Number(rvB.sp || 0) + Number(rvB.fm || 0) + Number(rvB.car || 0) + Number(rvB.cas || 0) + Number(rvB.crypto || 0);
-
-  const Linha = ({ label, a, b, isMoney = true }) => {
-    const diff = (Number(b) || 0) - (Number(a) || 0);
-    const diffColor = diff > 0 ? T.green : diff < 0 ? T.rose : T.textMuted;
-    return (
-      <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr 1fr 1fr", gap: 12, padding: "9px 0", borderBottom: `1px solid ${T.border}`, alignItems: "center" }}>
-        <span style={{ fontSize: 11, color: T.textSub }}>{label}</span>
-        <span className={`v-num${isMoney ? " money-blur" : ""}`} style={{ fontSize: 12, fontWeight: 700, color: T.text, textAlign: "right" }}>{isMoney ? ff(a || 0) : (a || 0)}</span>
-        <span className={`v-num${isMoney ? " money-blur" : ""}`} style={{ fontSize: 12, fontWeight: 700, color: T.text, textAlign: "right" }}>{isMoney ? ff(b || 0) : (b || 0)}</span>
-        <span className={`v-num${isMoney ? " money-blur" : ""}`} style={{ fontSize: 11, fontWeight: 700, color: diffColor, textAlign: "right" }}>{diff === 0 ? "—" : `${diff > 0 ? "+" : ""}${isMoney ? ff(diff) : diff}`}</span>
-      </div>
-    );
-  };
-
-  return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.88)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
-      <div {...dialogProps} aria-label="Comparar Meses Auditados" style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 18, padding: 28, width: "min(620px, 92vw)", maxHeight: "88vh", overflowY: "auto", outline: "none" }} onClick={e => e.stopPropagation()}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-          <div className="v-num" style={{ fontSize: 18, fontWeight: 800, color: T.text }}>Comparar Meses Auditados</div>
-          <button type="button" aria-label="Fechar comparação" onClick={onClose} style={{ background: "transparent", border: `1px solid ${T.border}`, color: T.textMuted, borderRadius: 8, width: 32, height: 32, cursor: "pointer" }}>✕</button>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr 1fr 1fr", gap: 12, marginBottom: 8, paddingBottom: 8, borderBottom: `2px solid ${T.border}` }}>
-          <span style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Rubrica</span>
-          <span className="v-num" style={{ fontSize: 11, fontWeight: 800, color: T.cyan, textAlign: "right" }}>{mLabel(mesesA)}</span>
-          <span className="v-num" style={{ fontSize: 11, fontWeight: 800, color: T.violet, textAlign: "right" }}>{mLabel(mesesB)}</span>
-          <span style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", textAlign: "right" }}>Diferença</span>
-        </div>
-
-        <Linha label="Salário Real" a={rvA.sal_real} b={rvB.sal_real} />
-        {DESP_CATS.map(c => <Linha key={c.k} label={c.l} a={rvA[c.k]} b={rvB[c.k]} />)}
-        {INV_CATS_STATIC.map(c => <Linha key={c.k} label={c.l} a={rvA[c.k]} b={rvB[c.k]} />)}
-        <div style={{ marginTop: 10, paddingTop: 10, borderTop: `2px solid ${T.border}` }}>
-          <Linha label="Total Investido no Mês" a={totalA} b={totalB} />
-        </div>
-      </div>
-    </div>
-  );
-}
 
 export default function Tracker() {
   const context = useApp();
@@ -859,147 +696,20 @@ function TrackerContent({ context }) {
         )}
 
         {/* ── ABA 2: FLUXO & EFICIÊNCIA (ANALÍTICA EXECUTIVA DO MÊS) ────── */}
-        {trackerTab === "analise" && (() => {
-          const histMonths = realKeys.filter(k => {
-            const r = realData?.[k];
-            return r && Number(r.sal_real || 0) > 0;
-          });
-          const calcSr = (r) => {
-            const s = Number(r?.sal_real || 0);
-            if (s <= 0) return 0;
-            const d = DESP_CATS.reduce((a, c) => a + Number(r?.[c.k] || 0), 0) || Number(r?.desp_real || 0);
-            return ((s - d) / s) * 100;
-          };
-          const avgSrHist = histMonths.length > 0
-            ? histMonths.reduce((acc, k) => acc + calcSr(realData[k]), 0) / histMonths.length
-            : null;
-          const prevMData = realData?.[viewM - 1];
-          const prevSr = prevMData && Number(prevMData.sal_real || 0) > 0 ? calcSr(prevMData) : null;
-          const curNetSr = audit.sal > 0 ? ((audit.sal - audit.despFinal) / audit.sal) * 100 : 0;
-          const deltaVsAvg = avgSrHist != null ? curNetSr - avgSrHist : null;
-          const budgetPct = getP("desp") > 0 ? (audit.despFinal / getP("desp")) * 100 : 0;
-          const signedFlowData = waterfallSteps.map((s) => ({
-            ...s,
-            signedVal: Number(s.rawValue || 0),
-          }));
-          const topDespesas = [...thisMonthDespesas].sort((a, b) => b.thisVal - a.thisVal).slice(0, 6);
-          const totalDespMes = Math.max(1, audit.despFinal);
-
-          return (
-            <div key="tracker-analise" className="veltro-tab-panel" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              {/* Faixa de Eficiência: leitura imediata sem redundância */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
-                <Card style={{ padding: "14px 16px" }}>
-                  <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Taxa de Poupança Líquida</div>
-                  <div className="v-num" style={{ fontSize: 22, fontWeight: 800, color: curNetSr >= (avgSrHist ?? 20) ? T.green : T.amber, marginTop: 4 }}>
-                    {curNetSr.toFixed(1)}%
-                  </div>
-                  <div style={{ fontSize: 11, color: T.textSub, marginTop: 4 }}>
-                    {deltaVsAvg != null
-                      ? `${deltaVsAvg >= 0 ? "+" : ""}${deltaVsAvg.toFixed(1)} p.p. vs. média (${avgSrHist.toFixed(1)}%)`
-                      : "Sem média histórica suficiente"}
-                    {prevSr != null ? ` · Mês ant.: ${prevSr.toFixed(1)}%` : ""}
-                  </div>
-                </Card>
-
-                <Card style={{ padding: "14px 16px" }}>
-                  <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Fluxo Líquido (Salário − Despesas)</div>
-                  <div className="v-num money-blur" style={{ fontSize: 22, fontWeight: 800, color: (audit.sal - audit.despFinal) >= 0 ? T.cyan : T.rose, marginTop: 4 }}>
-                    {ff2(audit.sal - audit.despFinal)}
-                  </div>
-                  <div style={{ fontSize: 11, color: T.textSub, marginTop: 4 }}>
-                    Investido: <span className="money-blur">{ff2(audit.inv)}</span> · Livre: <span className="money-blur" style={{ color: audit.livre >= 0 ? T.green : T.rose }}>{ff2(audit.livre)}</span>
-                  </div>
-                </Card>
-
-                <Card style={{ padding: "14px 16px" }}>
-                  <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Execução do Orçamento</div>
-                  <div className="v-num" style={{ fontSize: 22, fontWeight: 800, color: budgetPct <= 100 ? T.green : T.rose, marginTop: 4 }}>
-                    {budgetPct.toFixed(0)}%
-                  </div>
-                  <div style={{ fontSize: 11, color: T.textSub, marginTop: 4 }}>
-                    {budgetPct <= 100
-                      ? <>Abaixo do teto em <span className="money-blur" style={{ color: T.green }}>{ff2(getP("desp") - audit.despFinal)}</span></>
-                      : <>Acima do teto em <span className="money-blur" style={{ color: T.rose }}>{ff2(audit.despFinal - getP("desp"))}</span></>}
-                  </div>
-                </Card>
-
-                {savingsEff && (
-                  <Card style={{ padding: "14px 16px" }}>
-                    <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.06em" }}>Margem vs. Alvo do Plano</div>
-                    <div className="v-num money-blur" style={{ fontSize: 22, fontWeight: 800, color: savingsEff.margin >= 0 ? T.green : T.rose, marginTop: 4 }}>
-                      {savingsEff.margin >= 0 ? "+" : ""}{ff2(savingsEff.margin)}
-                    </div>
-                    <div style={{ fontSize: 11, color: T.textSub, marginTop: 4 }}>
-                      Alvo do plano: <strong>{pp(savingsEff.neededRate)}</strong> de poupança
-                    </div>
-                  </Card>
-                )}
-              </div>
-
-              {/* Gráfico de Fluxo com eixo assinado + Top Rubricas com barras proporcionais */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
-                <Card style={{ padding: 20 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                    <div>
-                      <div style={{ fontSize: 12, fontWeight: 800, color: T.text, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                        Fluxo de Caixa do Mês ({mLabel(viewM)})
-                      </div>
-                      <div style={{ fontSize: 11, color: T.textMuted }}>Barras com sinal real (valores negativos abaixo da linha €0)</div>
-                    </div>
-                  </div>
-                  <ResponsiveContainer width="100%" height={220}>
-                    <BarChart data={signedFlowData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
-                      <XAxis dataKey="label" stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 11 }} tickLine={false} axisLine={false} />
-                      <YAxis tickFormatter={ff} stroke={T.textFaint} tick={{ fill: T.textMuted, fontSize: 10 }} tickLine={false} axisLine={false} width={60} />
-                      <ReferenceLine y={0} stroke={T.borderHover || T.border} strokeDasharray="3 3" />
-                      <Tooltip
-                        cursor={{ fill: "rgba(255,255,255,0.04)" }}
-                        content={<VeltroChartTooltip valueFormatter={(v) => ff2(v)} />}
-                      />
-                      <Bar dataKey="signedVal" name="Montante" radius={[6, 6, 0, 0]} maxBarSize={56} isAnimationActive={false}>
-                        {signedFlowData.map((s, i) => <Cell key={i} fill={s.color} opacity={0.92} />)}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                </Card>
-
-                <Card style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 800, color: T.text, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                      Eficiência de Poupança & Impacto FIRE
-                    </div>
-                    <div style={{ fontSize: 11, color: T.textMuted }}>Peso de cada rubrica no orçamento e custo equivalente em dias FIRE</div>
-                  </div>
-                  {topDespesas.length > 0 ? (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                      {topDespesas.map((c, i) => {
-                        const pct = Math.min(100, (c.thisVal / totalDespMes) * 100);
-                        return (
-                          <div key={i} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
-                              <span style={{ color: T.text, fontWeight: 600 }}>{c.l}</span>
-                              <span className="v-num" style={{ fontWeight: 700, color: T.text }}>
-                                <span className="money-blur">{ff2(c.thisVal)}</span>
-                                <span style={{ color: T.textMuted, fontSize: 10, marginLeft: 6 }}>{pct.toFixed(0)}%</span>
-                                <span style={{ color: T.amber, fontSize: 10, marginLeft: 6 }}>({c.fireDaysThisMonth}d FIRE)</span>
-                              </span>
-                            </div>
-                            <div style={{ height: 5, borderRadius: 999, background: T.bgInput, overflow: "hidden" }}>
-                              <div style={{ width: `${pct}%`, height: "100%", borderRadius: 999, background: i === 0 ? T.rose : T.amber }} />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div style={{ fontSize: 12, color: T.textMuted, padding: "12px 0" }}>Sem despesas registadas neste mês.</div>
-                  )}
-                </Card>
-              </div>
-            </div>
-          );
-        })()}
+        {/* ── ABA 2: FLUXO & EFICIÊNCIA (ANALÍTICA EXECUTIVA DO MÊS) ────── */}
+        {trackerTab === "analise" && (
+          <TrackerAnaliseTab
+            T={T}
+            viewM={viewM}
+            realKeys={realKeys}
+            realData={realData}
+            audit={audit}
+            getP={getP}
+            waterfallSteps={waterfallSteps}
+            thisMonthDespesas={thisMonthDespesas}
+            savingsEff={savingsEff}
+          />
+        )}
 
         {compareSelection.length === 2 && (
           <ModalCompararMeses
@@ -1011,46 +721,18 @@ function TrackerContent({ context }) {
           />
         )}
       {showChecklist && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.82)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={() => setShowChecklist(false)}>
-          <div {...checklistDialogProps} aria-label={`Checklist de Fim de Mês (${mLabel(viewM)})`} style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 18, padding: 24, width: "min(480px, 92vw)", outline: "none" }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-              <div>
-                <div className="v-num" style={{ fontSize: 16, fontWeight: 800, color: T.text }}>Checklist de Fim de Mês ({mLabel(viewM)})</div>
-                <div style={{ fontSize: 11, color: T.textMuted }}>Fluxo recomendado em 3 passos</div>
-              </div>
-              <button type="button" aria-label="Fechar checklist" onClick={() => setShowChecklist(false)} style={{ background: "transparent", border: `1px solid ${T.border}`, color: T.textMuted, borderRadius: 8, width: 30, height: 30, cursor: "pointer" }}>✕</button>
-            </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ padding: 12, borderRadius: 10, background: T.bgElevated, border: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>1. Sincronizar Movimentos SQLite</div>
-                  <div style={{ fontSize: 11, color: T.textMuted }}>{pendingSync ? `${pendingSync.txCount} movimento(s) por sincronizar` : "Sincronizado ou pronto a puxar"}</div>
-                </div>
-                <button disabled={isConfirmed} onClick={() => handleSyncFromCashboard(false)} style={{ background: T.cyan, color: T.isDark ? "#05070a" : "#ffffff", border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 800, cursor: isConfirmed ? "not-allowed" : "pointer", opacity: isConfirmed ? 0.5 : 1 }}>
-                  ⚡ Sincronizar
-                </button>
-              </div>
-              <div style={{ padding: 12, borderRadius: 10, background: T.bgElevated, border: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>2. Confirmar aportes no Portfólio</div>
-                  <div style={{ fontSize: 11, color: T.textMuted }}>ETFs: <span className="money-blur">{ff(rv.sp || 0)}</span> · Cripto: <span className="money-blur">{ff(rv.crypto || 0)}</span></div>
-                </div>
-                <button onClick={() => { setShowChecklist(false); navigate("/portfolio"); }} style={{ background: T.bgElevated, color: T.cyan, border: `1px solid ${T.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
-                  Abrir Portfólio →
-                </button>
-              </div>
-              <div style={{ padding: 12, borderRadius: 10, background: T.bgElevated, border: `1px solid ${T.border}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>3. Bloquear mês (LOCKED)</div>
-                  <div style={{ fontSize: 11, color: T.textMuted }}>{isConfirmed ? "Este mês já está fechado e protegido" : "Protege os valores reais contra alterações"}</div>
-                </div>
-                <button onClick={async () => { await toggleConfirm(); setShowChecklist(false); }} style={{ background: isConfirmed ? `${T.green}22` : T.green, color: isConfirmed ? T.green : (T.isDark ? "#05070a" : "#ffffff"), border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
-                  {isConfirmed ? "Reabrir" : "🔒 Fechar Mês"}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <TrackerChecklistModal
+          T={T}
+          viewM={viewM}
+          dialogProps={checklistDialogProps}
+          pendingSync={pendingSync}
+          isConfirmed={isConfirmed}
+          rv={rv}
+          onClose={() => setShowChecklist(false)}
+          onSync={() => handleSyncFromCashboard(false)}
+          onOpenPortfolio={() => { setShowChecklist(false); navigate("/portfolio"); }}
+          onToggleConfirm={async () => { await toggleConfirm(); setShowChecklist(false); }}
+        />
       )}
       <ConfirmModal
         open={confirmBatchClear}

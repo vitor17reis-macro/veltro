@@ -98,14 +98,14 @@ async function runPortfolioSuite(win, checkRoute) {
   const estratTab = win.locator('button:has-text("Estratégia & Risco")').first();
   await estratTab.waitFor({ state: "visible", timeout: 5000 });
   await estratTab.click();
-  await win.waitForSelector("text=Raio-X & Saúde Estrutural", { timeout: 5000 });
+  await expect(win.getByText("Raio-X & Saúde Estrutural")).toBeVisible({ timeout: 10000 });
   await win.waitForSelector("text=Stress Test de Cenários Extremos", { timeout: 5000 });
   await win.locator('button:has-text("Configurar Bandas")').click();
   const bandaInput = win.locator('div:has(> label:text-is("Banda ± (%)")) input').first();
   await bandaInput.waitFor({ state: "visible", timeout: 5000 });
   await bandaInput.fill("7");
   await win.getByRole("button", { name: "Guardar Estratégia" }).click();
-  await win.waitForSelector("text=Rebalanceamento por Bandas (±7%)", { timeout: 5000 });
+  await expect(win.getByText("Rebalanceamento por Bandas (±7%)")).toBeVisible({ timeout: 10000 });
   await win.locator('button:has-text("Análise Quantitativa Avançada")').click();
   await win.waitForSelector("text=Painel de Risco", { timeout: 5000 });
   const quantText = await win.locator("body").innerText();
@@ -119,11 +119,11 @@ async function runPortfolioSuite(win, checkRoute) {
   await win.waitForTimeout(200);
   await checkRoute("Portfólio (Mercado & DCA)");
   await estratTab.click();
-  await win.waitForSelector("text=Rebalanceamento por Bandas (±7%)", { timeout: 5000 });
+  await expect(win.getByText("Rebalanceamento por Bandas (±7%)")).toBeVisible({ timeout: 10000 });
 
   // 5. Aba Transações (ZONA CONGELADA — validar integridade)
   await win.locator('button:has-text("Transações")').first().click();
-  await win.waitForSelector("text=Histórico Global de Transações", { timeout: 5000 });
+  await expect(win.getByText("Histórico Global de Transações")).toBeVisible({ timeout: 10000 });
   expect(await win.locator("body").innerText()).toContain("Compra E2E");
   await checkRoute("Portfólio (Transações — zona congelada)");
 
@@ -131,7 +131,7 @@ async function runPortfolioSuite(win, checkRoute) {
   const irsTab = win.locator('button:has-text("Fiscalidade PT")').first();
   await irsTab.waitFor({ state: "visible", timeout: 5000 });
   await irsTab.click();
-  await win.waitForSelector("text=Lotes Fiscais Abertos (FIFO · Art. 43.º CIRS)", { timeout: 5000 });
+  await expect(win.getByText("Lotes Fiscais Abertos (FIFO · Art. 43.º CIRS)")).toBeVisible({ timeout: 10000 });
   const irsText = await win.locator("body").innerText();
   expect(irsText).toContain("Ativo E2E Editado");
   expect(irsText).toMatch(/Exportar Dossier FIFO \(CSV\)/i);

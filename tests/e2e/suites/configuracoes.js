@@ -125,6 +125,7 @@ async function runConfiguracoesSuite(win, checkRoute) {
   await lockInput.fill("654321");
   await win.getByRole("button", { name: "Desbloquear", exact: true }).click();
   await win.locator("text=Veltro PRO Bloqueado").waitFor({ state: "hidden", timeout: 10000 });
+  await expect.poll(() => win.evaluate(() => (document.body.innerText || "").trim().length), { timeout: 10000 }).toBeGreaterThan(20);
   await checkRoute("LockScreen (desbloqueado)");
 
   // Voltar a Segurança & Atalhos e desativar PIN

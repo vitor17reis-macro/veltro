@@ -1,4 +1,33 @@
-Última atualização: 2026-12-30 (Release `v1.3.0` — Isolamento de Testes, Observabilidade, Modularização UI, Privacidade & A11y)
+Última atualização: 2026-12-30 (Release `v1.4.0` — Integridade QA `noUndef`, Estabilidade E2E, Desmonolitização `Planning`/`Tracker`, I/O Assíncrono & Idempotência `will-quit`)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v1.4.0`, base `bf8d33d`)
+
+## 1. FASE 1 — INTEGRIDADE DE QA (`P1-01` & `P2-01`)
+- **`tests/noUndef.test.mjs` (`P1-01`):** eliminado o falso negativo silencioso (ESLint inexistente + `catch` a filtrar `no-undef`). Substituído por análise real via API do compilador `typescript` (`ts.createProgram`, `allowJs`/`checkJs`/`ReactJSX`, códigos `TS2304`/`TS2552`/`TS2663` + diagnósticos sintáticos) sobre `src/pages`, `src/components`, `src/context` e `src/layout`, com auto-teste anti-falso-negativo que valida a deteção de `variavelInexistenteV140` num ficheiro sintético em `os.tmpdir()`.
+- **`tests/e2e/suites/portfolio.js` (`P2-01`):** substituídos `waitForSelector(..., { timeout: 5000 })` pós-troca de sub-aba (incluindo linha 122 `Rebalanceamento por Bandas (±7%)`) por asserções web-first `await expect(win.getByText(...)).toBeVisible({ timeout: 10000 })` (`0` `isVisible()` preservado).
+
+## 2. FASE 2 — DESMONOLITIZAÇÃO UI (`P2-02`)
+- **`src/pages/Planning.js` (`1.951 → 962` linhas, -51%):** extraído em 7 módulos coesos em `src/pages/planning/` (`planningHelpers.js`, `PlanningPhasesCard.js`, `PlanningEditorModal.js`, `PlanningTrajectorySection.js`, `PlanningCompletedGoalsCard.js`, `PlanningCompareTab.js`, `PlanningGridTab.js`), preservando `<VeltroTabs>` imediatamente abaixo de `<PageHeader>`, `useModalA11y` em `showSliders` e todos os `.money-blur`.
+- **`src/pages/Tracker.js` (`1.070 → 752` linhas, -30%):** extraído em 3 módulos coesos em `src/pages/tracker/` (`TrackerComponents.js`, `TrackerAnaliseTab.js`, `TrackerChecklistModal.js`), preservando `ModalCompararMeses`, `showChecklist`, sincronização SQLite e todos os `.money-blur`.
+- **Ficheiros `> 1.000` linhas (`src/` + `electron`):** reduzidos de **7 → 5**.
+
+## 3. FASE 3 — REDUÇÃO DE I/O SÍNCRONO, FIX `BACKUP_DIR` & IDEMPOTÊNCIA (`P2-03` & `P3-01`)
+- **`electron/ipc/security.js`, `electron/ipc/cashboard.js`, `electron.js` (`P2-03`):** chamadas `*Sync(` em `electron.js` + `electron/` reduzidas de **`86` (auditado `81`) → `49`** convertendo hot paths em handlers `async` (`security-status`, `security-set-pin`, `security-enable-encryption`, `security-disable-encryption`, `security-verify-pin`, `export-encrypted-backup`, `export-pdf` e limpeza de temporários órfãos no arranque) para `fs.promises` com `writeFileAtomicAsync`. Mantidas síncronas apenas as operações exigidas por segurança/shutdown (`cleanupTempSqlite`/`syncEncryptedSqlite` em `exit`/`will-quit`, `DatabaseSync`, `scryptSync` e leitura inicial de arranque).
+- **Bug extra corrigido (inspeção independente):** `BACKUP_DIR` não era passado nem desestruturado em `registerSecurityHandlers` (`electron/ipc/security.js`), causando `ReferenceError` apanhado silenciosamente em `security-enable-encryption` e impedindo a re-encriptação dos backups diários pré-existentes em `backups/`. Corrigido em `electron.js` + `electron/ipc/security.js` e coberto por teste comportamental.
+- **`electron/ipc/cashboard.js` (`P3-01`):** `app.on('will-quit', invokeLatestCleanup)` protegido pelo guard idempotente `Symbol.for('veltro.cleanupRegistered')` em `app`, invocando `process[Symbol.for('veltro.cleanupFn')]`.
+- **`package.json`:** versão atualizada para `1.4.0`.
+
+## 4. FASE 4 — NOVOS TESTES COMPORTAMENTAIS (`tests/v140Behavioral.test.mjs`)
+- 2 novos testes comportamentais (+ 1 auto-teste em `tests/noUndef.test.mjs`):
+  1. Idempotência de `app.on('will-quit')` ao registar `createCashboardModule` várias vezes na mesma instância `app`.
+  2. Re-encriptação real via `fs.promises` de backups diários pré-existentes em `backups/dados_*.json` ao ativar encriptação.
+  3. Auto-verificação anti-falso-negativo em `tests/noUndef.test.mjs`.
+
+## 5. MÉTRICAS & VALIDAÇÃO
+- `catch {}`: **`14`** (`electron`) / **`21`** (repo total); `*Sync(` (`electron`): **`49`**; `!important` (`src/`): **`4`** linhas; `sendSync`: **`0`**; `isVisible()` (`tests/e2e/`): **`0`**.
+- Validado nesta VM (Node 18.20.4): `node --check` em `electron.js` e `electron/ipc/*.js` (`OK`), auditoria estática de imports (`FULL_SRC_IMPORT_ERRORS: 0`) e simetria de props (`100%`), e **`25/25`** testes compatíveis a passar (`v140Behavioral`, `securityCryptoPin`, `securityElectronCsp`, `market`).
+
+---
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v1.3.0`, base `a7b65bd`)
 

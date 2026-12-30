@@ -491,7 +491,7 @@ ipcMain.handle('export-pdf', async (event) => {
       return { ok: false, cancelled: true };
     }
 
-    fs.writeFileSync(filePath, pdfBuffer);
+    await fs.promises.writeFile(filePath, pdfBuffer);
     return { ok: true, path: filePath };
   } catch (e) {
     console.error('Erro ao exportar PDF:', e.message);
@@ -551,6 +551,7 @@ registerSecurityHandlers({
   assertTrustedSender,
   USER_DATA_DIR,
   DATA_PATH,
+  BACKUP_DIR,
   CASHBOARD_DB_PATH,
   CASHBOARD_ENC_PATH,
   ficheiroPrincipalEstaEncriptado,

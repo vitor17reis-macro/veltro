@@ -4,6 +4,37 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+const fsp = fs.promises;
+
+async function fileExistsAsync(targetPath) {
+  try {
+    await fsp.access(targetPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function writeFileAtomicAsync(targetPath, content) {
+  const tmpPath = `${targetPath}.tmp.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
+  if (Buffer.isBuffer(content)) {
+    await fsp.writeFile(tmpPath, content);
+  } else {
+    await fsp.writeFile(tmpPath, content, 'utf8');
+  }
+  await fsp.rename(tmpPath, targetPath);
+}
+
+async function unlinkIfExistsAsync(targetPath, warnLabel) {
+  try {
+    await fsp.unlink(targetPath);
+  } catch (e) {
+    if (e?.code !== 'ENOENT' && warnLabel) {
+      console.warn(warnLabel, e.message);
+    }
+  }
+}
+
 function registerSecurityHandlers({
   app,
   ipcMain,
@@ -12,6 +43,7 @@ function registerSecurityHandlers({
   assertTrustedSender,
   USER_DATA_DIR,
   DATA_PATH,
+  BACKUP_DIR,
   CASHBOARD_DB_PATH,
   CASHBOARD_ENC_PATH,
   ficheiroPrincipalEstaEncriptado,
@@ -47,14 +79,13 @@ ipcMain.handle('security-status', async (event) => {
   let enabled = false;
   let encryptionEnabled = false;
   try {
-    if (fs.existsSync(DATA_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
-      if (parsed.__encrypted) {
-        enabled = !!parsed.authPinHash;
-        encryptionEnabled = true;
-      } else {
-        enabled = !!(parsed.seguranca || {}).enabled;
-      }
+    const raw = await fsp.readFile(DATA_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed.__encrypted) {
+      enabled = !!parsed.authPinHash;
+      encryptionEnabled = true;
+    } else {
+      enabled = !!(parsed.seguranca || {}).enabled;
     }
   } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao ler estado de encriptação:', e.message); }
   if (!encryptionEnabled) {
@@ -96,9 +127,9 @@ ipcMain.handle('security-set-pin', async (event, pin) => {
     const prevSalt = getCachedSalt();
     const novoEncKeySalt = crypto.randomBytes(16).toString('hex');
     const novaKey = deriveKey(pin, novoEncKeySalt);
-    if (fs.existsSync(CASHBOARD_ENC_PATH)) {
+    if (await fileExistsAsync(CASHBOARD_ENC_PATH)) {
       const activeTmp = getActiveSqlitePath();
-      if (!activeTmp || !fs.existsSync(activeTmp)) {
+      if (!activeTmp || !(await fileExistsAsync(activeTmp))) {
         return { ok: false, error: 'Base de dados SQLite encriptada inacessível para re-encriptação' };
       }
       try {
@@ -111,12 +142,12 @@ ipcMain.handle('security-set-pin', async (event, pin) => {
             try { db?.close(); } catch {}
           }
         }
-        const sqlitePlainBuf = fs.readFileSync(activeTmp);
+        const sqlitePlainBuf = await fsp.readFile(activeTmp);
         const iv = crypto.randomBytes(12);
         const cipher = crypto.createCipheriv('aes-256-gcm', novaKey, iv);
         const encData = Buffer.concat([cipher.update(sqlitePlainBuf), cipher.final()]);
         const authTag = cipher.getAuthTag();
-        writeFileAtomicSync(CASHBOARD_ENC_PATH, JSON.stringify({
+        await writeFileAtomicAsync(CASHBOARD_ENC_PATH, JSON.stringify({
           __encrypted: true,
           format: 'sqlite-aes-256-gcm',
           salt: novoEncKeySalt,
@@ -171,9 +202,9 @@ function loadPinLockoutState() {
   } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao ler lockout PIN:', e.message); }
   return { attempts: 0, lockUntil: 0 };
 }
-function savePinLockoutState(attempts, lockUntil) {
+async function savePinLockoutState(attempts, lockUntil) {
   try {
-    writeFileAtomicSync(PIN_LOCKOUT_PATH, JSON.stringify({ attempts, lockUntil }));
+    await writeFileAtomicAsync(PIN_LOCKOUT_PATH, JSON.stringify({ attempts, lockUntil }));
   } catch (e) { console.warn('[Security] Erro ao persistir lockout PIN:', e.message); }
 }
 const _initLockout = loadPinLockoutState();
@@ -196,10 +227,10 @@ ipcMain.handle('security-enable-encryption', async (event, pin) => {
   setCachedSalt(encKeySalt);
 
   const payload = encryptJSON(dados, getCachedKey(), getCachedSalt());
-  writeFileAtomicSync(DATA_PATH, JSON.stringify(payload));
+  await writeFileAtomicAsync(DATA_PATH, JSON.stringify(payload));
 
   // Encriptar base de dados SQLite real (~/.cashboard/cashboard.db -> .db.enc)
-  if (fs.existsSync(CASHBOARD_DB_PATH)) {
+  if (await fileExistsAsync(CASHBOARD_DB_PATH)) {
     try {
       closeSharedSqliteDb();
       if (DatabaseSync) {
@@ -211,11 +242,11 @@ ipcMain.handle('security-enable-encryption', async (event, pin) => {
           try { db?.close(); } catch {}
         }
       }
-      const dbBuf = fs.readFileSync(CASHBOARD_DB_PATH);
+      const dbBuf = await fsp.readFile(CASHBOARD_DB_PATH);
       const iv = crypto.randomBytes(12);
       const cipher = crypto.createCipheriv('aes-256-gcm', getCachedKey(), iv);
       const encBuf = Buffer.concat([cipher.update(dbBuf), cipher.final()]);
-      writeFileAtomicSync(CASHBOARD_ENC_PATH, JSON.stringify({
+      await writeFileAtomicAsync(CASHBOARD_ENC_PATH, JSON.stringify({
         __encrypted: true,
         format: 'sqlite-aes-256-gcm',
         salt: getCachedSalt(),
@@ -226,10 +257,7 @@ ipcMain.handle('security-enable-encryption', async (event, pin) => {
         authPinSalt: seg.salt,
       }));
       for (const suffix of ['', '-wal', '-shm']) {
-        const p = `${CASHBOARD_DB_PATH}${suffix}`;
-        if (fs.existsSync(p)) {
-          try { fs.unlinkSync(p); } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao remover ficheiro SQLite:', e.message); }
-        }
+        await unlinkIfExistsAsync(`${CASHBOARD_DB_PATH}${suffix}`, '[Security] Erro ao remover ficheiro SQLite:');
       }
     } catch (e) {
       console.error('Erro ao encriptar SQLite:', e.message);
@@ -240,33 +268,35 @@ ipcMain.handle('security-enable-encryption', async (event, pin) => {
   // Remover backup pré-SQLite em texto simples (dados.json.pre-sqlite.bak)
   try {
     const preSqliteBak = `${DATA_PATH}.pre-sqlite.bak`;
-    if (fs.existsSync(preSqliteBak)) fs.unlinkSync(preSqliteBak);
+    await unlinkIfExistsAsync(preSqliteBak);
     const dataDir = path.dirname(DATA_PATH);
     const baseName = `${path.basename(DATA_PATH)}.pre-sqlite.bak.`;
-    if (fs.existsSync(dataDir)) {
-      for (const f of fs.readdirSync(dataDir)) {
+    if (await fileExistsAsync(dataDir)) {
+      const entries = await fsp.readdir(dataDir);
+      for (const f of entries) {
         if (f.startsWith(baseName)) {
-          try { fs.unlinkSync(path.join(dataDir, f)); } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao remover backup pré-SQLite:', e.message); }
+          await unlinkIfExistsAsync(path.join(dataDir, f), '[Security] Erro ao remover backup pré-SQLite:');
         }
       }
     }
-  } catch {}
+  } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao limpar backups pré-SQLite:', e.message); }
 
   // Re-encriptar backups em texto simples existentes na pasta backups/
   try {
-    if (fs.existsSync(BACKUP_DIR)) {
-      const files = fs.readdirSync(BACKUP_DIR).filter(f => f.startsWith('dados_') && f.endsWith('.json'));
+    const backupDir = BACKUP_DIR || path.join(USER_DATA_DIR, 'backups');
+    if (await fileExistsAsync(backupDir)) {
+      const files = (await fsp.readdir(backupDir)).filter(f => f.startsWith('dados_') && f.endsWith('.json'));
       for (const f of files) {
-        const bPath = path.join(BACKUP_DIR, f);
+        const bPath = path.join(backupDir, f);
         try {
-          const parsedB = JSON.parse(fs.readFileSync(bPath, 'utf8'));
+          const parsedB = JSON.parse(await fsp.readFile(bPath, 'utf8'));
           if (!parsedB.__encrypted) {
-            writeFileAtomicSync(bPath, JSON.stringify(encryptJSON(parsedB, getCachedKey(), getCachedSalt())));
+            await writeFileAtomicAsync(bPath, JSON.stringify(encryptJSON(parsedB, getCachedKey(), getCachedSalt())));
           }
         } catch (e) { console.warn('[Security] Erro ao cifrar backup diário:', e.message); }
       }
     }
-  } catch {}
+  } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao listar backups:', e.message); }
 
   return { ok: true };
 });
@@ -277,7 +307,7 @@ ipcMain.handle('security-disable-encryption', async (event, pin) => {
   if (!getCachedKey()) return { ok: false, error: 'Desbloqueia a app antes' };
 
   let parsed;
-  try { parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8')); } catch { return { ok: false, error: 'Erro ao ler ficheiro' }; }
+  try { parsed = JSON.parse(await fsp.readFile(DATA_PATH, 'utf8')); } catch { return { ok: false, error: 'Erro ao ler ficheiro' }; }
   const attempt = hashPin(String(pin || ''), parsed.authPinSalt);
   let match = false;
   try { match = crypto.timingSafeEqual(Buffer.from(attempt, 'hex'), Buffer.from(parsed.authPinHash, 'hex')); } catch {}
@@ -286,18 +316,18 @@ ipcMain.handle('security-disable-encryption', async (event, pin) => {
   const dados = decryptJSON(parsed, getCachedKey());
 
   // Restaurar SQLite decifrado de forma atómica antes de remover CASHBOARD_ENC_PATH
-  if (fs.existsSync(CASHBOARD_ENC_PATH)) {
+  if (await fileExistsAsync(CASHBOARD_ENC_PATH)) {
     try {
       closeSharedSqliteDb();
       syncEncryptedSqlite();
-      const encPayload = JSON.parse(fs.readFileSync(CASHBOARD_ENC_PATH, 'utf8'));
+      const encPayload = JSON.parse(await fsp.readFile(CASHBOARD_ENC_PATH, 'utf8'));
       const decipher = crypto.createDecipheriv('aes-256-gcm', getCachedKey(), Buffer.from(encPayload.iv, 'hex'));
       decipher.setAuthTag(Buffer.from(encPayload.authTag, 'hex'));
       const plainBuf = Buffer.concat([decipher.update(Buffer.from(encPayload.data, 'base64')), decipher.final()]);
       const dbDir = path.dirname(CASHBOARD_DB_PATH);
-      if (!fs.existsSync(dbDir)) fs.mkdirSync(dbDir, { recursive: true });
-      writeFileAtomicSync(CASHBOARD_DB_PATH, plainBuf);
-      fs.unlinkSync(CASHBOARD_ENC_PATH);
+      await fsp.mkdir(dbDir, { recursive: true });
+      await writeFileAtomicAsync(CASHBOARD_DB_PATH, plainBuf);
+      await unlinkIfExistsAsync(CASHBOARD_ENC_PATH);
       resetUnlockedSqliteState();
     } catch (e) {
       console.error('Erro ao decifrar SQLite ao desativar encriptação:', e.message);
@@ -305,7 +335,7 @@ ipcMain.handle('security-disable-encryption', async (event, pin) => {
     }
   }
 
-  writeFileAtomicSync(DATA_PATH, JSON.stringify(dados, null, 2));
+  await writeFileAtomicAsync(DATA_PATH, JSON.stringify(dados, null, 2));
   setCachedKey(null);
   setCachedSalt(null);
   return { ok: true };
@@ -319,18 +349,17 @@ ipcMain.handle('security-verify-pin', async (event, pin) => {
 
   let pinHash, pinSalt, encriptado = false, encKeySalt = null;
   try {
-    if (fs.existsSync(DATA_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
-      if (parsed.__encrypted) {
-        encriptado = true;
-        pinHash = parsed.authPinHash;
-        pinSalt = parsed.authPinSalt;
-        encKeySalt = parsed.salt;
-      } else {
-        const seg = parsed.seguranca || {};
-        pinHash = seg.pinHash;
-        pinSalt = seg.salt;
-      }
+    const raw = await fsp.readFile(DATA_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (parsed.__encrypted) {
+      encriptado = true;
+      pinHash = parsed.authPinHash;
+      pinSalt = parsed.authPinSalt;
+      encKeySalt = parsed.salt;
+    } else {
+      const seg = parsed.seguranca || {};
+      pinHash = seg.pinHash;
+      pinSalt = seg.salt;
     }
   } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao ler metadados PIN encriptado:', e.message); }
   if (!encriptado) {
@@ -358,13 +387,13 @@ ipcMain.handle('security-verify-pin', async (event, pin) => {
     if (pinFailedAttempts >= 5) {
       pinLockUntil = Date.now() + 30000;
     }
-    savePinLockoutState(pinFailedAttempts, pinLockUntil);
+    await savePinLockoutState(pinFailedAttempts, pinLockUntil);
     return { ok: false };
   }
 
   pinFailedAttempts = 0;
   pinLockUntil = 0;
-  savePinLockoutState(0, 0);
+  await savePinLockoutState(0, 0);
   if (encriptado && encKeySalt) {
     setCachedKey(deriveKey(pin, encKeySalt));
     setCachedSalt(encKeySalt);
@@ -383,13 +412,12 @@ ipcMain.handle('security-touch-id', async (event, reason) => {
   }
 });
 
-
 ipcMain.handle('export-encrypted-backup', async (event) => {
   assertTrustedSender(event);
   try {
     try { syncEncryptedSqlite(); } catch (e) { console.warn('[Security] Erro ao sincronizar SQLite antes de backup:', e.message); }
     const encPath = CASHBOARD_ENC_PATH;
-    if (!fs.existsSync(encPath)) {
+    if (!(await fileExistsAsync(encPath))) {
       return { ok: false, error: 'Base de dados encriptada não encontrada' };
     }
     const hoje = new Date().toISOString().slice(0, 10);
@@ -409,7 +437,7 @@ ipcMain.handle('export-encrypted-backup', async (event) => {
     // Garante que o ficheiro mais recente em memória está sincronizado
     try { syncEncryptedSqlite(); } catch (e) { console.warn('[Security] Erro ao sincronizar SQLite antes de exportar:', e.message); }
 
-    fs.copyFileSync(encPath, filePath);
+    await fsp.copyFile(encPath, filePath);
     return { ok: true, path: filePath };
   } catch (e) {
     console.error('Erro ao exportar backup encriptado:', e.message);

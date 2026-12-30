@@ -107,29 +107,44 @@ function cleanupTempSqlite() {
   } catch (e) { if (e?.code !== 'ENOENT') console.warn('[SQLite] Erro ao limpar temporário:', e.message); }
 }
 
-// Limpa ficheiros temporários órfãos de sessões anteriores (ex: crash ou kill -9)
-try {
-  for (const f of fs.readdirSync(os.tmpdir())) {
-    if (f.startsWith('veltro_cashboard_') && (f.endsWith('.db') || f.endsWith('.db-wal') || f.endsWith('.db-shm'))) {
-      try { fs.unlinkSync(path.join(os.tmpdir(), f)); } catch (e) { if (e?.code !== 'ENOENT') console.warn('[SQLite] Erro ao apagar tmp órfão:', e.message); }
+// Limpa ficheiros temporários órfãos de sessões anteriores (ex: crash ou kill -9) de forma assíncrona
+fs.promises.readdir(os.tmpdir())
+  .then(async (entries) => {
+    for (const f of entries) {
+      if (f.startsWith('veltro_cashboard_') && (f.endsWith('.db') || f.endsWith('.db-wal') || f.endsWith('.db-shm'))) {
+        await fs.promises.unlink(path.join(os.tmpdir(), f)).catch((e) => {
+          if (e?.code !== 'ENOENT') console.warn('[SQLite] Erro ao apagar tmp órfão:', e.message);
+        });
+      }
     }
-  }
-} catch (e) { if (e?.code !== 'ENOENT') console.warn('[SQLite] Erro ao listar tmpdir:', e.message); }
+  })
+  .catch((e) => { if (e?.code !== 'ENOENT') console.warn('[SQLite] Erro ao listar tmpdir:', e.message); });
 
-if (app && typeof app.on === 'function') app.on('will-quit', cleanupTempSqlite);
-if (typeof process?.on === 'function') {
-  const REG_SYM = Symbol.for('veltro.cleanupRegistered');
-  const FN_SYM = Symbol.for('veltro.cleanupFn');
+const REG_SYM = Symbol.for('veltro.cleanupRegistered');
+const FN_SYM = Symbol.for('veltro.cleanupFn');
+if (typeof process === 'object' && process) {
   process[FN_SYM] = cleanupTempSqlite;
-  if (!process[REG_SYM]) {
-    process[REG_SYM] = true;
-    const runCleanup = () => {
-      try { process[FN_SYM]?.(); } catch (e) { console.warn('Erro ao limpar SQLite temporário:', e.message); }
-    };
-    process.on('exit', runCleanup);
-    for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-      process.on(sig, () => { runCleanup(); process.exit(0); });
+}
+const invokeLatestCleanup = () => {
+  try {
+    if (typeof process === 'object' && process && typeof process[FN_SYM] === 'function') {
+      process[FN_SYM]();
+    } else {
+      cleanupTempSqlite();
     }
+  } catch (e) {
+    console.warn('Erro ao limpar SQLite temporário:', e.message);
+  }
+};
+if (app && typeof app.on === 'function' && !app[REG_SYM]) {
+  app[REG_SYM] = true;
+  app.on('will-quit', invokeLatestCleanup);
+}
+if (typeof process?.on === 'function' && !process[REG_SYM]) {
+  process[REG_SYM] = true;
+  process.on('exit', invokeLatestCleanup);
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(sig, () => { invokeLatestCleanup(); process.exit(0); });
   }
 }
 

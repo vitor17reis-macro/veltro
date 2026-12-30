@@ -9,6 +9,9 @@ import {
   getActiveDot,
   getCursorProps,
   renderAreaGradients,
+  getChartGridProps,
+  getXAxisProps,
+  getYAxisProps,
 } from "../../components/charts/chartTheme";
 import { fmtPctSafe, getAlerta } from "../portfolioHelpers";
 
