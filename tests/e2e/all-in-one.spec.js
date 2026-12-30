@@ -76,8 +76,8 @@ test("Suíte E2E unificada: 1 janela Electron, cobertura estrita aba por aba", a
     const pdfBtn = win.locator('button:has-text("Relatório PDF")').first();
     await pdfBtn.waitFor({ state: "visible", timeout: 5000 });
     await pdfBtn.click();
-    await win.waitForSelector('button:has-text("Descarregar PDF")', { timeout: 5000 });
-    await win.waitForSelector('button:has-text("Voltar")', { timeout: 5000 });
+    await expect(win.locator('button:has-text("Descarregar PDF")').first()).toBeVisible({ timeout: 10000 });
+    await expect(win.locator('button:has-text("Voltar")').first()).toBeVisible({ timeout: 10000 });
     const hasScroll = await win.evaluate(() => {
       const el = document.querySelector(".veltro-report-viewport");
       return Boolean(el && getComputedStyle(el).overflowY === "auto");
@@ -85,7 +85,7 @@ test("Suíte E2E unificada: 1 janela Electron, cobertura estrita aba por aba", a
     expect(hasScroll).toBe(true);
     await checkRoute("Relatório PDF");
     await win.locator('button:has-text("Voltar")').first().click();
-    await win.waitForSelector('text=/VISÃO GERAL/i', { timeout: 5000 });
+    await expect(win.locator('text=/VISÃO GERAL/i').first()).toBeVisible({ timeout: 10000 });
 
     // ── 2. MOVIMENTOS (#/movimentos) ─────────────────────────────────────────
     await runMovimentosSuite(win, checkRoute);

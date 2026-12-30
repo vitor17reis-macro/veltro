@@ -12,13 +12,14 @@ import MovimentosContasTab from "./movimentos/MovimentosContasTab";
 import MovimentosOrcamentosTab from "./movimentos/MovimentosOrcamentosTab";
 import MovimentosAnaliseTab from "./movimentos/MovimentosAnaliseTab";
 import MovimentosRecorrentesTab from "./movimentos/MovimentosRecorrentesTab";
+import MovimentosDbErrorBanner from "./movimentos/MovimentosDbErrorBanner";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 import { Card, PageHeader, PageShell, Badge, TableHeader, TableRow, Slicer } from "../components/ui";
 import { ff2 as ff, fData, mLabel } from "../engine";
 
-import { TYPE_META, QUICK_AMOUNTS, UNIT_OPTIONS, unitsToMonths, calcFV, getAmortizedSliceForYm } from "./movimentos/movimentosHelpers";
+import { TYPE_META, QUICK_AMOUNTS, UNIT_OPTIONS, unitsToMonths, calcFV, getAmortizedSliceForYm, computeMonthStats } from "./movimentos/movimentosHelpers";
 
 export default function Movimentos() {
   const { T, realData, updateReal, refreshCashboardSummary, cfg, planStartYear, planStartMonth } = useApp();
@@ -41,6 +42,7 @@ export default function Movimentos() {
     byYearMonth: {},
   });
   const [loading, setLoading] = useState(true);
+  const [dbError, setDbError] = useState(null);
   const [selectedYm, setSelectedYm] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -86,8 +88,17 @@ export default function Movimentos() {
       setLoading(false);
       return;
     }
+    setDbError(null);
     try {
       const data = await window.electronAPI.cashboardLoad();
+      if (data?.locked || data?.ok === false) {
+        setDbError({
+          locked: Boolean(data?.locked),
+          message: data?.error || (data?.locked
+            ? "Sessão bloqueada — desbloqueia a app com o PIN em Configurações → Segurança."
+            : "Não foi possível carregar os movimentos da base de dados SQLite local."),
+        });
+      }
       if (data) {
         setDbState(data);
         if (data.accounts?.length > 0) {
@@ -101,6 +112,10 @@ export default function Movimentos() {
       }
     } catch (e) {
       console.error("Erro a carregar CashBoard SQLite:", e);
+      setDbError({
+        locked: false,
+        message: e?.message || "Erro inesperado ao carregar a base de dados SQLite local.",
+      });
     } finally {
       setLoading(false);
       refreshCashboardSummary?.();
@@ -170,52 +185,16 @@ export default function Movimentos() {
   }, [dbState.transactions, selectedYm, typeFilter, search, catMap, accMap, ymOptions]);
 
   // Estatísticas do período (com suporte a Lente Amortizada)
-  const monthStats = useMemo(() => {
-    let inc = 0, expRaw = 0, sav = 0, inv = 0;
-    filteredTxs.forEach(t => {
-      const a = Number(t.amount) || 0;
-      if (t.type === "income") inc += a;
-      else if (t.type === "expense") expRaw += a;
-      else if (t.type === "savings") sav += a;
-      else if (t.type === "investment") inv += a;
-    });
-
-    let expAmort = expRaw;
-    if (selectedYm && selectedYm !== "all") {
-      let targetYms = [];
-      if (selectedYm.startsWith("year:")) {
-        const y = selectedYm.slice(5);
-        if (/^\d{4}$/.test(y)) {
-          targetYms = Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`);
-        }
-      } else if (selectedYm === "last3" || selectedYm === "last6") {
-        const n = selectedYm === "last3" ? 3 : 6;
-        targetYms = ymOptions.slice(0, n);
-      } else if (/^\d{4}-\d{2}$/.test(selectedYm)) {
-        targetYms = [selectedYm];
-      }
-      if (targetYms.length > 0) {
-        const nonAmortExp = filteredTxs
-          .filter(t => t.type === "expense" && !t.is_amortized)
-          .reduce((s, t) => s + (Number(t.amount) || 0), 0);
-        const slices = (dbState.transactions || [])
-          .filter(t => t.type === "expense" && t.is_amortized)
-          .reduce((s, t) => s + targetYms.reduce((accM, ym) => accM + getAmortizedSliceForYm(t, ym), 0), 0);
-        expAmort = nonAmortExp + slices;
-      }
-    }
-
-    const expEffective = isAmortizedMode ? expAmort : expRaw;
-    return {
-      inc,
-      expRaw,
-      expAmort,
-      exp: expEffective,
-      sav,
-      inv,
-      net: inc - expEffective - sav - inv,
-    };
-  }, [filteredTxs, dbState.transactions, selectedYm, ymOptions, isAmortizedMode]);
+  const monthStats = useMemo(
+    () => computeMonthStats({
+      filteredTxs,
+      allTransactions: dbState.transactions,
+      selectedYm,
+      ymOptions,
+      isAmortizedMode,
+    }),
+    [filteredTxs, dbState.transactions, selectedYm, ymOptions, isAmortizedMode],
+  );
 
   const totalAccountsBalance = useMemo(
     () => (dbState.accounts || []).reduce((s, a) => s + (Number(a.balance) || 0), 0),
@@ -529,6 +508,8 @@ export default function Movimentos() {
           { id: "recorrentes", label: "Recorrentes & Regras", badge: dbState.rules?.length || undefined },
         ]}
       />
+
+      <MovimentosDbErrorBanner T={T} dbError={dbError} onRetry={loadCashboard} onOpenSecurity={() => nav("/configuracoes")} />
 
       {/* ── KPIs DO PERÍODO (CONTEXTUAIS: TRANSAÇÕES E ANÁLISE) ──────────── */}
       <MovimentosKpiBar

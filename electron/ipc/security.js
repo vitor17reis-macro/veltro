@@ -74,6 +74,7 @@ function registerSecurityHandlers({
   DatabaseSync,
   openSqliteDb,
   resetUnlockedSqliteState,
+  onPostUnlockBackup,
 }) {
 function hashPin(pin, salt) {
   return crypto.scryptSync(pin, salt, 64).toString('hex');
@@ -108,7 +109,19 @@ ipcMain.handle('security-status', async (event) => {
   // assinada digitalmente — não no processo genérico "Electron" usado em
   // desenvolvimento. Por isso, sinalizamos sempre canTouchID=false aqui e o
   // ecrã de bloqueio usa só PIN, mantendo o fluxo de trabalho rápido actual.
-  return { enabled, canTouchID: false, encryptionEnabled };
+  const plainExists = await fileExistsAsync(CASHBOARD_DB_PATH);
+  const encExists = await fileExistsAsync(CASHBOARD_ENC_PATH);
+  const hybridState = Boolean(
+    (encryptionEnabled && plainExists && !encExists) ||
+    (!encryptionEnabled && encExists) ||
+    (plainExists && encExists)
+  );
+  return {
+    enabled,
+    canTouchID: false,
+    encryptionEnabled,
+    dbStatus: { plainExists, encExists, hybridState },
+  };
 });
 
 ipcMain.handle('security-lock', async (event) => {
@@ -293,7 +306,8 @@ ipcMain.handle('security-enable-encryption', async (event, pin) => {
   try {
     const backupDir = BACKUP_DIR || path.join(USER_DATA_DIR, 'backups');
     if (await fileExistsAsync(backupDir)) {
-      const files = (await fsp.readdir(backupDir)).filter(f => f.startsWith('dados_') && f.endsWith('.json'));
+      const entries = await fsp.readdir(backupDir);
+      const files = entries.filter(f => f.startsWith('dados_') && f.endsWith('.json'));
       for (const f of files) {
         const bPath = path.join(backupDir, f);
         try {
@@ -303,8 +317,38 @@ ipcMain.handle('security-enable-encryption', async (event, pin) => {
           }
         } catch (e) { console.warn('[Security] Erro ao cifrar backup diário:', e.message); }
       }
+      // Cifrar ou remover qualquer backup SQLite em texto simples (cashboard_*.db) em backups/
+      const plainDbBackups = entries.filter(f => f.startsWith('cashboard_') && f.endsWith('.db'));
+      for (const f of plainDbBackups) {
+        const bPath = path.join(backupDir, f);
+        const encBPath = `${bPath}.enc`;
+        try {
+          const rawBuf = await fsp.readFile(bPath);
+          const ivB = crypto.randomBytes(12);
+          const cipherB = crypto.createCipheriv('aes-256-gcm', getCachedKey(), ivB);
+          const encB = Buffer.concat([cipherB.update(rawBuf), cipherB.final()]);
+          await writeFileAtomicAsync(encBPath, JSON.stringify({
+            __encrypted: true,
+            format: 'sqlite-aes-256-gcm',
+            salt: getCachedSalt(),
+            iv: ivB.toString('hex'),
+            authTag: cipherB.getAuthTag().toString('hex'),
+            data: encB.toString('base64'),
+            authPinHash: seg.pinHash,
+            authPinSalt: seg.salt,
+          }));
+        } catch (e) {
+          console.warn('[Security] Erro ao cifrar backup SQLite diário:', e.message);
+        } finally {
+          await unlinkIfExistsAsync(bPath, '[Security] Erro ao remover backup SQLite plaintext:');
+        }
+      }
     }
   } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao listar backups:', e.message); }
+
+  if (typeof onPostUnlockBackup === 'function') {
+    try { onPostUnlockBackup(); } catch (e) { console.warn('[Security] Erro no backup SQLite pós-encriptação:', e.message); }
+  }
 
   return { ok: true };
 });
@@ -405,6 +449,9 @@ ipcMain.handle('security-verify-pin', async (event, pin) => {
   if (encriptado && encKeySalt) {
     setCachedKey(deriveKey(pin, encKeySalt));
     setCachedSalt(encKeySalt);
+  }
+  if (typeof onPostUnlockBackup === 'function') {
+    try { onPostUnlockBackup(); } catch (e) { console.warn('[Security] Erro no backup SQLite pós-unlock:', e.message); }
   }
 
   return { ok };

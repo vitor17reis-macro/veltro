@@ -1,4 +1,42 @@
-Última atualização: 2026-12-30 (Release `v1.5.0` — Hardening `0o600` + Limpeza `.tmp`, E2E Web-First em `portfolio.js`, Desmonolitização `PensoesPT`/`OnboardingTour` & Testes Comportamentais)
+Última atualização: 2026-12-30 (Release `v1.6.0` — Backup Diário SQLite 0o600 + Rotação 30d, Deteção `hybridState` + Banner Erro Movimentos, `0` Ficheiros > 1.000 Linhas & `0` `waitForSelector` E2E)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v1.6.0`, base `3f40c8c`)
+
+## 1. FASE 1 — RESILIÊNCIA DE DADOS SQLITE (`P1-01`)
+- **`electron.js` (`fazerBackupDiarioSqlite`, `limparBackupsAntigos`) & `electron/ipc/cashboard.js`:** implementado backup automático diário do SQLite (`backups/cashboard_YYYY-MM-DD.db` em modo plaintext, ou `backups/cashboard_YYYY-MM-DD.db.enc` em modo encriptado) com escrita atómica (`0o600` + limpeza `.tmp`), acionado no arranque seguro pós-unlock, em `security-verify-pin`/`security-enable-encryption` e após escritas em `cashboard-*` (no máximo 1x/dia; em modo encriptado nunca grava `.db` em texto simples em `backups/`).
+- **Rotação 30 dias (`limparBackupsAntigos`):** alargada para limpar também `cashboard_*.db` e `cashboard_*.db.enc` com `mtime > 30 dias`.
+- **`electron/ipc/security.js` (`security-enable-encryption`):** cifra (`sqlite-aes-256-gcm`, `0o600`) e remove qualquer `cashboard_*.db` plaintext pré-existente em `backups/`, acionando de seguida o backup diário encriptado.
+- **Guarda de isolamento de `CASHBOARD_ENC_PATH` (`electron/ipc/cashboard.js`):** quando `cashboardDbPath` é passado explicitamente sem `cashboardEncPath`, deriva sempre `${CASHBOARD_DB_PATH}.enc` (ignorando `process.env.CASHBOARD_ENC_PATH` externo).
+
+## 2. FASE 2 — DETEÇÃO DE ESTADO HÍBRIDO & ERRO VISÍVEL EM MOVIMENTOS (`P1-02` & `P3-02`)
+- **`electron/ipc/security.js` (`security-status`):** acrescentado `dbStatus: { plainExists, encExists, hybridState }` (apenas booleanos, zero hashes/salts/dados pessoais), detetando desalinhamento entre `dados.json` e `cashboard.db`/`cashboard.db.enc`.
+- **`src/pages/Movimentos.js` & `src/pages/movimentos/MovimentosDbErrorBanner.js`:** `loadCashboard` guarda estado `dbError` quando `cashboardLoad()` devolve `locked: true`, `ok === false` ou lança exceção, renderizando banner acionável (`role="alert"`) abaixo de `<VeltroTabs>` com botões **"Tentar novamente"** e **"Configurações → Segurança"**. Extraído `computeMonthStats` para `src/pages/movimentos/movimentosHelpers.js` mantendo `Movimentos.js` em `977` linhas.
+
+## 3. FASE 3 — DESMONOLITIZAÇÃO FINAL (`0` FICHEIROS `> 1.000` LINHAS) & E2E WEB-FIRST (`P3-01`, `P2-01`)
+- **`src/copilot/copilotExecutor.js` (`1.386 → 349` linhas, -75%):** extraído em `src/copilot/executor/` (`executorHelpers.js`, `cashboardIntents.js`, `analyticsIntents.js`), mantendo 100% da API pública `evaluateCopilotInput`.
+- **`src/copilot/semanticEngine.js` (`1.166 → 550` linhas, -53%):** extraído em `src/copilot/semantic/` (`textNormalization.js`, `intentCorpus.js`, `entityExtractors.js`), preservando todos os exports públicos.
+- **`src/components/ui/index.js` (`1.018 → 573` linhas, -44%):** extraído em `src/components/ui/` (`uiEffects.js`, `VeltroModal.js`, `DataTable.js`), re-exportando 100% dos símbolos originais.
+- **`tests/e2e/` (`48 → 0` `waitForSelector`):** migradas todas as 48 ocorrências restantes (36 em `tests/e2e/suites/` + 12 em `tests/e2e/*.spec.js`) para asserções web-first `await expect(win.locator(...).first()).toBeVisible({ timeout: 10000 })`, mantendo `0` `isVisible()`.
+- **`package.json`:** versão atualizada para `1.6.0`.
+
+## 4. FASE 4 — NOVOS TESTES COMPORTAMENTAIS (`tests/v160Behavioral.test.mjs`)
+- 4 novos testes 100% comportamentais em `os.tmpdir()` (zero `.includes()` em código-fonte):
+  1. Backup diário automático do SQLite em modo plaintext (`backups/cashboard_YYYY-MM-DD.db`, `0o600`, integridade `DatabaseSync`).
+  2. Backup diário automático em modo encriptado (`.db.enc`, `__encrypted: true`, `0o600`), remoção de `.db` plaintext em `backups/` e rotação 30 dias.
+  3. Deteção de `hybridState` em `security-status` sem expor `salt`/`authPinHash`/`authPinSalt`.
+  4. Derivação segura de `CASHBOARD_ENC_PATH` em `createCashboardModule` ignorando `process.env.CASHBOARD_ENC_PATH` externo.
+
+## 5. MÉTRICAS ANTES / DEPOIS (`v1.5.0 3f40c8c` → `v1.6.0`)
+| Métrica | `v1.5.0` (`3f40c8c`) | `v1.6.0` |
+|---|---|---|
+| Ficheiros `> 1.000` linhas (`src/` + `electron`) | `3` | **`0`** |
+| `waitForSelector` em `tests/e2e/` | `48` | **`0`** |
+| `isVisible()` em `tests/e2e/` | `0` | **`0`** |
+| Backup diário automático SQLite (`0o600`, 30d) | Não | **Sim** (plaintext & `.db.enc`) |
+| Deteção `hybridState` em `security-status` | Não | **Sim** (`dbStatus`) |
+| `sendSync` / `!important` (`src/`) | `0` / `4` (`0` em `index.css`) | **`0` / `4`** (`0` em `index.css`) |
+
+---
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v1.5.0`, base `b364313`)
 

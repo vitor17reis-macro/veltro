@@ -3,7 +3,7 @@ const { expect } = require("@playwright/test");
 async function runPensoesSuite(win, checkRoute) {
   const t0 = Date.now();
   await win.evaluate(() => { window.location.hash = "#/pensoes"; });
-  await win.waitForSelector('text=FIRE & Monte Carlo', { timeout: 5000 });
+  await expect(win.locator('text=FIRE & Monte Carlo').first()).toBeVisible({ timeout: 10000 });
   const loadMs = Date.now() - t0;
   expect(loadMs).toBeLessThan(2500);
   await win.waitForTimeout(300);

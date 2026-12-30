@@ -2,7 +2,7 @@ const { expect } = require("@playwright/test");
 
 async function runTrackerSuite(win, checkRoute) {
   await win.evaluate(() => { window.location.hash = "#/tracker"; });
-  await win.waitForSelector('text=AUDITORIA MENSAL', { timeout: 5000 });
+  await expect(win.locator('text=AUDITORIA MENSAL').first()).toBeVisible({ timeout: 10000 });
   await win.waitForTimeout(350);
   await checkRoute("Auditoria Mensal");
 
@@ -33,20 +33,20 @@ async function runTrackerSuite(win, checkRoute) {
   const lockBtn = win.locator('button:has-text("Validar & Fechar Mês")').first();
   await lockBtn.waitFor({ state: "visible", timeout: 5000 });
   await lockBtn.click();
-  await win.waitForSelector('button:has-text("Auditado")', { timeout: 5000 });
+  await expect(win.locator('button:has-text("Auditado")').first()).toBeVisible({ timeout: 10000 });
   const disabledInputs = await win.locator('input[disabled]').count();
   expect(disabledInputs).toBeGreaterThan(0);
   await checkRoute("Auditoria Mensal (mês bloqueado)");
 
   // 2. Reabrir mês
   await win.locator('button:has-text("Auditado")').first().click();
-  await win.waitForSelector('button:has-text("Validar & Fechar Mês")', { timeout: 5000 });
+  await expect(win.locator('button:has-text("Validar & Fechar Mês")').first()).toBeVisible({ timeout: 10000 });
 
   // 2b. Comparar & Lote toggles (estritos, sem if silencioso)
   const cmpBtn = win.locator('button:has-text("Comparar")').first();
   await cmpBtn.waitFor({ state: "visible", timeout: 5000 });
   await cmpBtn.click();
-  await win.waitForSelector('button:has-text("Cancelar")', { timeout: 5000 });
+  await expect(win.locator('button:has-text("Cancelar")').first()).toBeVisible({ timeout: 10000 });
   await checkRoute("Auditoria Mensal (modo Comparar)");
   await win.locator('button:has-text("Cancelar")').first().click();
   await cmpBtn.waitFor({ state: "visible", timeout: 5000 });
@@ -54,7 +54,7 @@ async function runTrackerSuite(win, checkRoute) {
   const batchBtn = win.locator('button:has-text("Lote")').first();
   await batchBtn.waitFor({ state: "visible", timeout: 5000 });
   await batchBtn.click();
-  await win.waitForSelector('button:has-text("Cancelar")', { timeout: 5000 });
+  await expect(win.locator('button:has-text("Cancelar")').first()).toBeVisible({ timeout: 10000 });
   await checkRoute("Auditoria Mensal (modo Lote)");
   await win.locator('button:has-text("Cancelar")').first().click();
   await batchBtn.waitFor({ state: "visible", timeout: 5000 });

@@ -32,7 +32,7 @@ test("Configurações: auditoria E2E de abas, preferências e ausência de erros
     );
 
     await win.evaluate(() => { window.location.hash = "#/configuracoes"; });
-    await win.waitForSelector('text=/Configurações/i', { timeout: 10000 });
+    await expect(win.locator('text=/Configurações/i').first()).toBeVisible({ timeout: 10000 });
 
     const checkPage = async (label) => {
       const text = await win.locator("body").innerText();

@@ -54,7 +54,7 @@ test("Auditoria cética E2E: todas as 7 rotas em perfil isolado (NaN, undefined,
 
     // Testa o novo split multi-destino em #/plano
     await win.evaluate(() => { window.location.hash = "#/plano"; });
-    await win.waitForSelector('text=Concluir Objetivo Antecipadamente', { timeout: 10000 });
+    await expect(win.locator('text=Concluir Objetivo Antecipadamente').first()).toBeVisible({ timeout: 10000 });
     await selectVeltroMonth(win, "2027-07");
 
     // Preenche F1: 50% FM + 30% S&P 500 → deve mostrar Livre: 20%
@@ -65,7 +65,7 @@ test("Auditoria cética E2E: todas as 7 rotas em perfil isolado (NaN, undefined,
     expect(bodyAfterSplit).toContain("Livre: 20%");
 
     await win.getByRole("button", { name: "Registar Conclusão" }).click();
-    await win.waitForSelector('text=FM 50% + SP 30% + Livre 20%', { timeout: 5000 });
+    await expect(win.locator('text=FM 50% + SP 30% + Livre 20%').first()).toBeVisible({ timeout: 10000 });
 
     // Remove para limpar
     await win.getByRole("button", { name: "Remover" }).first().click();

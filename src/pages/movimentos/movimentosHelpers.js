@@ -39,3 +39,51 @@ export function getAmortizedSliceForYm(tx, targetYm) {
   const match = slices.find(s => s.monthKey === targetYm);
   return match ? match.amount : 0;
 }
+
+// Estatísticas agregadas do período (com suporte a Lente Amortizada)
+export function computeMonthStats({ filteredTxs, allTransactions, selectedYm, ymOptions, isAmortizedMode }) {
+  let inc = 0, expRaw = 0, sav = 0, inv = 0;
+  filteredTxs.forEach(t => {
+    const a = Number(t.amount) || 0;
+    if (t.type === "income") inc += a;
+    else if (t.type === "expense") expRaw += a;
+    else if (t.type === "savings") sav += a;
+    else if (t.type === "investment") inv += a;
+  });
+
+  let expAmort = expRaw;
+  if (selectedYm && selectedYm !== "all") {
+    let targetYms = [];
+    if (selectedYm.startsWith("year:")) {
+      const y = selectedYm.slice(5);
+      if (/^\d{4}$/.test(y)) {
+        targetYms = Array.from({ length: 12 }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`);
+      }
+    } else if (selectedYm === "last3" || selectedYm === "last6") {
+      const n = selectedYm === "last3" ? 3 : 6;
+      targetYms = ymOptions.slice(0, n);
+    } else if (/^\d{4}-\d{2}$/.test(selectedYm)) {
+      targetYms = [selectedYm];
+    }
+    if (targetYms.length > 0) {
+      const nonAmortExp = filteredTxs
+        .filter(t => t.type === "expense" && !t.is_amortized)
+        .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const slices = (allTransactions || [])
+        .filter(t => t.type === "expense" && t.is_amortized)
+        .reduce((s, t) => s + targetYms.reduce((accM, ym) => accM + getAmortizedSliceForYm(t, ym), 0), 0);
+      expAmort = nonAmortExp + slices;
+    }
+  }
+
+  const expEffective = isAmortizedMode ? expAmort : expRaw;
+  return {
+    inc,
+    expRaw,
+    expAmort,
+    exp: expEffective,
+    sav,
+    inv,
+    net: inc - expEffective - sav - inv,
+  };
+}

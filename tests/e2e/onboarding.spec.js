@@ -24,7 +24,7 @@ test("Fase 6 — Onboarding (4 passos): cria perfil novo do zero em perfil isola
       () => Boolean(window.electronAPI && typeof window.electronAPI.loadData === "function"),
       { timeout: 15000 }
     );
-    await win.waitForSelector('input[placeholder="Ex.: Ana Ferreira"]', { timeout: 10000 });
+    await expect(win.locator('input[placeholder="Ex.: Ana Ferreira"]').first()).toBeVisible({ timeout: 10000 });
 
     // Passo 1 → Passo 2 → Passo 3 → Passo 4
     await win.locator('input[placeholder="Ex.: Ana Ferreira"]').fill("Vitor Teste");

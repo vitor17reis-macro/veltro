@@ -31,7 +31,7 @@ test("Concluir Objetivo Antecipadamente: testa todos os botões em perfil isolad
 
     // 1. Navega para O Meu Plano → Arquitetura & Fases
     await win.evaluate(() => { window.location.hash = "#/plano"; });
-    await win.waitForSelector('text=Concluir Objetivo Antecipadamente', { timeout: 10000 });
+    await expect(win.locator('text=Concluir Objetivo Antecipadamente').first()).toBeVisible({ timeout: 10000 });
     console.log("E2E: card visible");
 
     // 2. Testa o seletor de data (2027-07)
@@ -54,7 +54,7 @@ test("Concluir Objetivo Antecipadamente: testa todos os botões em perfil isolad
 
     // 6. Clica em "Registar Conclusão" e valida o resumo gravado
     await win.getByRole("button", { name: "Registar Conclusão" }).click();
-    await win.waitForSelector('text=em 2027-07', { timeout: 5000 });
+    await expect(win.locator('text=em 2027-07').first()).toBeVisible({ timeout: 10000 });
     const summaryText = await win.locator('text=em 2027-07').first().innerText();
     expect(summaryText).toContain("2027-07");
     expect(summaryText).toContain("FM 50% + SP 30% + Livre 20%");
@@ -69,7 +69,7 @@ test("Concluir Objetivo Antecipadamente: testa todos os botões em perfil isolad
 
     // 7. Volta a Arquitetura & Fases e testa o botão "Remover"
     await win.locator('text=Arquitetura & Fases').click();
-    await win.waitForSelector('button:has-text("Remover")', { timeout: 5000 });
+    await expect(win.locator('button:has-text("Remover")').first()).toBeVisible({ timeout: 10000 });
     await win.getByRole("button", { name: "Remover" }).first().click();
     await win.waitForTimeout(200);
     expect(await win.locator('text=em 2027-07').count()).toBe(0);

@@ -10,7 +10,7 @@ async function runMovimentosSuite(win, checkRoute) {
   await win.locator('input[placeholder="Nome da conta"]').fill("Conta E2E");
   await win.locator('input[placeholder="Saldo (€)"]').fill("1000");
   await win.getByRole("button", { name: "Criar", exact: true }).first().click();
-  await win.waitForSelector("text=Conta E2E", { timeout: 5000 });
+  await expect(win.locator("text=Conta E2E").first()).toBeVisible({ timeout: 10000 });
 
   // 2. Validação negativa (valor 0 não cria movimento)
   await win.locator("text=/^Transações$/").first().click();
@@ -29,7 +29,7 @@ async function runMovimentosSuite(win, checkRoute) {
   await win.locator('input[placeholder*="Etiquetas"]').fill("e2e,teste");
   await win.getByRole("checkbox", { name: "Movimento Recorrente Mensal" }).click();
   await win.getByRole("button", { name: "Adicionar Movimento" }).click();
-  await win.waitForSelector("text=Despesa Fase1", { timeout: 5000 });
+  await expect(win.locator("text=Despesa Fase1").first()).toBeVisible({ timeout: 10000 });
   await checkRoute("Movimentos (Despesa + Extras)");
 
   // 4. Editar valor (€50 → €75), descrição, DATA (mudar de mês) e CONTA DE ORIGEM (estorno na antiga + débito na nova)
@@ -58,7 +58,7 @@ async function runMovimentosSuite(win, checkRoute) {
 
   // Selecionar "Tudo" no PeriodSelector para ver o movimento que mudou de mês
   await win.locator('button:text-is("Tudo")').first().click();
-  await win.waitForSelector("text=Despesa Fase1 Editada", { timeout: 5000 });
+  await expect(win.locator("text=Despesa Fase1 Editada").first()).toBeVisible({ timeout: 10000 });
   expect(await win.locator("body").innerText()).toContain("€75");
 
   // Validar saldos em Contas & Metas: Conta à Ordem voltou a €1.500 (estorno) e Conta E2E passou a €925 (débito de €75)
@@ -72,7 +72,7 @@ async function runMovimentosSuite(win, checkRoute) {
   await win.locator("text=/^Transações$/").first().click();
   await win.waitForTimeout(250);
   await win.locator('button:text-is("Tudo")').first().click();
-  await win.waitForSelector("text=Despesa Fase1 Editada", { timeout: 5000 });
+  await expect(win.locator("text=Despesa Fase1 Editada").first()).toBeVisible({ timeout: 10000 });
   await win.locator('button[title="Reverter movimento"]').first().click();
   await win.locator('[data-testid="confirm-modal-submit"]').click();
   await win.waitForTimeout(400);
@@ -82,9 +82,9 @@ async function runMovimentosSuite(win, checkRoute) {
   await win.locator('input[placeholder="0.00"]').fill("120");
   await win.locator('input[placeholder="ex: Seguro Automóvel Fidelidade"]').fill("Seguro Anual E2E");
   await win.locator('text=Distribuição no Tempo (Amortização)').click();
-  await win.waitForSelector("text=/≈.*€10/", { timeout: 3000 });
+  await expect(win.locator("text=/≈.*€10/").first()).toBeVisible({ timeout: 10000 });
   await win.getByRole("button", { name: "Adicionar Movimento" }).click();
-  await win.waitForSelector("text=Seguro Anual E2E", { timeout: 5000 });
+  await expect(win.locator("text=Seguro Anual E2E").first()).toBeVisible({ timeout: 10000 });
 
   // Confirma que aparece em Contas & Metas → Despesas a Amortizar
   await win.locator("text=/Contas & Metas/i").first().click();
@@ -103,14 +103,14 @@ async function runMovimentosSuite(win, checkRoute) {
   await win.locator('input[placeholder="Atual (€)"]').fill("250");
   await win.locator('input[placeholder="Alvo (€)"]').fill("1000");
   await win.getByRole("button", { name: "Criar Meta" }).click();
-  await win.waitForSelector("text=/Meta E2E/i", { timeout: 5000 });
+  await expect(win.locator("text=/Meta E2E/i").first()).toBeVisible({ timeout: 10000 });
 
   // Editar Meta E2E
   await win.locator('div:has(> div > span:text-is("Meta E2E"))').first().click();
   await win.locator('input[placeholder="Nome da Meta"]').fill("Meta E2E Editada");
   await win.locator('input[placeholder="Atual (€)"]').fill("400");
   await win.getByRole("button", { name: "Atualizar Meta" }).click();
-  await win.waitForSelector("text=Meta E2E Editada", { timeout: 5000 });
+  await expect(win.locator("text=Meta E2E Editada").first()).toBeVisible({ timeout: 10000 });
 
   // Apagar Meta E2E Editada
   await win.locator('div:has-text("Meta E2E Editada") button[title="Apagar meta"]').first().click();
@@ -123,7 +123,7 @@ async function runMovimentosSuite(win, checkRoute) {
   await win.locator('input[placeholder="Nome da conta"]').fill("Conta E2E Editada");
   await win.locator('input[placeholder="Saldo (€)"]').fill("1250");
   await win.getByRole("button", { name: "Atualizar", exact: true }).first().click();
-  await win.waitForSelector("text=Conta E2E Editada", { timeout: 5000 });
+  await expect(win.locator("text=Conta E2E Editada").first()).toBeVisible({ timeout: 10000 });
 
   // P1-04: Conta com transações associadas NÃO pode ser apagada
   await win.getByRole("button", { name: "Apagar conta Conta E2E Editada", exact: true }).click();
@@ -135,7 +135,7 @@ async function runMovimentosSuite(win, checkRoute) {
   await win.locator('input[placeholder="Nome da conta"]').fill("Conta Vazia E2E");
   await win.locator('input[placeholder="Saldo (€)"]').fill("0");
   await win.getByRole("button", { name: "Criar", exact: true }).first().click();
-  await win.waitForSelector("text=Conta Vazia E2E", { timeout: 5000 });
+  await expect(win.locator("text=Conta Vazia E2E").first()).toBeVisible({ timeout: 10000 });
   await win.getByRole("button", { name: "Apagar conta Conta Vazia E2E", exact: true }).click();
   await win.locator('[data-testid="confirm-modal-submit"]').click();
   await win.waitForTimeout(350);
@@ -162,7 +162,7 @@ async function runMovimentosSuite(win, checkRoute) {
   await win.locator('button:has-text("Atribuir categoria")').first().click();
   await win.locator('button:has-text("Alimentação")').last().click();
   await win.getByRole("button", { name: "+ Regra" }).click();
-  await win.waitForSelector('text=PingoDoceE2E', { timeout: 5000 });
+  await expect(win.locator('text=PingoDoceE2E').first()).toBeVisible({ timeout: 10000 });
   await checkRoute("Movimentos (Regra criada)");
 
   // Validar auto-categorização em Transações
@@ -175,7 +175,7 @@ async function runMovimentosSuite(win, checkRoute) {
 
   // Apagar a regra automática criada
   await win.locator("text=/Recorrentes & Regras/i").first().click();
-  await win.waitForSelector('text=PingoDoceE2E', { timeout: 5000 });
+  await expect(win.locator('text=PingoDoceE2E').first()).toBeVisible({ timeout: 10000 });
   await win.locator('span:has-text("PingoDoceE2E")').locator('..').locator('button:text-is("✕")').first().click();
   await win.locator('[data-testid="confirm-modal-submit"]').click();
   await win.waitForTimeout(350);

@@ -284,15 +284,72 @@ function fazerBackupDiario(dados, encriptado) {
       writeFileAtomicSync(backupPath, conteudo);
     }
 
+    fazerBackupDiarioSqlite();
     limparBackupsAntigos();
   } catch (e) {
     console.error('Erro ao criar backup diário:', e.message);
   }
 }
 
+function fazerBackupDiarioSqlite() {
+  try {
+    if (typeof isSqliteLocked === 'function' && isSqliteLocked()) return;
+    if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
+
+    const hoje = new Date().toISOString().slice(0, 10);
+    const encBackupPath = path.join(BACKUP_DIR, `cashboard_${hoje}.db.enc`);
+    const plainBackupPath = path.join(BACKUP_DIR, `cashboard_${hoje}.db`);
+    const isEncrypted = Boolean(
+      ficheiroPrincipalEstaEncriptado() ||
+      (typeof CASHBOARD_ENC_PATH === 'string' && fs.existsSync(CASHBOARD_ENC_PATH))
+    );
+
+    if (isEncrypted) {
+      if (!cachedKey) return;
+      // Nunca manter backup plaintext do dia quando a encriptação está ativa
+      if (fs.existsSync(plainBackupPath)) {
+        try { fs.unlinkSync(plainBackupPath); } catch (e) {
+          if (e?.code !== 'ENOENT') console.warn('[Backup] Falha ao remover backup SQLite plaintext:', e.message);
+        }
+      }
+      if (!fs.existsSync(encBackupPath)) {
+        try { if (typeof syncEncryptedSqlite === 'function') syncEncryptedSqlite(); } catch (e) {
+          console.warn('[Backup] Falha ao sincronizar SQLite encriptado:', e.message);
+        }
+        if (typeof CASHBOARD_ENC_PATH === 'string' && fs.existsSync(CASHBOARD_ENC_PATH)) {
+          writeFileAtomicSync(encBackupPath, fs.readFileSync(CASHBOARD_ENC_PATH));
+        }
+      }
+    } else {
+      if (!fs.existsSync(plainBackupPath) && typeof CASHBOARD_DB_PATH === 'string' && fs.existsSync(CASHBOARD_DB_PATH)) {
+        if (DatabaseSync) {
+          let db;
+          try {
+            db = openSqliteDb(CASHBOARD_DB_PATH);
+            db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+          } catch (e) {
+            console.warn('[Backup] wal_checkpoint antes de backup SQLite falhou:', e.message);
+          } finally {
+            try { db?.close(); } catch {}
+          }
+        }
+        writeFileAtomicSync(plainBackupPath, fs.readFileSync(CASHBOARD_DB_PATH));
+      }
+    }
+
+    limparBackupsAntigos();
+  } catch (e) {
+    console.error('Erro ao criar backup diário SQLite:', e.message);
+  }
+}
+
 function limparBackupsAntigos() {
   try {
-    const ficheiros = fs.readdirSync(BACKUP_DIR).filter(f => f.startsWith('dados_') && f.endsWith('.json'));
+    if (!fs.existsSync(BACKUP_DIR)) return;
+    const ficheiros = fs.readdirSync(BACKUP_DIR).filter(f =>
+      (f.startsWith('dados_') && f.endsWith('.json')) ||
+      (f.startsWith('cashboard_') && (f.endsWith('.db') || f.endsWith('.db.enc')))
+    );
     const limite = Date.now() - BACKUP_RETENTION_DAYS * 24 * 60 * 60 * 1000;
     ficheiros.forEach(f => {
       const fPath = path.join(BACKUP_DIR, f);
@@ -442,6 +499,8 @@ app.whenReady().then(() => {
   }
   createWindow();
   createTray();
+  // Garante backup diário automático do SQLite no arranque seguro (quando desbloqueado)
+  fazerBackupDiarioSqlite();
   // Actualiza a inflação em background ao arrancar — não bloqueia o arranque da UI
   getInflationDataCached().catch(e => console.error('Erro inflação no arranque:', e.message));
 });
@@ -533,6 +592,7 @@ const cashboardModule = createCashboardModule({
   writeFileAtomicSync,
   getMainWindow: () => mainWindow,
   lerDados,
+  onSqliteBackup: fazerBackupDiarioSqlite,
 });
 
 const {
@@ -588,4 +648,5 @@ registerSecurityHandlers({
   DatabaseSync,
   openSqliteDb,
   resetUnlockedSqliteState,
+  onPostUnlockBackup: fazerBackupDiarioSqlite,
 });

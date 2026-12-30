@@ -39,7 +39,7 @@ test("dado_pin_valido_quando_define_pin_entao_guarda_hash_scrypt_e_salt_sem_text
     assert.match(raw.seguranca.salt, /^[0-9a-f]{32}$/);
 
     const status = await harness.invokeIpc("security-status");
-    assert.deepEqual(status, { enabled: true, canTouchID: false, encryptionEnabled: false });
+    assert.deepEqual(status, { enabled: true, canTouchID: false, encryptionEnabled: false, dbStatus: { plainExists: false, encExists: false, hybridState: false } });
 
     assert.deepEqual(await harness.invokeIpc("security-verify-pin", "0000"), { ok: false });
     assert.deepEqual(await harness.invokeIpc("security-verify-pin", "4829"), { ok: true });
@@ -88,7 +88,7 @@ test("dado_pin_correto_quando_ativa_encriptacao_entao_dados_json_fica_cifrado_em
     assert.match(payload.authPinSalt, /^[0-9a-f]{32}$/);
 
     const status = await harness.invokeIpc("security-status");
-    assert.deepEqual(status, { enabled: true, canTouchID: false, encryptionEnabled: true });
+    assert.deepEqual(status, { enabled: true, canTouchID: false, encryptionEnabled: true, dbStatus: { plainExists: false, encExists: false, hybridState: false } });
   } finally {
     harness.cleanup();
   }
@@ -109,7 +109,7 @@ test("dado_ficheiro_encriptado_e_sessao_bloqueada_quando_tenta_ler_gravar_ou_des
   const locked = loadElectronHarness({ initialData: encryptedRaw });
   try {
     const status = await locked.invokeIpc("security-status");
-    assert.deepEqual(status, { enabled: true, canTouchID: false, encryptionEnabled: true });
+    assert.deepEqual(status, { enabled: true, canTouchID: false, encryptionEnabled: true, dbStatus: { plainExists: false, encExists: false, hybridState: false } });
 
     // Enquanto bloqueado, load-data devolve fallback vazio sem vazar dados
     const loadedLocked = await locked.invokeIpc("load-data");

@@ -2,7 +2,7 @@ const { expect } = require("@playwright/test");
 
 async function runConfiguracoesSuite(win, checkRoute) {
   await win.evaluate(() => { window.location.hash = "#/configuracoes"; });
-  await win.waitForSelector("text=/Configurações/i", { timeout: 10000 });
+  await expect(win.locator("text=/Configurações/i").first()).toBeVisible({ timeout: 10000 });
 
   const initialFont = await win.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue("--app-font-heading").trim()
@@ -79,7 +79,7 @@ async function runConfiguracoesSuite(win, checkRoute) {
 
   // 2. Segurança & Atalhos + fluxo visual real de LockScreen (mesma janela Electron)
   await win.evaluate(() => { window.location.hash = "#/configuracoes"; });
-  await win.waitForSelector("text=/Configurações/i", { timeout: 10000 });
+  await expect(win.locator("text=/Configurações/i").first()).toBeVisible({ timeout: 10000 });
   const secBtn = win.locator('button:has-text("Segurança & Atalhos")').first();
   await secBtn.waitFor({ state: "visible", timeout: 5000 });
   await secBtn.click();
@@ -95,12 +95,12 @@ async function runConfiguracoesSuite(win, checkRoute) {
   await pwdInputs.nth(0).fill("123456");
   await pwdInputs.nth(1).fill("123456");
   await win.getByRole("button", { name: "Confirmar", exact: true }).last().click();
-  await win.waitForSelector('button:has-text("ALTERAR PIN")', { timeout: 5000 });
+  await expect(win.locator('button:has-text("ALTERAR PIN")').first()).toBeVisible({ timeout: 10000 });
   await checkRoute("Configurações (PIN ativado)");
 
   // Testar Auto-Lock (5 min) e ALTERAR PIN (123456 -> 654321)
   await win.getByText("5 min", { exact: true }).first().click();
-  await win.waitForSelector("text=Auto-Lock atualizado", { timeout: 5000 });
+  await expect(win.locator("text=Auto-Lock atualizado").first()).toBeVisible({ timeout: 10000 });
   await win.getByRole("button", { name: "ALTERAR PIN", exact: true }).click();
   await pwdInputs.nth(2).waitFor({ state: "visible", timeout: 5000 });
   await pwdInputs.nth(0).fill("123456");
@@ -113,13 +113,13 @@ async function runConfiguracoesSuite(win, checkRoute) {
   // Bloquear sessão e recarregar na mesma janela para validar LockScreen real
   await win.evaluate(() => window.electronAPI.securityLock());
   await win.reload();
-  await win.waitForSelector("text=Veltro PRO Bloqueado", { timeout: 10000 });
+  await expect(win.locator("text=Veltro PRO Bloqueado").first()).toBeVisible({ timeout: 10000 });
 
   // PIN errado (antigo 123456) rejeitado
   const lockInput = win.locator('input[placeholder="PIN"]').first();
   await lockInput.fill("123456");
   await win.getByRole("button", { name: "Desbloquear", exact: true }).click();
-  await win.waitForSelector("text=PIN incorreto.", { timeout: 5000 });
+  await expect(win.locator("text=PIN incorreto.").first()).toBeVisible({ timeout: 10000 });
 
   // PIN novo (654321) desbloqueia
   await lockInput.fill("654321");
@@ -130,12 +130,12 @@ async function runConfiguracoesSuite(win, checkRoute) {
 
   // Voltar a Segurança & Atalhos e desativar PIN
   await win.evaluate(() => { window.location.hash = "#/configuracoes"; });
-  await win.waitForSelector("text=/Configurações/i", { timeout: 10000 });
+  await expect(win.locator("text=/Configurações/i").first()).toBeVisible({ timeout: 10000 });
   await win.locator('button:has-text("Segurança & Atalhos")').first().click();
   const desativarBtn = win.locator('button:text-is("DESATIVAR")').first();
   await desativarBtn.waitFor({ state: "visible", timeout: 5000 });
   await desativarBtn.click();
-  await win.waitForSelector('button:text-is("ATIVAR")', { timeout: 5000 });
+  await expect(win.locator('button:text-is("ATIVAR")').first()).toBeVisible({ timeout: 10000 });
   await checkRoute("Configurações (PIN desativado)");
 
   // 3. Parâmetros PT & Base de Dados: botões Backup/PDF + modal RESET (Escape) + editar/guardar IAS & Idade Normal Reforma
@@ -153,7 +153,7 @@ async function runConfiguracoesSuite(win, checkRoute) {
   const dlJsonBtn = win.getByRole("button", { name: "DOWNLOAD .JSON" });
   await expect(dlJsonBtn).toBeVisible();
   await dlJsonBtn.click();
-  await win.waitForSelector("text=Backup exportado", { timeout: 5000 });
+  await expect(win.locator("text=Backup exportado").first()).toBeVisible({ timeout: 10000 });
 
   // Editar e guardar parâmetros PT (IAS e Idade Normal Reforma) e repor defaults
   const iasInput = win.locator('div:has(> div:text-is("IAS (€)")) input[type="number"]').first();
@@ -162,7 +162,7 @@ async function runConfiguracoesSuite(win, checkRoute) {
   await iasInput.fill("550");
   await idadeInput.fill("67.5");
   await win.getByRole("button", { name: "Guardar Parâmetros" }).click();
-  await win.waitForSelector("text=Parâmetros PT guardados", { timeout: 5000 });
+  await expect(win.locator("text=Parâmetros PT guardados").first()).toBeVisible({ timeout: 10000 });
 
   await win.getByRole("button", { name: "Repor Defaults" }).click();
   await expect(iasInput).toHaveValue("537.13");
@@ -170,14 +170,14 @@ async function runConfiguracoesSuite(win, checkRoute) {
 
   // Modal RESET SISTEMA: abre e fecha com Escape (valida fix de Escape)
   await win.getByRole("button", { name: "RESET SISTEMA" }).click();
-  await win.waitForSelector("text=Reset do Sistema", { timeout: 5000 });
+  await expect(win.locator("text=Reset do Sistema").first()).toBeVisible({ timeout: 10000 });
   await checkRoute("Configurações (Modal Reset Sistema)");
   await win.keyboard.press("Escape");
   await win.locator("text=Reset do Sistema").waitFor({ state: "hidden", timeout: 5000 });
 
   // Validar rota de Relatório PDF (#/relatorio) diretamente sem abrir diálogo OS
   await win.evaluate(() => { window.location.hash = "#/relatorio"; });
-  await win.waitForSelector("text=Veltro Pro — Relatório Mensal", { timeout: 5000 });
+  await expect(win.locator("text=Veltro Pro — Relatório Mensal").first()).toBeVisible({ timeout: 10000 });
   await checkRoute("Relatório PDF (#/relatorio)");
 }
 

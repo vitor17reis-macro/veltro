@@ -26,11 +26,12 @@ function createCashboardModule({
   lerDados,
   cashboardDbPath,
   cashboardEncPath,
+  onSqliteBackup,
 }) {
 const { execFileSync } = require('child_process');
 const os = require('os');
 const CASHBOARD_DB_PATH = cashboardDbPath || process.env.CASHBOARD_DB_PATH || path.join(os.homedir(), '.cashboard', 'cashboard.db');
-const CASHBOARD_ENC_PATH = cashboardEncPath || process.env.CASHBOARD_ENC_PATH || `${CASHBOARD_DB_PATH}.enc`;
+const CASHBOARD_ENC_PATH = cashboardEncPath || (cashboardDbPath ? `${CASHBOARD_DB_PATH}.enc` : (process.env.CASHBOARD_ENC_PATH || `${CASHBOARD_DB_PATH}.enc`));
 let unlockedSqliteTmpPath = null;
 
 function isSqliteLocked() {
@@ -215,6 +216,7 @@ function sqliteExec(sql) {
     execFileSync(SQLITE_BIN, [dbFile, `PRAGMA busy_timeout=5000;\n${sql}`], { encoding: 'utf8' });
   }
   syncEncryptedSqlite();
+  if (typeof onSqliteBackup === 'function') onSqliteBackup();
 }
 
 function formatSqlParam(val) {
@@ -275,6 +277,7 @@ function sqliteRunTx(statements) {
     execFileSync(SQLITE_BIN, [dbFile, `PRAGMA busy_timeout=5000;\nBEGIN TRANSACTION;\n${body}\nCOMMIT;`], { encoding: 'utf8' });
   }
   syncEncryptedSqlite();
+  if (typeof onSqliteBackup === 'function') onSqliteBackup();
 }
 
 const CASHBOARD_DEBIT_TYPES = new Set(['expense', 'savings', 'investment', 'transfer']);

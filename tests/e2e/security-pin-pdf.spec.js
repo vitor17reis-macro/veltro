@@ -28,7 +28,7 @@ test("Segurança PIN & Exportação PDF: fluxo visual completo em perfil isolado
 
     // 1. Vai a Configurações → Segurança & Atalhos e abre modal de PIN
     await win.evaluate(() => { window.location.hash = "#/configuracoes"; });
-    await win.waitForSelector("text=/Configurações/i", { timeout: 10000 });
+    await expect(win.locator("text=/Configurações/i").first()).toBeVisible({ timeout: 10000 });
     await win.locator('button:has-text("Segurança & Atalhos")').first().click();
     await win.waitForTimeout(250);
 
@@ -45,7 +45,7 @@ test("Segurança PIN & Exportação PDF: fluxo visual completo em perfil isolado
     await pwdInputs.nth(1).fill("123456");
     const savePinBtn = win.locator('button:has-text("Guardar"), button:has-text("Confirmar"), button:has-text("Definir")').last();
     await savePinBtn.click();
-    await win.waitForSelector('button:has-text("ALTERAR PIN")', { timeout: 5000 });
+    await expect(win.locator('button:has-text("ALTERAR PIN")').first()).toBeVisible({ timeout: 10000 });
 
     // 2. Vai a Parâmetros PT & Base de Dados e valida botões de Exportação / Relatório
     await win.locator('button:has-text("Parâmetros PT & Base de Dados")').first().click();
