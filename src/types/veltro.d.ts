@@ -68,6 +68,7 @@ export interface CashboardTransaction {
 
 export interface CashboardSummary {
   dbPath?: string;
+  locked?: boolean;
   accounts: CashboardAccount[];
   categories: Array<{ id: string; name: string; monthly_budget?: number; budget?: number }>;
   goals: Array<Record<string, unknown>>;
@@ -112,19 +113,19 @@ export interface ElectronAPI {
   onCashboardUpdated?: (cb: () => void) => () => void;
   fetchPrice?: (ticker: string, nome?: string) => Promise<unknown>;
   fetchPriceHistory?: (ticker: string, range?: string, nome?: string) => Promise<Array<{ date: string; close: number }> | { ok?: boolean; history?: Array<{ date: string; close: number }>; error?: string }>;
-  refreshPrices?: () => Promise<{ updated: number; total: number }>;
+  refreshPrices?: (opts?: { force?: boolean }) => Promise<{ ok?: boolean; updated: number; total: number; durationMs?: number; failedTickers?: string[]; quotesLastUpdate?: string; locked?: boolean }>;
   getInflationData?: () => Promise<unknown>;
-  securityStatus?: () => Promise<{ enabled?: boolean; canTouchID?: boolean; encryptionEnabled?: boolean; hasPin?: boolean; touchId?: boolean; encrypted?: boolean }>;
+  securityStatus?: () => Promise<{ enabled?: boolean; locked?: boolean; canTouchID?: boolean; encryptionEnabled?: boolean; hasPin?: boolean; touchId?: boolean; encrypted?: boolean }>;
   securityLock?: () => Promise<{ ok: boolean; error?: string }>;
   onAuthLocked?: (cb: () => void) => () => void;
   securitySetPin?: (pin: string) => Promise<{ ok: boolean; error?: string }>;
   securityDisable?: (pin?: string) => Promise<{ ok: boolean; error?: string }>;
   securityVerifyPin?: (pin: string) => Promise<{ ok: boolean; error?: string }>;
-  securityTouchID?: () => Promise<{ ok: boolean; error?: string }>;
+  securityTouchID?: (reason?: string) => Promise<{ ok: boolean; error?: string }>;
   securityEnableEncryption?: (pin: string) => Promise<{ ok: boolean; error?: string }>;
   securityDisableEncryption?: (pin: string) => Promise<{ ok: boolean; error?: string }>;
   exportPDF?: (options?: Record<string, unknown>) => Promise<{ ok: boolean; path?: string; error?: string }>;
-  exportEncryptedBackup?: (options?: Record<string, unknown>) => Promise<{ ok: boolean; path?: string; error?: string }>;
+  exportEncryptedBackup?: (options?: Record<string, unknown>) => Promise<{ ok: boolean; path?: string; cancelled?: boolean; error?: string }>;
   updateTray?: (payload: Record<string, unknown>) => void;
   onAppClosing?: (cb: () => void) => () => void;
   onNavigateTo?: (cb: (event: unknown, route: string) => void) => () => void;

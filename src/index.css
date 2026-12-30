@@ -172,3 +172,7 @@ body.theme-light .veltro-skeleton {
 @media (prefers-reduced-motion: reduce) {
   .veltro-skeleton, .veltro-modal-backdrop, .veltro-modal-panel { animation: none; }
 }
+
+@media print {
+  body.hide-values .money-blur { filter: none !important; user-select: auto; }
+}

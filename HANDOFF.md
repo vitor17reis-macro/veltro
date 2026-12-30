@@ -1,3 +1,49 @@
+Última atualização: 2026-12-30 (Sprint 4 — Polimento, Desmonolitização Segura, Higiene & Release v1.2.0)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-30 — Sprint 4 / Release `v1.2.0`)
+
+## 1. BLOCO A — LIMPEZA DE CÓDIGO MORTO (`P3-03`) & HIGIENE
+- **`src/pages/PortfolioPaineis.js` (910 → 586 linhas):** removidos `ScoreConcentracao`, `Alocacao` e `Rebalanceamento` (0 referências confirmadas por `grep`) e imports órfãos (`PieChart`, `Pie`, `Cell`, `calcRebalanceamento`, `getCatColors`, `PRESETS_ALOCACAO`).
+- **`src/pages/PortfolioCharts.js` (486 → 361 linhas):** removidos `Heatmap` e `PLPeriodo` (0 referências confirmadas por `grep`).
+- **`calcImpactoFiscal` removido:** função legada substituída pelo motor FIFO CIRS (`buildFifoTaxLots` em `src/engine/portfolioStore.ts`), eliminando também helpers privados mortos (`DIA_MS`, `diasEntreDatas`, `STABLECOINS_FISCAL`, `regimeFiscalCategoria`, `taxaEfetivaFiscal`). `tests/engineAdvanced.test.mjs` atualizado para cobrir `buildFifoTaxLots`.
+- **`.DS_Store`:** confirmado zero ficheiros `.DS_Store` versionados no repositório (`.gitignore` já cobre).
+
+## 2. BLOCO B — DESMONOLITIZAÇÃO MODULAR SEGURA
+- **`electron.js` (2.359 → 567 linhas, -76%):** handlers IPC extraídos por domínio com injeção de dependências (compatível com `loadElectronMock.mjs`):
+  - `electron/ipc/market.js` (`780` linhas) — `fetch-price`, `fetch-price-history`, `refresh-prices`, `get-inflation-data`.
+  - `electron/ipc/security.js` (`429` linhas) — `security-*`, `PIN_LOCKOUT_PATH`, encriptação/desencriptação `.db.enc` e `dados.json`, `export-encrypted-backup`.
+  - `electron/ipc/cashboard.js` (`760` linhas) — SQLite helpers e todos os `cashboard-*` mantendo `isSqliteLocked()` e `assertTrustedSender`.
+- **`src/engine/index.js` (2.319 → 9 linhas barrel file):** dividido em 4 módulos puros coesos:
+  - `src/engine/formatters.js` (`52` linhas)
+  - `src/engine/planEngine.js` (`833` linhas)
+  - `src/engine/fireMetrics.js` (`895` linhas)
+  - `src/engine/riskAnalytics.js` (`268` linhas)
+  - `src/engine/index.js` re-exporta 100% da API pública (incluindo `./pensoesPT.js`).
+
+## 3. BLOCO C — RIGOR DE SEGURANÇA, DADOS & TIPOS
+- **CSP apertada (`index.html:7`):** `script-src 'self'` (removido `'unsafe-inline'`). Zero `<script>` inline, `dangerouslySetInnerHTML`, `eval` ou `new Function` encontrados. Validar `export-pdf` e E2E no Mac após `npm run build`.
+- **Motor único de amortização:** `src/pages/Movimentos.js` delega agora `unitsToMonths` e `getAmortizedSliceForYm` para `unitsToDurationMonths` e `computeAmortizationSlices` de `lib/amortization.ts` (paridade exata com `AppContext.js`).
+- **Privacidade & impressão (`src/index.css`):** adicionada regra `@media print { body.hide-values .money-blur { filter: none !important; user-select: auto; } }` para garantir PDFs nítidos mesmo com modo privacidade ativo.
+- **Modais A11y:** verificado que `ModalConfirmar`, `ModalForm` e `ModalTransacoes` em `GestaoPortfolio.js` já usam `<VeltroModal>` (que aplica `useModalA11y`).
+- **Tipos IPC (`src/types/veltro.d.ts`):** alinhados parâmetros e retornos de `refreshPrices`, `securityTouchID`, `securityStatus`, `exportEncryptedBackup` e `cashboardLoad` com `preload.js`.
+
+## 4. BLOCO D — TESTES ADVERSARIAIS FINAIS
+- Novo ficheiro `tests/sprint4Adversarial.test.mjs` cobrindo:
+  1. Roundtrip completo SQLite encriptado (`.db` → `.db.enc` → remoção de `-wal`/`-shm`/`.bak` → bloqueio → desbloqueio ao cêntimo → backup encriptado → desativação e restauro).
+  2. Fixtures reais de CSV de 5 bancos PT (CGD, Millennium BCP, ActivoBank, BPI, Santander) + descodificação `Windows-1252`.
+  3. Multimoeda ponta a ponta (`MSFT` USD, `IWDA.AS` EUR, `VUAA.L` `GBp ÷ 100`, `BTC-USD`).
+  4. `cashboard-save-rule` com `id` (preserva `created_at`/`is_active`) e `cashboard-delete-account` (bloqueia conta com transações vs. apaga conta vazia).
+  5. Contrato completo do barrel `src/engine/index.js` (e ausência de `calcImpactoFiscal`).
+
+## 5. BLOCO E — RELEASE `v1.2.0` & PENDENTES PARA VALIDAR NO MAC
+- `package.json` atualizado para `1.2.0`.
+- **Validado nesta VM (Node 18.20.4):** `tests/securityElectronCsp.test.mjs`, `tests/securityCryptoPin.test.mjs` e `tests/market.test.mjs` (**23/23 a passar**), `node --check` em `electron.js` e `electron/ipc/*.js`, e auditoria estática de imports/exports em `src/engine/*.js`.
+- **Pendente no Mac (Node 22 + Electron GUI):**
+  - Correr `npm test`, `npx tsc --noEmit`, `npm run build` e `npx playwright test tests/e2e/all-in-one.spec.js`.
+  - Não foram divididos `src/pages/Movimentos.js` e `src/pages/Portfolio.js` em subcomponentes adicionais nesta ronda para evitar risco desnecessário sem execução E2E visual no Electron; pode ser feito num passo focado se necessário.
+
+---
+
 Última atualização: 2026-12-28 (Estabilização Crítica Sprints 1–3 — 9 P0, 14 P1, 10 P2 e 3 P3 resolvidos)
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-28 — Estabilização Sprints 1–3)

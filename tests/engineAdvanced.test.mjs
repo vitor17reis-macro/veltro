@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { buildFifoTaxLots } from "../src/engine/portfolioStore.ts";
 import {
   runPlan,
   calcVaR,
   calcMonteCarloFIRE,
-  calcImpactoFiscal,
   calcEfficientFrontier,
   calcSequenceRisk,
 } from "../src/engine/index.js";
@@ -58,14 +58,46 @@ test("calcMonteCarloFIRE retorna probabilidade e percentis validos", () => {
   assert.ok(Number.isFinite(mc.patrimonioFinal.p50));
 });
 
-test("calcImpactoFiscal calcula imposto estimado sobre mais-valias", () => {
-  const posicoes = [
-    { ticker: "VWCE.DE", categoria: "ETF", quantidade: 100, precoMedio: 100, precoActual: 120, dataCompra: "2024-01-10" },
-    { ticker: "BTC-EUR", categoria: "Cripto", quantidade: 0.5, precoMedio: 40000, precoActual: 60000, dataCompra: "2024-01-10" },
+test("buildFifoTaxLots substitui calcImpactoFiscal com apuramento FIFO CIRS", () => {
+  const assets = [
+    {
+      id: "vwce",
+      nome: "VWCE",
+      ticker: "VWCE.DE",
+      categoria: "ETF",
+      classe: "ETF",
+      moeda: "EUR",
+      quantidade: 100,
+      precoMedio: 100,
+      precoActual: 120,
+      transacoes: [
+        { id: "c1", tipo: "compra", quantidade: 100, preco: 100, custos: 5, data: "2024-01-10" },
+        { id: "v1", tipo: "venda", quantidade: 10, preco: 120, custos: 2, data: "2026-06-15" },
+      ],
+    },
+    {
+      id: "btc",
+      nome: "Bitcoin",
+      ticker: "BTC-EUR",
+      categoria: "Crypto",
+      classe: "Crypto",
+      moeda: "EUR",
+      quantidade: 0.5,
+      precoMedio: 40000,
+      precoActual: 60000,
+      transacoes: [
+        { id: "bc1", tipo: "compra", quantidade: 0.5, preco: 40000, data: "2024-01-10" },
+        { id: "bv1", tipo: "venda", quantidade: 0.1, preco: 60000, data: "2026-06-15" },
+      ],
+    },
   ];
-  const fisc = calcImpactoFiscal(posicoes, 2026);
-  assert.ok(fisc !== null);
-  assert.ok(Number.isFinite(fisc.totalImposto));
+  const { openLots, realizedDisposals } = buildFifoTaxLots(assets, new Date("2026-12-20T00:00:00Z"));
+  assert.ok(openLots.length >= 2);
+  assert.equal(realizedDisposals.length, 2);
+  assert.equal(realizedDisposals[0].anexo, "G");
+  assert.equal(realizedDisposals[1].anexo, "G1");
+  assert.equal(realizedDisposals[1].isento365d, true);
+  assert.equal(realizedDisposals[1].impostoEstimado, 0);
 });
 
 test("calcEfficientFrontier e calcSequenceRisk retornam estruturas validas", () => {

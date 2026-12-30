@@ -1,0 +1,422 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+function registerSecurityHandlers({
+  app,
+  ipcMain,
+  dialog,
+  systemPreferences,
+  assertTrustedSender,
+  USER_DATA_DIR,
+  DATA_PATH,
+  CASHBOARD_DB_PATH,
+  CASHBOARD_ENC_PATH,
+  ficheiroPrincipalEstaEncriptado,
+  lerDados,
+  guardarDados,
+  writeFileAtomicSync,
+  deriveKey,
+  encryptJSON,
+  decryptJSON,
+  getCachedKey,
+  setCachedKey,
+  getCachedSalt,
+  setCachedSalt,
+  lockSession,
+  closeSharedSqliteDb,
+  cleanupTempSqlite,
+  syncEncryptedSqlite,
+  getActiveSqlitePath,
+  getMainWindow,
+  DatabaseSync,
+  openSqliteDb,
+  resetUnlockedSqliteState,
+}) {
+function hashPin(pin, salt) {
+  return crypto.scryptSync(pin, salt, 64).toString('hex');
+}
+
+ipcMain.handle('security-status', async (event) => {
+  assertTrustedSender(event);
+  // Peek directo ao ficheiro, sem depender de lerDados() (que devolve vazio
+  // se ainda estiver bloqueado) — senão o ecrã de bloqueio seria saltado
+  // indevidamente logo a seguir a activar a encriptação.
+  let enabled = false;
+  let encryptionEnabled = false;
+  try {
+    if (fs.existsSync(DATA_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
+      if (parsed.__encrypted) {
+        enabled = !!parsed.authPinHash;
+        encryptionEnabled = true;
+      } else {
+        enabled = !!(parsed.seguranca || {}).enabled;
+      }
+    }
+  } catch {}
+  if (!encryptionEnabled) {
+    try {
+      const dados = lerDados();
+      if (dados && dados.seguranca && typeof dados.seguranca.enabled === 'boolean') {
+        enabled = dados.seguranca.enabled;
+      }
+    } catch {}
+  }
+  // Nota: Touch ID via Electron só funciona fiavelmente numa app empacotada e
+  // assinada digitalmente — não no processo genérico "Electron" usado em
+  // desenvolvimento. Por isso, sinalizamos sempre canTouchID=false aqui e o
+  // ecrã de bloqueio usa só PIN, mantendo o fluxo de trabalho rápido actual.
+  return { enabled, canTouchID: false, encryptionEnabled };
+});
+
+ipcMain.handle('security-lock', async (event) => {
+  assertTrustedSender(event);
+  lockSession(false);
+  return { ok: true };
+});
+
+ipcMain.handle('security-set-pin', async (event, pin) => {
+  assertTrustedSender(event);
+  if (!pin || String(pin).length < 4) return { ok: false, error: 'PIN deve ter pelo menos 4 dígitos' };
+  const jaEncriptado = ficheiroPrincipalEstaEncriptado();
+  if (jaEncriptado && !getCachedKey()) {
+    return { ok: false, error: 'Desbloqueia a app antes de alterar o PIN' };
+  }
+  const dados = lerDados();
+  const salt = crypto.randomBytes(16).toString('hex');
+  const pinHash = hashPin(String(pin), salt);
+  dados.seguranca = { enabled: true, pinHash, salt };
+  if (jaEncriptado) {
+    // Mudar o PIN implica uma chave de encriptação nova — nunca reutilizar a
+    // chave antiga derivada do PIN anterior. Só confirma após re-encriptação bem-sucedida.
+    const prevKey = getCachedKey();
+    const prevSalt = getCachedSalt();
+    const novoEncKeySalt = crypto.randomBytes(16).toString('hex');
+    const novaKey = deriveKey(pin, novoEncKeySalt);
+    if (fs.existsSync(CASHBOARD_ENC_PATH)) {
+      const activeTmp = getActiveSqlitePath();
+      if (!activeTmp || !fs.existsSync(activeTmp)) {
+        return { ok: false, error: 'Base de dados SQLite encriptada inacessível para re-encriptação' };
+      }
+      try {
+        if (DatabaseSync) {
+          let db;
+          try {
+            db = openSqliteDb(activeTmp);
+            db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+          } finally {
+            try { db?.close(); } catch {}
+          }
+        }
+        const sqlitePlainBuf = fs.readFileSync(activeTmp);
+        const iv = crypto.randomBytes(12);
+        const cipher = crypto.createCipheriv('aes-256-gcm', novaKey, iv);
+        const encData = Buffer.concat([cipher.update(sqlitePlainBuf), cipher.final()]);
+        const authTag = cipher.getAuthTag();
+        writeFileAtomicSync(CASHBOARD_ENC_PATH, JSON.stringify({
+          __encrypted: true,
+          format: 'sqlite-aes-256-gcm',
+          salt: novoEncKeySalt,
+          iv: iv.toString('hex'),
+          authTag: authTag.toString('hex'),
+          data: encData.toString('base64'),
+          authPinHash: pinHash,
+          authPinSalt: salt,
+        }));
+      } catch (e) {
+        console.error('Erro ao re-encriptar SQLite ao alterar PIN:', e.message);
+        return { ok: false, error: 'Falha ao re-encriptar a base de dados SQLite; PIN não alterado' };
+      }
+    }
+    try {
+      setCachedKey(novaKey);
+      setCachedSalt(novoEncKeySalt);
+      guardarDados(dados);
+    } catch (e) {
+      setCachedKey(prevKey);
+      setCachedSalt(prevSalt);
+      console.error('Erro ao gravar dados com o novo PIN:', e.message);
+      return { ok: false, error: 'Falha ao gravar dados com o novo PIN' };
+    }
+    return { ok: true };
+  }
+  guardarDados(dados);
+  return { ok: true };
+});
+
+ipcMain.handle('security-disable', async (event) => {
+  assertTrustedSender(event);
+  if (ficheiroPrincipalEstaEncriptado()) {
+    return { ok: false, error: 'Desativa primeiro a encriptação, depois o PIN' };
+  }
+  const dados = lerDados();
+  dados.seguranca = { enabled: false };
+  guardarDados(dados);
+  return { ok: true };
+});
+
+const PIN_LOCKOUT_PATH = path.join(USER_DATA_DIR, '.veltro-lockout.json');
+function loadPinLockoutState() {
+  try {
+    if (fs.existsSync(PIN_LOCKOUT_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(PIN_LOCKOUT_PATH, 'utf8'));
+      return {
+        attempts: Math.max(0, Number(parsed?.attempts) || 0),
+        lockUntil: Math.max(0, Number(parsed?.lockUntil) || 0),
+      };
+    }
+  } catch {}
+  return { attempts: 0, lockUntil: 0 };
+}
+function savePinLockoutState(attempts, lockUntil) {
+  try {
+    writeFileAtomicSync(PIN_LOCKOUT_PATH, JSON.stringify({ attempts, lockUntil }));
+  } catch {}
+}
+const _initLockout = loadPinLockoutState();
+let pinFailedAttempts = _initLockout.attempts;
+let pinLockUntil = _initLockout.lockUntil;
+
+ipcMain.handle('security-enable-encryption', async (event, pin) => {
+  assertTrustedSender(event);
+  if (ficheiroPrincipalEstaEncriptado()) return { ok: false, error: 'Já está encriptado' };
+  const dados = lerDados();
+  const seg = dados.seguranca || {};
+  if (!seg.enabled || !seg.pinHash || !seg.salt) return { ok: false, error: 'Define um PIN primeiro' };
+  const attempt = hashPin(String(pin || ''), seg.salt);
+  let match = false;
+  try { match = crypto.timingSafeEqual(Buffer.from(attempt, 'hex'), Buffer.from(seg.pinHash, 'hex')); } catch {}
+  if (!match) return { ok: false, error: 'PIN incorreto' };
+
+  const encKeySalt = crypto.randomBytes(16).toString('hex');
+  setCachedKey(deriveKey(pin, encKeySalt));
+  setCachedSalt(encKeySalt);
+
+  const payload = encryptJSON(dados, getCachedKey(), getCachedSalt());
+  writeFileAtomicSync(DATA_PATH, JSON.stringify(payload));
+
+  // Encriptar base de dados SQLite real (~/.cashboard/cashboard.db -> .db.enc)
+  if (fs.existsSync(CASHBOARD_DB_PATH)) {
+    try {
+      closeSharedSqliteDb();
+      if (DatabaseSync) {
+        let db;
+        try {
+          db = openSqliteDb(CASHBOARD_DB_PATH);
+          db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+        } finally {
+          try { db?.close(); } catch {}
+        }
+      }
+      const dbBuf = fs.readFileSync(CASHBOARD_DB_PATH);
+      const iv = crypto.randomBytes(12);
+      const cipher = crypto.createCipheriv('aes-256-gcm', getCachedKey(), iv);
+      const encBuf = Buffer.concat([cipher.update(dbBuf), cipher.final()]);
+      writeFileAtomicSync(CASHBOARD_ENC_PATH, JSON.stringify({
+        __encrypted: true,
+        format: 'sqlite-aes-256-gcm',
+        salt: getCachedSalt(),
+        iv: iv.toString('hex'),
+        authTag: cipher.getAuthTag().toString('hex'),
+        data: encBuf.toString('base64'),
+        authPinHash: seg.pinHash,
+        authPinSalt: seg.salt,
+      }));
+      for (const suffix of ['', '-wal', '-shm']) {
+        const p = `${CASHBOARD_DB_PATH}${suffix}`;
+        if (fs.existsSync(p)) {
+          try { fs.unlinkSync(p); } catch {}
+        }
+      }
+    } catch (e) {
+      console.error('Erro ao encriptar SQLite:', e.message);
+      return { ok: false, error: 'Falha ao encriptar a base de dados SQLite' };
+    }
+  }
+
+  // Remover backup pré-SQLite em texto simples (dados.json.pre-sqlite.bak)
+  try {
+    const preSqliteBak = `${DATA_PATH}.pre-sqlite.bak`;
+    if (fs.existsSync(preSqliteBak)) fs.unlinkSync(preSqliteBak);
+    const dataDir = path.dirname(DATA_PATH);
+    const baseName = `${path.basename(DATA_PATH)}.pre-sqlite.bak.`;
+    if (fs.existsSync(dataDir)) {
+      for (const f of fs.readdirSync(dataDir)) {
+        if (f.startsWith(baseName)) {
+          try { fs.unlinkSync(path.join(dataDir, f)); } catch {}
+        }
+      }
+    }
+  } catch {}
+
+  // Re-encriptar backups em texto simples existentes na pasta backups/
+  try {
+    if (fs.existsSync(BACKUP_DIR)) {
+      const files = fs.readdirSync(BACKUP_DIR).filter(f => f.startsWith('dados_') && f.endsWith('.json'));
+      for (const f of files) {
+        const bPath = path.join(BACKUP_DIR, f);
+        try {
+          const parsedB = JSON.parse(fs.readFileSync(bPath, 'utf8'));
+          if (!parsedB.__encrypted) {
+            writeFileAtomicSync(bPath, JSON.stringify(encryptJSON(parsedB, getCachedKey(), getCachedSalt())));
+          }
+        } catch {}
+      }
+    }
+  } catch {}
+
+  return { ok: true };
+});
+
+ipcMain.handle('security-disable-encryption', async (event, pin) => {
+  assertTrustedSender(event);
+  if (!ficheiroPrincipalEstaEncriptado()) return { ok: false, error: 'Não está encriptado' };
+  if (!getCachedKey()) return { ok: false, error: 'Desbloqueia a app antes' };
+
+  let parsed;
+  try { parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8')); } catch { return { ok: false, error: 'Erro ao ler ficheiro' }; }
+  const attempt = hashPin(String(pin || ''), parsed.authPinSalt);
+  let match = false;
+  try { match = crypto.timingSafeEqual(Buffer.from(attempt, 'hex'), Buffer.from(parsed.authPinHash, 'hex')); } catch {}
+  if (!match) return { ok: false, error: 'PIN incorreto' };
+
+  const dados = decryptJSON(parsed, getCachedKey());
+
+  // Restaurar SQLite decifrado de forma atómica antes de remover CASHBOARD_ENC_PATH
+  if (fs.existsSync(CASHBOARD_ENC_PATH)) {
+    try {
+      closeSharedSqliteDb();
+      syncEncryptedSqlite();
+      const encPayload = JSON.parse(fs.readFileSync(CASHBOARD_ENC_PATH, 'utf8'));
+      const decipher = crypto.createDecipheriv('aes-256-gcm', getCachedKey(), Buffer.from(encPayload.iv, 'hex'));
+      decipher.setAuthTag(Buffer.from(encPayload.authTag, 'hex'));
+      const plainBuf = Buffer.concat([decipher.update(Buffer.from(encPayload.data, 'base64')), decipher.final()]);
+      const dbDir = path.dirname(CASHBOARD_DB_PATH);
+      if (!fs.existsSync(dbDir)) fs.mkdirSync(dbDir, { recursive: true });
+      writeFileAtomicSync(CASHBOARD_DB_PATH, plainBuf);
+      fs.unlinkSync(CASHBOARD_ENC_PATH);
+      resetUnlockedSqliteState();
+    } catch (e) {
+      console.error('Erro ao decifrar SQLite ao desativar encriptação:', e.message);
+      return { ok: false, error: 'Falha ao restaurar a base de dados SQLite' };
+    }
+  }
+
+  writeFileAtomicSync(DATA_PATH, JSON.stringify(dados, null, 2));
+  setCachedKey(null);
+  setCachedSalt(null);
+  return { ok: true };
+});
+
+ipcMain.handle('security-verify-pin', async (event, pin) => {
+  assertTrustedSender(event);
+  if (Date.now() < pinLockUntil) {
+    return { ok: false, locked: true, retryAfterMs: pinLockUntil - Date.now() };
+  }
+
+  let pinHash, pinSalt, encriptado = false, encKeySalt = null;
+  try {
+    if (fs.existsSync(DATA_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
+      if (parsed.__encrypted) {
+        encriptado = true;
+        pinHash = parsed.authPinHash;
+        pinSalt = parsed.authPinSalt;
+        encKeySalt = parsed.salt;
+      } else {
+        const seg = parsed.seguranca || {};
+        pinHash = seg.pinHash;
+        pinSalt = seg.salt;
+      }
+    }
+  } catch {}
+  if (!encriptado) {
+    try {
+      const dados = lerDados();
+      const seg = dados?.seguranca || {};
+      if (seg.pinHash && seg.salt) {
+        pinHash = seg.pinHash;
+        pinSalt = seg.salt;
+      }
+    } catch {}
+  }
+
+  if (!pinHash || !pinSalt) return { ok: false };
+  const attempt = hashPin(String(pin || ''), pinSalt);
+  let ok = false;
+  try {
+    ok = crypto.timingSafeEqual(Buffer.from(attempt, 'hex'), Buffer.from(pinHash, 'hex'));
+  } catch {
+    ok = false;
+  }
+
+  if (!ok) {
+    pinFailedAttempts++;
+    if (pinFailedAttempts >= 5) {
+      pinLockUntil = Date.now() + 30000;
+    }
+    savePinLockoutState(pinFailedAttempts, pinLockUntil);
+    return { ok: false };
+  }
+
+  pinFailedAttempts = 0;
+  pinLockUntil = 0;
+  savePinLockoutState(0, 0);
+  if (encriptado && encKeySalt) {
+    setCachedKey(deriveKey(pin, encKeySalt));
+    setCachedSalt(encKeySalt);
+  }
+
+  return { ok };
+});
+
+ipcMain.handle('security-touch-id', async (event, reason) => {
+  assertTrustedSender(event);
+  try {
+    await systemPreferences.promptTouchID(reason || 'Desbloquear o Veltro Pro');
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+
+ipcMain.handle('export-encrypted-backup', async (event) => {
+  assertTrustedSender(event);
+  try {
+    try { syncEncryptedSqlite(); } catch {}
+    const encPath = CASHBOARD_ENC_PATH;
+    if (!fs.existsSync(encPath)) {
+      return { ok: false, error: 'Base de dados encriptada não encontrada' };
+    }
+    const hoje = new Date().toISOString().slice(0, 10);
+    const { canceled, filePath } = await dialog.showSaveDialog(getMainWindow(), {
+      title: 'Exportar Cópia de Segurança Encriptada',
+      defaultPath: path.join(app.getPath('documents'), `VeltroPro-Backup-Encriptado-${hoje}.enc`),
+      filters: [
+        { name: 'Cópia Encriptada Veltro', extensions: ['enc'] },
+        { name: 'Todos os ficheiros', extensions: ['*'] }
+      ],
+    });
+
+    if (canceled || !filePath) {
+      return { ok: false, cancelled: true };
+    }
+
+    // Garante que o ficheiro mais recente em memória está sincronizado
+    try { syncEncryptedSqlite(); } catch {}
+
+    fs.copyFileSync(encPath, filePath);
+    return { ok: true, path: filePath };
+  } catch (e) {
+    console.error('Erro ao exportar backup encriptado:', e.message);
+    return { ok: false, error: e.message };
+  }
+});
+
+}
+
+module.exports = { registerSecurityHandlers };

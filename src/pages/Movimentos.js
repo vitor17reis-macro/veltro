@@ -13,6 +13,7 @@ import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 import { Card, KpiCard, PageHeader, PageShell, Badge, TableHeader, TableRow, ProgressBar, Slicer } from "../components/ui";
 import { ff2 as ff, fData, mLabel } from "../engine";
+import { computeAmortizationSlices, unitsToDurationMonths } from "../../lib/amortization";
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell,
 } from "recharts";
@@ -35,29 +36,26 @@ const UNIT_OPTIONS = [
 ];
 
 function unitsToMonths(units, unitType) {
-  const opt = UNIT_OPTIONS.find(o => o.value === unitType);
-  return Math.max(0.5, (Number(units) || 1) * (opt ? opt.factor : 1));
+  return Math.max(0.5, unitsToDurationMonths(Number(units) || 1, unitType || "months"));
 }
 
 function calcFV(pv, rate, years) {
   return pv * Math.pow(1 + rate, years);
 }
 
-// Calcula fatias mensais de uma transação amortizada (compatível com Veltro)
+// Calcula fatias mensais de uma transação amortizada via motor canónico lib/amortization.ts
 function getAmortizedSliceForYm(tx, targetYm) {
   if (!tx.is_amortized || !tx.total_units || Number(tx.total_units) <= 0) return 0;
-  const startStr = (tx.amortization_start || tx.date || "").slice(0, 7);
-  if (!startStr || startStr.length < 7) return 0;
-  const [sy, sm] = startStr.split("-").map(Number);
-  const [ty, tm] = targetYm.split("-").map(Number);
-  if (!sy || !sm || !ty || !tm) return 0;
-
-  const durationMonths = Math.max(1, Math.round(unitsToMonths(tx.total_units, tx.unit_type || "months")));
-  const diffM = (ty - sy) * 12 + (tm - sm);
-  if (diffM >= 0 && diffM < durationMonths) {
-    return (Number(tx.amount) || 0) / durationMonths;
-  }
-  return 0;
+  const startDate = tx.amortization_start || tx.date;
+  if (!startDate || !targetYm) return 0;
+  const slices = computeAmortizationSlices({
+    startDate,
+    totalAmount: Number(tx.amount) || 0,
+    unitType: tx.unit_type || "months",
+    totalUnits: Number(tx.total_units) || 1,
+  });
+  const match = slices.find(s => s.monthKey === targetYm);
+  return match ? match.amount : 0;
 }
 
 export default function Movimentos() {
