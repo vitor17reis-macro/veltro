@@ -1,10 +1,12 @@
 export default function MovimentosDbErrorBanner({ T, dbError, onRetry, onOpenSecurity }) {
   if (!dbError) return null;
 
-  const accent = dbError.locked ? T.amber : T.red;
+  const accent = dbError.locked ? T.amber : (T.rose || T.red || "#fb7185");
   return (
     <div
       role="alert"
+      aria-live="assertive"
+      tabIndex={-1}
       style={{
         display: "flex",
         alignItems: "center",
@@ -16,6 +18,7 @@ export default function MovimentosDbErrorBanner({ T, dbError, onRetry, onOpenSec
         borderRadius: 12,
         border: `1px solid ${accent}`,
         background: `${accent}14`,
+        outline: "none",
       }}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 220, flex: 1 }}>

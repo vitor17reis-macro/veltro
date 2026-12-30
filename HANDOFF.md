@@ -1,4 +1,37 @@
-Última atualização: 2026-12-30 (Release `v1.6.0` — Backup Diário SQLite 0o600 + Rotação 30d, Deteção `hybridState` + Banner Erro Movimentos, `0` Ficheiros > 1.000 Linhas & `0` `waitForSelector` E2E)
+Última atualização: 2026-12-30 (Release `v1.7.0` — Alerta Visual `hybridState` em Configurações, Backups SQLite Assíncronos Coalescidos `<= 52` `*Sync(`, Observabilidade `catch {}` & `Movimentos.js` `< 850` Linhas)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v1.7.0`, base `94eb795`)
+
+## 1. FASE 1 — ALERTA VISUAL & AÇÃO GUIADA DE `dbStatus.hybridState` (`P1-01`)
+- **`src/pages/Configuracoes.js` (`942` linhas):** consome `dbStatus` de `window.electronAPI.securityStatus()` (com helper `refreshSecStatus` chamado no arranque, após ativar/desativar encriptação e no botão de re-verificação). Quando `dbStatus.hybridState === true`, apresenta banner `role="alert"` explicando em `pt-PT` o cenário exato (`dados.json` encriptado + `cashboard.db` plaintext, `cashboard.db.enc` + `dados.json` plaintext, ou coexistência `.db` + `.db.enc`) com botões **"Reconciliar / Re-encriptar"** e **"Re-verificar estado"** (zero exposição de hashes, salts ou caminhos).
+- **`src/pages/movimentos/MovimentosDbErrorBanner.js`:** reforçada acessibilidade (`role="alert"`, `aria-live="assertive"`, `tabIndex={-1}`) e cor de alerta alinhada com o tema (`T.rose`).
+
+## 2. FASE 2 — I/O ASSÍNCRONO NOS BACKUPS SQLITE & OBSERVABILIDADE (`P2-01`, `P3-01`)
+- **`electron.js` (`fazerBackupDiarioSqliteAsync`, `limparBackupsAntigosAsync`):** convertidos integralmente para `fs.promises` + `writeFileAtomicAsync` (`0o600` + cleanup `.tmp`) com coalescing `_sqliteBackupInFlight` contra chamadas concorrentes, mantendo `wal_checkpoint(TRUNCATE)`, zero `.db` plaintext em `backups/` em modo encriptado e rotação 30 dias.
+- **`electron/ipc/security.js`:** `await onPostUnlockBackup()` em `security-enable-encryption` e `security-verify-pin`.
+- **Observabilidade:** substituído o `catch {}` vazio em `electron.js:334` por `console.warn` contextualizado; reduzidos `*Sync(` em `electron.js` + `electron/` para **`45` linhas / `48` ocorrências** (`<= 52`) e `catch {}` para **`13` (`electron`) / `20` (repo total)**.
+
+## 3. FASE 3 — FOLGA ESTRUTURAL EM `Movimentos.js` (`P3-02`) & VERSÃO
+- **`src/pages/Movimentos.js` (`976 → 788` linhas, -19%):** extraído o formulário de registo/edição de movimentos para `src/pages/movimentos/MovimentosTxFormCard.js` (`280` linhas), preservando `<VeltroTabs>` abaixo de `<PageHeader>`, `.money-blur`, `dbError` e compatibilidade total com `tests/e2e/suites/movimentos.js`.
+- **`package.json`:** versão atualizada para `1.7.0`.
+
+## 4. FASE 4 — NOVOS TESTES COMPORTAMENTAIS (`tests/v170Behavioral.test.mjs`)
+- 3 novos testes 100% comportamentais em `os.tmpdir()` (zero `.includes()` em código-fonte):
+  1. Backup SQLite assíncrono coalescido (`_sqliteBackupInFlight`) sob chamadas concorrentes: criação única `0o600`, integridade `DatabaseSync` e zero `.tmp.` órfão.
+  2. Rotação 30 dias assíncrona: remove `cashboard_2025-01-01.db.enc` e `dados_2025-01-01.json` antigos preservando os backups do dia.
+  3. `security-status` nos 3 cenários de `hybridState` com zero exposição de `salt`/`authPinHash`/`authPinSalt`.
+
+## 5. MÉTRICAS ANTES / DEPOIS (`v1.6.0 94eb795` → `v1.7.0`)
+| Métrica | `v1.6.0` (`94eb795`) | `v1.7.0` |
+|---|---|---|
+| `*Sync(` em `electron.js` + `electron/` | `58` linhas / `65` ocorrências | **`45` linhas / `48` ocorrências** (`<= 52`) |
+| `catch {}` silenciosos (`electron` / repo) | `14` / `21` (ou `15`/`22`) | **`13` / `20`** (`<= 14` / `<= 21`) |
+| `src/pages/Movimentos.js` | `976` linhas | **`788` linhas** (`< 850`) |
+| Ficheiros `> 1.000` linhas (`src/` + `electron`) | `0` | **`0`** |
+| `waitForSelector` / `isVisible()` (`tests/e2e/`) | `0` / `0` | **`0` / `0`** |
+| Alerta visual `dbStatus.hybridState` | Não | **Sim** (`Configuracoes.js`) |
+
+---
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v1.6.0`, base `3f40c8c`)
 

@@ -179,8 +179,25 @@ export default function Configuracoes() {
   const [autoLockMin, setAutoLockMin] = useState(() => String(localStorage.getItem("veltro_autolock_min") ?? "15"));
   const [modalPin, setModalPin] = useState(false);
 
+  const refreshSecStatus = async (notify = false) => {
+    try {
+      const next = await window.electronAPI?.securityStatus?.();
+      if (next) setSecStatus(next);
+      if (notify) {
+        showToast(
+          next?.dbStatus?.hybridState
+            ? "Estado híbrido ainda detetado — reconciliação recomendada"
+            : "✓ Estado de segurança sincronizado",
+          next?.dbStatus?.hybridState ? "info" : "success",
+        );
+      }
+    } catch {
+      if (notify) showToast("Não foi possível verificar o estado de segurança", "error");
+    }
+  };
+
   useEffect(() => {
-    window.electronAPI?.securityStatus?.().then(setSecStatus).catch(() => {});
+    refreshSecStatus(false);
   }, []);
 
   const [auditLog, setAuditLog] = useState([]);
@@ -218,6 +235,7 @@ export default function Configuracoes() {
       setSecStatus(s => ({ ...s, encryptionEnabled: modalEncriptar === "on" }));
       setModalEncriptar(null);
       showToast(modalEncriptar === "on" ? "✓ Dados encriptados" : "Encriptação desativada", "success");
+      refreshSecStatus(false);
       return {};
     }
     return { error: res?.error || "Erro" };
@@ -647,6 +665,55 @@ export default function Configuracoes() {
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
       <Card style={{ padding: 28 }}>
         <div style={{ fontSize: 14, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>Segurança</div>
+        {secStatus?.dbStatus?.hybridState && (() => {
+          const { plainExists, encExists } = secStatus.dbStatus;
+          const hybridMsg = (plainExists && encExists)
+            ? "Coexistem cashboard.db e cashboard.db.enc — reconciliação recomendada."
+            : (secStatus.encryptionEnabled && plainExists && !encExists)
+              ? "dados.json está encriptado, mas cashboard.db ainda está em texto simples."
+              : "Existe cashboard.db.enc, mas dados.json não está encriptado.";
+          return (
+            <div
+              role="alert"
+              aria-live="assertive"
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 14,
+                flexWrap: "wrap",
+                padding: "14px 18px",
+                marginBottom: 18,
+                borderRadius: 12,
+                border: `1px solid ${T.amber}`,
+                background: `${T.amber}14`,
+              }}
+            >
+              <div style={{ flex: 1, minWidth: 220 }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: T.amber, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 4 }}>
+                  ⚠ Estado Híbrido de Encriptação Detetado
+                </div>
+                <div style={{ fontSize: 12, color: T.text, lineHeight: 1.45 }}>
+                  {hybridMsg}
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <Btn
+                  variant="primary"
+                  onClick={() => {
+                    if (!secStatus?.enabled) setModalPin(true);
+                    else setModalEncriptar(secStatus.encryptionEnabled ? "off" : "on");
+                  }}
+                >
+                  Reconciliar / Re-encriptar
+                </Btn>
+                <Btn variant="secondary" onClick={() => refreshSecStatus(true)}>
+                  Re-verificar estado
+                </Btn>
+              </div>
+            </div>
+          );
+        })()}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0" }}>
           <div>
             <div style={{ fontSize: 13, color: T.text, fontWeight: 600 }}>Bloqueio com PIN</div>

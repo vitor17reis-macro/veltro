@@ -46,7 +46,7 @@ let cachedSalt = null; // salt usado para derivar cachedKey — tem de viajar co
 
 const { deriveKey, encryptJSON, decryptJSON } = require('./electron/crypto');
 const { registerMarketHandlers } = require('./electron/ipc/market');
-const { registerSecurityHandlers } = require('./electron/ipc/security');
+const { registerSecurityHandlers, writeFileAtomicAsync } = require('./electron/ipc/security');
 const { createCashboardModule } = require('./electron/ipc/cashboard');
 const {
   writeKvStateToDb,
@@ -284,81 +284,121 @@ function fazerBackupDiario(dados, encriptado) {
       writeFileAtomicSync(backupPath, conteudo);
     }
 
-    fazerBackupDiarioSqlite();
-    limparBackupsAntigos();
+    void fazerBackupDiarioSqliteAsync();
+    void limparBackupsAntigosAsync();
   } catch (e) {
     console.error('Erro ao criar backup diário:', e.message);
   }
 }
 
-function fazerBackupDiarioSqlite() {
+async function fileExistsAsync(targetPath) {
+  if (typeof targetPath !== 'string' || !targetPath) return false;
   try {
-    if (typeof isSqliteLocked === 'function' && isSqliteLocked()) return;
-    if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
-
-    const hoje = new Date().toISOString().slice(0, 10);
-    const encBackupPath = path.join(BACKUP_DIR, `cashboard_${hoje}.db.enc`);
-    const plainBackupPath = path.join(BACKUP_DIR, `cashboard_${hoje}.db`);
-    const isEncrypted = Boolean(
-      ficheiroPrincipalEstaEncriptado() ||
-      (typeof CASHBOARD_ENC_PATH === 'string' && fs.existsSync(CASHBOARD_ENC_PATH))
-    );
-
-    if (isEncrypted) {
-      if (!cachedKey) return;
-      // Nunca manter backup plaintext do dia quando a encriptação está ativa
-      if (fs.existsSync(plainBackupPath)) {
-        try { fs.unlinkSync(plainBackupPath); } catch (e) {
-          if (e?.code !== 'ENOENT') console.warn('[Backup] Falha ao remover backup SQLite plaintext:', e.message);
-        }
-      }
-      if (!fs.existsSync(encBackupPath)) {
-        try { if (typeof syncEncryptedSqlite === 'function') syncEncryptedSqlite(); } catch (e) {
-          console.warn('[Backup] Falha ao sincronizar SQLite encriptado:', e.message);
-        }
-        if (typeof CASHBOARD_ENC_PATH === 'string' && fs.existsSync(CASHBOARD_ENC_PATH)) {
-          writeFileAtomicSync(encBackupPath, fs.readFileSync(CASHBOARD_ENC_PATH));
-        }
-      }
-    } else {
-      if (!fs.existsSync(plainBackupPath) && typeof CASHBOARD_DB_PATH === 'string' && fs.existsSync(CASHBOARD_DB_PATH)) {
-        if (DatabaseSync) {
-          let db;
-          try {
-            db = openSqliteDb(CASHBOARD_DB_PATH);
-            db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
-          } catch (e) {
-            console.warn('[Backup] wal_checkpoint antes de backup SQLite falhou:', e.message);
-          } finally {
-            try { db?.close(); } catch {}
-          }
-        }
-        writeFileAtomicSync(plainBackupPath, fs.readFileSync(CASHBOARD_DB_PATH));
-      }
-    }
-
-    limparBackupsAntigos();
+    await fs.promises.access(targetPath);
+    return true;
   } catch (e) {
-    console.error('Erro ao criar backup diário SQLite:', e.message);
+    if (e?.code !== 'ENOENT') console.warn('[IO] Erro ao verificar ficheiro:', e.message);
+    return false;
   }
 }
 
-function limparBackupsAntigos() {
+let _sqliteBackupInFlight = null;
+
+function fazerBackupDiarioSqliteAsync() {
+  if (_sqliteBackupInFlight) return _sqliteBackupInFlight;
+  _sqliteBackupInFlight = (async () => {
+    try {
+      if (typeof isSqliteLocked === 'function' && isSqliteLocked()) return;
+      await fs.promises.mkdir(BACKUP_DIR, { recursive: true });
+
+      const hoje = new Date().toISOString().slice(0, 10);
+      const encBackupPath = path.join(BACKUP_DIR, `cashboard_${hoje}.db.enc`);
+      const plainBackupPath = path.join(BACKUP_DIR, `cashboard_${hoje}.db`);
+      const encSourceExists = await fileExistsAsync(CASHBOARD_ENC_PATH);
+      const isEncrypted = Boolean(ficheiroPrincipalEstaEncriptado() || encSourceExists);
+
+      if (isEncrypted) {
+        if (!cachedKey) return;
+        // Nunca manter backup plaintext do dia quando a encriptação está ativa
+        if (await fileExistsAsync(plainBackupPath)) {
+          try {
+            await fs.promises.unlink(plainBackupPath);
+          } catch (e) {
+            if (e?.code !== 'ENOENT') console.warn('[Backup] Falha ao remover backup SQLite plaintext:', e.message);
+          }
+        }
+        if (!(await fileExistsAsync(encBackupPath))) {
+          try { if (typeof syncEncryptedSqlite === 'function') syncEncryptedSqlite(); } catch (e) {
+            console.warn('[Backup] Falha ao sincronizar SQLite encriptado:', e.message);
+          }
+          if (await fileExistsAsync(CASHBOARD_ENC_PATH)) {
+            const encBuf = await fs.promises.readFile(CASHBOARD_ENC_PATH);
+            await writeFileAtomicAsync(encBackupPath, encBuf);
+          }
+        }
+      } else {
+        if (!(await fileExistsAsync(plainBackupPath)) && (await fileExistsAsync(CASHBOARD_DB_PATH))) {
+          if (DatabaseSync) {
+            let db;
+            try {
+              db = openSqliteDb(CASHBOARD_DB_PATH);
+              db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+            } catch (e) {
+              console.warn('[Backup] wal_checkpoint antes de backup SQLite falhou:', e.message);
+            } finally {
+              try {
+                db?.close();
+              } catch (closeErr) {
+                console.warn('[Backup] Falha ao fechar SQLite após checkpoint:', closeErr.message);
+              }
+            }
+          }
+          const dbBuf = await fs.promises.readFile(CASHBOARD_DB_PATH);
+          await writeFileAtomicAsync(plainBackupPath, dbBuf);
+        }
+      }
+
+      await limparBackupsAntigosAsync();
+    } catch (e) {
+      console.error('Erro ao criar backup diário SQLite:', e.message);
+    } finally {
+      _sqliteBackupInFlight = null;
+    }
+  })();
+  return _sqliteBackupInFlight;
+}
+
+function fazerBackupDiarioSqlite() {
+  return fazerBackupDiarioSqliteAsync();
+}
+
+async function limparBackupsAntigosAsync() {
   try {
-    if (!fs.existsSync(BACKUP_DIR)) return;
-    const ficheiros = fs.readdirSync(BACKUP_DIR).filter(f =>
+    if (!(await fileExistsAsync(BACKUP_DIR))) return;
+    const entries = await fs.promises.readdir(BACKUP_DIR);
+    const ficheiros = entries.filter(f =>
       (f.startsWith('dados_') && f.endsWith('.json')) ||
       (f.startsWith('cashboard_') && (f.endsWith('.db') || f.endsWith('.db.enc')))
     );
     const limite = Date.now() - BACKUP_RETENTION_DAYS * 24 * 60 * 60 * 1000;
-    ficheiros.forEach(f => {
+    for (const f of ficheiros) {
       const fPath = path.join(BACKUP_DIR, f);
-      const stat = fs.statSync(fPath);
-      if (stat.mtimeMs < limite) fs.unlinkSync(fPath);
-    });
+      try {
+        const stat = await fs.promises.stat(fPath);
+        if (stat.mtimeMs < limite) {
+          await fs.promises.unlink(fPath);
+        }
+      } catch (e) {
+        if (e?.code !== 'ENOENT') console.warn('[Backup] Falha ao limpar backup antigo:', e.message);
+      }
+    }
   } catch (e) {
     console.error('Erro ao limpar backups antigos:', e.message);
   }
+}
+
+function limparBackupsAntigos() {
+  return limparBackupsAntigosAsync();
 }
 
 

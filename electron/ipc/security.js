@@ -347,7 +347,7 @@ ipcMain.handle('security-enable-encryption', async (event, pin) => {
   } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Security] Erro ao listar backups:', e.message); }
 
   if (typeof onPostUnlockBackup === 'function') {
-    try { onPostUnlockBackup(); } catch (e) { console.warn('[Security] Erro no backup SQLite pós-encriptação:', e.message); }
+    try { await onPostUnlockBackup(); } catch (e) { console.warn('[Security] Erro no backup SQLite pós-encriptação:', e.message); }
   }
 
   return { ok: true };
@@ -451,7 +451,7 @@ ipcMain.handle('security-verify-pin', async (event, pin) => {
     setCachedSalt(encKeySalt);
   }
   if (typeof onPostUnlockBackup === 'function') {
-    try { onPostUnlockBackup(); } catch (e) { console.warn('[Security] Erro no backup SQLite pós-unlock:', e.message); }
+    try { await onPostUnlockBackup(); } catch (e) { console.warn('[Security] Erro no backup SQLite pós-unlock:', e.message); }
   }
 
   return { ok };

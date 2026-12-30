@@ -12,6 +12,15 @@ const { createCashboardModule } = require("../electron/ipc/cashboard.js");
 
 const IS_POSIX = process.platform !== "win32";
 
+async function waitForFile(filePath, timeoutMs = 1500) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (fs.existsSync(filePath)) return true;
+    await new Promise((r) => setTimeout(r, 15));
+  }
+  return fs.existsSync(filePath);
+}
+
 async function createTempSqliteFile(dbPath, payload = { sal: 2400 }) {
   try {
     const { DatabaseSync } = await import("node:sqlite");
@@ -50,7 +59,7 @@ test("v1.6.0 (P1-01): backup diário automático do SQLite em modo plaintext cri
     const hoje = new Date().toISOString().slice(0, 10);
     const plainBackup = path.join(h.backupDir, `cashboard_${hoje}.db`);
 
-    assert.equal(fs.existsSync(plainBackup), true, "Backup diário SQLite plaintext tem de existir após arranque");
+    assert.equal(await waitForFile(plainBackup), true, "Backup diário SQLite plaintext tem de existir após arranque");
     if (IS_POSIX) {
       assert.equal(
         fs.statSync(plainBackup).mode & 0o777,
@@ -84,7 +93,7 @@ test("v1.6.0 (P1-01): modo encriptado cria backup .db.enc com 0o600, elimina .db
 
     const hoje = new Date().toISOString().slice(0, 10);
     const plainTodayBak = path.join(h.backupDir, `cashboard_${hoje}.db`);
-    assert.equal(fs.existsSync(plainTodayBak), true, "Pré-condição: backup plaintext criado antes da encriptação");
+    assert.equal(await waitForFile(plainTodayBak), true, "Pré-condição: backup plaintext criado antes da encriptação");
 
     // Cria backups antigos (> 30 dias) para validar rotação automática
     const oldDate = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000);
