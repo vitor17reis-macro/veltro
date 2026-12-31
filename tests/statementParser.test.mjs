@@ -6,7 +6,7 @@ import {
   parseCsvStatement,
   parseOfxStatement,
   dedupeTransactions,
-} from "../src/utils/statementParser.js";
+} from "../src/utils/statementParser.ts";
 
 test("parsePtAmount suporta formatos PT, negativos, parênteses e moeda", () => {
   assert.equal(parsePtAmount("1.234,56 €"), 1234.56);

@@ -30,7 +30,17 @@ function addCalendarYearsUtc(isoDate: string, years: number): number | null {
   return dt.getTime();
 }
 
-function buildFifoTaxLots(assets: any[], refDate: Date = new Date()): { openLots: TaxLotPT[]; realizedDisposals: RealizedDisposalPT[] } {
+interface FifoAssetInput {
+  id?: string;
+  ticker?: string;
+  nome?: string;
+  classe?: string;
+  categoria?: string;
+  precoActual?: number;
+  transacoes?: ReadonlyArray<MarketTx>;
+}
+
+function buildFifoTaxLots(assets: ReadonlyArray<FifoAssetInput>, refDate: Date = new Date()): { openLots: TaxLotPT[]; realizedDisposals: RealizedDisposalPT[] } {
   const openLots: TaxLotPT[] = [];
   for (const a of assets || []) {
     const classe = normalizeAssetClass(a.classe || a.categoria);
@@ -68,7 +78,7 @@ function buildFifoTaxLots(assets: any[], refDate: Date = new Date()): { openLots
       const maisValiaLatente = valorAtual - custoBase;
       const taxaIrsAplicavel = isento365d ? 0 : 0.28;
       openLots.push({
-        id: `${a.ticker || a.id}_${idx}`,
+        lotId: `${a.ticker || a.id}_${idx}`,
         assetId: String(a.id || a.ticker || idx),
         ticker: String(a.ticker || ""),
         nome: String(a.nome || a.ticker || ""),
@@ -76,16 +86,17 @@ function buildFifoTaxLots(assets: any[], refDate: Date = new Date()): { openLots
         dataCompra: lot.data,
         quantidadeInicial: lot.qty,
         quantidadeRemanescente: lot.qty,
-        precoUnitarioCompra: lot.preco,
-        custoBase,
+        precoUnitario: lot.preco,
+        custos: 0,
+        custoRemanescente: custoBase,
         valorAtual,
         maisValiaLatente,
         diasDetencao: diasDetidos,
-        isento365d,
         taxaIrsAplicavel,
+        regimeLabel: isento365d ? "Isento 365d" : "28%",
+        isento365d,
         impostoEstimado: maisValiaLatente > 0 ? maisValiaLatente * taxaIrsAplicavel : 0,
-        regime: isento365d ? "Isento 365d" : "28%",
-      } as any);
+      });
     }
   }
   return { openLots, realizedDisposals: [] };
@@ -643,7 +654,7 @@ export function calcTaxOpportunitiesPT(
       precoActual: Number(p.precoActual) || 0,
       transacoes: Array.isArray(p.transacoes) ? p.transacoes : [],
     }));
-    const fifo = buildFifoTaxLots(normalized as any, nowDate);
+    const fifo = buildFifoTaxLots(normalized, nowDate);
     openLots = fifo.openLots;
     realizedDisposals = opts && Array.isArray(opts.realizedDisposals) ? opts.realizedDisposals : fifo.realizedDisposals;
   }

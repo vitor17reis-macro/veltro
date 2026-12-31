@@ -14,6 +14,8 @@ export interface RawTransaction {
   data?: string;
   date?: string;
   nota?: string;
+  notas?: string;
+  isTroca?: boolean;
 }
 
 export interface LegacyPosition {
@@ -470,7 +472,7 @@ export function buildPortfolioSnapshots(
       const p = Number(tx.preco) || 0;
       const tipo = String(tx.tipo || tx.type || "").toLowerCase();
       const isInternalSwapOrAdj = tipo === "troca" || tipo === "swap" || tipo === "ajuste" || tipo === "dividendo"
-        || Boolean((tx as any).isTroca) || /^troca\b/i.test(String((tx as any).nota || (tx as any).notas || ""));
+        || Boolean(tx.isTroca) || /^troca\b/i.test(String(tx.nota || tx.notas || ""));
       if (isInternalSwapOrAdj) continue;
       if (tipo === "compra" || tipo === "buy") flowByDate[dt] = (flowByDate[dt] || 0) + q * p;
       else if (tipo === "venda" || tipo === "sell") flowByDate[dt] = (flowByDate[dt] || 0) - q * p;
@@ -817,7 +819,7 @@ export function migratePortfolioToV2(raw: {
 }
 
 // Serializa em dual-write (v2 + legado) preservando compatibilidade total com Transações e SQLite encriptado
-export function serializePortfolioV2ForStorage(baseData: Record<string, any>, store: PortfolioStoreV2) {
+export function serializePortfolioV2ForStorage(baseData: Record<string, unknown>, store: PortfolioStoreV2) {
   return {
     ...baseData,
     portfolio_posicoes: store.assets,

@@ -1,4 +1,31 @@
-const SYNC_VALUE_KEYS = [
+export interface TrackerSyncBucket {
+  txCount?: number;
+  sal_real?: number;
+  d_renda?: number;
+  d_alimentacao?: number;
+  d_transporte?: number;
+  d_saude?: number;
+  d_lazer?: number;
+  d_outros?: number;
+  fm?: number;
+  sp?: number;
+  car?: number;
+  cas?: number;
+  crypto?: number;
+  [key: string]: number | string | boolean | null | undefined;
+}
+
+export interface TrackerSyncResponse {
+  byYearMonth?: Record<string, TrackerSyncBucket | undefined>;
+  byPlanM?: Record<number | string, TrackerSyncBucket | undefined>;
+}
+
+export interface ResolvedTrackerBucket {
+  bucket: TrackerSyncBucket;
+  originLabel: string | null;
+}
+
+const SYNC_VALUE_KEYS: ReadonlyArray<keyof TrackerSyncBucket> = [
   "sal_real", "d_renda", "d_alimentacao", "d_transporte",
   "d_saude", "d_lazer", "d_outros", "fm", "sp", "car", "cas", "crypto",
 ];
@@ -6,7 +33,11 @@ const SYNC_VALUE_KEYS = [
 /**
  * Converte um índice de mês do plano (1-based) para "YYYY-MM".
  */
-export function planMonthToYearMonth(planM, planStartYear = 2026, planStartMonth = 4) {
+export function planMonthToYearMonth(
+  planM: number | string,
+  planStartYear: number | string = 2026,
+  planStartMonth: number | string = 4,
+): string | null {
   const pmNum = Number(planM);
   if (!Number.isInteger(pmNum) || pmNum < 1) return null;
   const startY = Number(planStartYear) || 2026;
@@ -21,7 +52,7 @@ export function planMonthToYearMonth(planM, planStartYear = 2026, planStartMonth
 /**
  * Verifica se um bucket tem movimentos (txCount > 0 ou algum valor não-zero).
  */
-export function hasBucketData(bucket) {
+export function hasBucketData(bucket: TrackerSyncBucket | null | undefined): bucket is TrackerSyncBucket {
   if (!bucket || typeof bucket !== "object") return false;
   if (Number(bucket.txCount) > 0) return true;
   return SYNC_VALUE_KEYS.some((k) => Number(bucket[k] || 0) !== 0);
@@ -31,7 +62,12 @@ export function hasBucketData(bucket) {
  * Resolve o bucket do CashBoard correspondente a `planM`, preferindo `byYearMonth[targetYm]`
  * (exato para o `planStartYear`/`planStartMonth` do utilizador) e usando `byPlanM[planM]` como fallback.
  */
-export function resolveTrackerBucket(res, planM, planStartYear = 2026, planStartMonth = 4) {
+export function resolveTrackerBucket(
+  res: TrackerSyncResponse | null | undefined,
+  planM: number | string,
+  planStartYear: number | string = 2026,
+  planStartMonth: number | string = 4,
+): ResolvedTrackerBucket | null {
   if (!res || typeof res !== "object") return null;
   const targetYm = planMonthToYearMonth(planM, planStartYear, planStartMonth);
   if (!targetYm) return null;
@@ -39,7 +75,7 @@ export function resolveTrackerBucket(res, planM, planStartYear = 2026, planStart
   if (hasBucketData(ymBucket)) {
     return { bucket: ymBucket, originLabel: targetYm };
   }
-  const hasByYearMonth = res.byYearMonth && typeof res.byYearMonth === "object" && Object.keys(res.byYearMonth).length > 0;
+  const hasByYearMonth = Boolean(res.byYearMonth && typeof res.byYearMonth === "object" && Object.keys(res.byYearMonth).length > 0);
   const isDefaultAnchor = (Number(planStartYear) || 2026) === 2026 && (Number(planStartMonth) || 4) === 4;
   if (!hasByYearMonth || isDefaultAnchor) {
     const planBucket = res.byPlanM?.[planM];

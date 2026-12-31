@@ -1,4 +1,25 @@
-Última atualização: 2026-12-30 (Release `v2.0.0` — Motor Financeiro & Fiscal PT 100% TypeScript, Parser Multi-Corretora EU/PT, Anexo J IRS PT, Tokens CSS & `React.memo`)
+Última atualização: 2026-12-31 (Release `v2.1.0` — Contraste WCAG AA `>= 4.5:1`, `ToastContext` `color-mix()`, Zero `any` em `src/engine/`, Anexo J + CSV Corretora UI & `src/utils/` TypeScript)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-31 — Release `v2.1.0`, base `97ae8ba`)
+
+## 1. FASE 1 — CONTRATO WCAG AA (`P2-01`), `ToastContext` (`P3-01`) & ZERO `any` (`P3-02`)
+- **`src/index.css`:** calibrados os tokens semânticos `--v-*` em `:root` (dark `#131417`: `--v-violet` `#a78bfa`, `--v-purple` `#c084fc`) e `body.theme-light` (`#ffffff`: `--v-cyan` `#0369a1`, `--v-teal` `#0f766e`, `--v-emerald` `#047857`, `--v-amber` `#b45309`, `--v-amber-strong` `#92400e`, `--v-orange` `#c2410c`), garantindo **`10/10` tokens com contraste `>= 4.5:1` WCAG AA** em ambos os temas.
+- **`src/context/ToastContext.js`:** corrigido `background` (linha 71) e `border` (linha 85) para usar `color-mix(in srgb, ${c} ..., transparent)` sempre que `c` começa por `var(`.
+- **`src/engine/marketAnalytics.ts` & `src/engine/portfolioStore.ts`:** eliminados todos os `6` `: any` / `as any` (`0` ocorrências em `src/engine/**/*.ts` e `0` erros `tsc --noEmit`).
+
+## 2. FASE 2 — FISCALIDADE PT UI (`PortfolioFiscalidadeTab.js`) & `src/utils/` TYPESCRIPT
+- **`src/pages/portfolio/PortfolioFiscalidadeTab.js` (`280 → 484` linhas, `< 1.000`; `Portfolio.js` 100% intacto):**
+  - Adicionado cartão compacto **Anexo J — Dividendos Estrangeiros (Quadro 8 · Código E11)** alimentado por `calcAnexoJResumo`, com `.money-blur`, agregação por país/código AT e retenção média na fonte.
+  - Adicionada ação discreta **Pré-visualizar CSV Corretora (DEGIRO / T212 / IBKR)** em modo só-leitura (`parseBrokerStatement`, `<input type="file" accept=".csv">`), exibindo compras, vendas, dividendos, retenções e resumo Anexo J sem mutar o portfólio.
+- **`src/utils/statementParser.ts` & `src/utils/trackerSync.ts`:** migrados para TypeScript estrito (`0` `any`), removidos os `.js` legados e atualizados os 4 ficheiros de teste (`statementParser.test.mjs`, `trackerSync.test.mjs`, `auditStabilization.test.mjs`, `sprint4Adversarial.test.mjs`).
+- **`package.json`:** versão atualizada para `2.1.0`.
+
+## 3. FASE 3 — TESTES COMPORTAMENTAIS (`tests/v210Behavioral.test.mjs`)
+- 2 novos testes 100% comportamentais (zero `.includes()` em código-fonte):
+  1. Verificação matemática WCAG AA (`>= 4.5:1`) dos 10 tokens semânticos `--v-*` de `src/index.css` em dark (`#131417`) e light (`#ffffff`).
+  2. Teste comportamental nativo ESM de `statementParser.ts` (parsing CSV PT + deduplicação) e `trackerSync.ts` (`planMonthToYearMonth` + `resolveTrackerBucket`).
+
+---
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v2.0.0`, base `1e9263a`)
 

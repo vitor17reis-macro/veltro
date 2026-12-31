@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planMonthToYearMonth, hasBucketData, resolveTrackerBucket } from '../src/utils/trackerSync.js';
+import { planMonthToYearMonth, hasBucketData, resolveTrackerBucket } from '../src/utils/trackerSync.ts';
 
 test('planMonthToYearMonth converte corretamente com início padrão (2026-04) e personalizado', () => {
   assert.equal(planMonthToYearMonth(1, 2026, 4), '2026-04');

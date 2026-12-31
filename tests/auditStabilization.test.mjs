@@ -25,7 +25,7 @@ import {
   calcEfficientFrontier,
   runPlan,
 } from "../src/engine/index.ts";
-import { parseCsvStatement, dedupeTransactions } from "../src/utils/statementParser.js";
+import { parseCsvStatement, dedupeTransactions } from "../src/utils/statementParser.ts";
 import { getAlerta } from "../src/pages/portfolioHelpers.js";
 import { createRequire } from "node:module";
 

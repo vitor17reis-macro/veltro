@@ -1,10 +1,42 @@
 // Parser puro de extratos bancários CSV (formatos PT/EU) e OFX com deteção de duplicados
 
-function stripBom(text) {
+export type ParsedStatementTxType = "despesa" | "receita";
+export type ParsedStatementSource = "csv" | "ofx";
+
+export interface ParsedStatementTransaction {
+  date: string;
+  description: string;
+  amount: number;
+  type: ParsedStatementTxType;
+  fitid?: string;
+  source: ParsedStatementSource;
+  account_id?: string | number;
+}
+
+export interface DedupeTransactionInput {
+  date?: string;
+  description?: string;
+  amount?: number | string;
+  fitid?: string;
+  account_id?: string | number;
+  type?: string;
+  source?: string;
+}
+
+export interface DedupeOptions {
+  accountId?: string | number | null;
+}
+
+export interface DedupeResult<T extends DedupeTransactionInput> {
+  unique: T[];
+  duplicates: T[];
+}
+
+function stripBom(text: unknown): string {
   return String(text || "").replace(/^\uFEFF/, "");
 }
 
-export function parsePtAmount(raw) {
+export function parsePtAmount(raw: unknown): number {
   if (typeof raw === "number") return Number.isFinite(raw) ? raw : NaN;
   let s = String(raw ?? "").trim();
   if (!s) return NaN;
@@ -37,7 +69,7 @@ export function parsePtAmount(raw) {
   return negative ? -Math.abs(num) : num;
 }
 
-export function normalizeDateISO(raw) {
+export function normalizeDateISO(raw: unknown): string | null {
   const s = String(raw ?? "").trim();
   if (!s) return null;
   // YYYY-MM-DD ou YYYY/MM/DD
@@ -72,8 +104,8 @@ export function normalizeDateISO(raw) {
   return null;
 }
 
-function splitCsvLine(line, delimiter) {
-  const out = [];
+function splitCsvLine(line: string, delimiter: string): string[] {
+  const out: string[] = [];
   let cur = "";
   let inQuotes = false;
   for (let i = 0; i < line.length; i++) {
@@ -96,11 +128,11 @@ function splitCsvLine(line, delimiter) {
   return out;
 }
 
-function normalizeHeaderToken(h) {
+function normalizeHeaderToken(h: unknown): string {
   return String(h || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 }
 
-function detectCsvDelimiter(line) {
+function detectCsvDelimiter(line: string): string {
   const semiCount = (line.match(/;/g) || []).length;
   const tabCount = (line.match(/\t/g) || []).length;
   const commaCount = (line.match(/,/g) || []).length;
@@ -108,7 +140,7 @@ function detectCsvDelimiter(line) {
   return semiCount >= commaCount ? ";" : ",";
 }
 
-export function parseCsvStatement(content) {
+export function parseCsvStatement(content: string): ParsedStatementTransaction[] {
   const clean = stripBom(content);
   const lines = clean.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   if (lines.length < 2) return [];
@@ -122,7 +154,7 @@ export function parseCsvStatement(content) {
   // Procura a linha real de cabeçalho nas primeiras 25 linhas (salta preâmbulos de bancos PT: CGD, Millennium, ActivoBank, Santander)
   let headerRowIdx = 0;
   let delimiter = detectCsvDelimiter(lines[0]);
-  let headers = [];
+  let headers: string[] = [];
   const scanLimit = Math.min(lines.length, 25);
 
   for (let r = 0; r < scanLimit; r++) {
@@ -146,28 +178,28 @@ export function parseCsvStatement(content) {
     headers = splitCsvLine(lines[0], delimiter).map(normalizeHeaderToken);
   }
 
-  const findIdx = (patterns, excludeSet = null) =>
+  const findIdx = (patterns: ReadonlyArray<string>, excludeSet: Set<number> | null = null): number =>
     headers.findIndex((h, idx) => (!excludeSet || !excludeSet.has(idx)) && patterns.some(p => h.includes(p)));
 
   const dateIdx = findIdx(["data mov", "data lanc", "data", "date", "valorizacao"]);
   // Exclui todas as colunas de data ao procurar a coluna de descrição (evita colisão "Data mov." -> "movimento")
-  const dateCols = new Set();
+  const dateCols = new Set<number>();
   headers.forEach((h, idx) => {
     if (idx === dateIdx || DATE_PATTERNS.some(p => h.includes(p))) dateCols.add(idx);
   });
 
   const debitIdx = findIdx(DEBIT_PATTERNS, dateCols);
   const creditIdx = findIdx(CREDIT_PATTERNS, dateCols);
-  const amountExclude = new Set(dateCols);
+  const amountExclude = new Set<number>(dateCols);
   if (debitIdx >= 0) amountExclude.add(debitIdx);
   if (creditIdx >= 0) amountExclude.add(creditIdx);
   const amtIdx = findIdx(AMT_PATTERNS, amountExclude);
 
-  const descExclude = new Set(amountExclude);
+  const descExclude = new Set<number>(amountExclude);
   if (amtIdx >= 0) descExclude.add(amtIdx);
   const descIdx = findIdx(DESC_PATTERNS, descExclude);
 
-  const transactions = [];
+  const transactions: ParsedStatementTransaction[] = [];
   for (let i = headerRowIdx + 1; i < lines.length; i++) {
     const cols = splitCsvLine(lines[i], delimiter);
     const date = normalizeDateISO(cols[dateIdx >= 0 ? dateIdx : 0]);
@@ -196,13 +228,13 @@ export function parseCsvStatement(content) {
   return transactions;
 }
 
-export function parseOfxStatement(content) {
+export function parseOfxStatement(content: string): ParsedStatementTransaction[] {
   const clean = stripBom(content);
   const blocks = clean.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi) || [];
-  const transactions = [];
+  const transactions: ParsedStatementTransaction[] = [];
 
   for (const blk of blocks) {
-    const getTag = (tag) => {
+    const getTag = (tag: string): string => {
       const m = new RegExp(`<${tag}>([^<\\r\\n]+)`, "i").exec(blk);
       return m ? m[1].trim() : "";
     };
@@ -225,9 +257,13 @@ export function parseOfxStatement(content) {
   return transactions;
 }
 
-export function dedupeTransactions(incoming = [], existing = [], opts = {}) {
+export function dedupeTransactions<T extends DedupeTransactionInput>(
+  incoming: ReadonlyArray<T> = [],
+  existing: ReadonlyArray<DedupeTransactionInput> = [],
+  opts: DedupeOptions = {},
+): DedupeResult<T> {
   const targetAccountId = opts && opts.accountId ? String(opts.accountId) : null;
-  const makeCompositeKey = (tx) => {
+  const makeCompositeKey = (tx: DedupeTransactionInput): string => {
     const descNorm = String(tx.description || "").trim().toLowerCase().replace(/\s+/g, " ");
     const amtNorm = Number(tx.amount || 0).toFixed(2);
     return `${String(tx.date || "").slice(0, 10)}|${amtNorm}|${descNorm}`;
@@ -238,8 +274,8 @@ export function dedupeTransactions(incoming = [], existing = [], opts = {}) {
     return String(tx.account_id) === targetAccountId;
   });
 
-  const existingFitids = new Set();
-  const existingCounts = new Map();
+  const existingFitids = new Set<string>();
+  const existingCounts = new Map<string, number>();
   for (const tx of scopedExisting) {
     if (tx?.fitid) {
       existingFitids.add(String(tx.fitid));
@@ -248,9 +284,9 @@ export function dedupeTransactions(incoming = [], existing = [], opts = {}) {
     existingCounts.set(k, (existingCounts.get(k) || 0) + 1);
   }
 
-  const seenIncomingFitids = new Set();
-  const unique = [];
-  const duplicates = [];
+  const seenIncomingFitids = new Set<string>();
+  const unique: T[] = [];
+  const duplicates: T[] = [];
 
   for (const tx of incoming || []) {
     if (tx?.fitid) {

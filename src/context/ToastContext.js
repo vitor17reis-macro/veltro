@@ -68,7 +68,7 @@ function ToastContainer({ toasts, onDismiss }) {
           >
             <span style={{
               width: 18, height: 18, borderRadius: "50%", flexShrink: 0,
-              background: `${c}20`, color: c, fontSize: 10, fontWeight: 800,
+              background: c.startsWith("var(") ? `color-mix(in srgb, ${c} 12%, transparent)` : `${c}20`, color: c, fontSize: 10, fontWeight: 800,
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>{ICONS[t.type] || ICONS.success}</span>
             <span style={{ fontSize: 12, color: T.text || "var(--v-text)", lineHeight: 1.4, flex: 1 }}>{t.message}</span>
@@ -82,7 +82,7 @@ function ToastContainer({ toasts, onDismiss }) {
                 }}
                 style={{
                   background: "transparent",
-                  border: `1px solid ${c}55`,
+                  border: `1px solid ${c.startsWith("var(") ? `color-mix(in srgb, ${c} 33%, transparent)` : `${c}55`}`,
                   color: c,
                   borderRadius: 6,
                   padding: "3px 8px",

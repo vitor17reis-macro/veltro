@@ -1,6 +1,15 @@
-import React from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { Badge, TableHeader, TableRow } from "../../components/ui";
 import DarkDropdown from "../../components/DarkDropdown";
+import { calcAnexoJResumo } from "../../engine/marketAnalytics";
+import { parseBrokerStatement } from "../../utils/brokerStatementParser";
+
+const BROKER_LABELS = {
+  degiro: "DEGIRO",
+  trading212: "Trading 212",
+  ibkr: "Interactive Brokers",
+  unknown: "Desconhecida",
+};
 
 function PortfolioFiscalidadeTab({
   T,
@@ -15,6 +24,10 @@ function PortfolioFiscalidadeTab({
   setShowLegalGuide,
   handleExportTaxCsv,
 }) {
+        const csvInputRef = useRef(null);
+        const [csvPreview, setCsvPreview] = useState(null);
+        const [csvError, setCsvError] = useState("");
+
         const anos = [...new Set(portfolio_posicoes.flatMap(p => (p.transacoes || []).map(t => Number((t.data || "").slice(0, 4))).filter(Boolean)))].sort((a, b) => b - a);
         if (!anos.includes(new Date().getFullYear())) anos.unshift(new Date().getFullYear());
         const disposalsAno = (storeV2.realizedDisposals || []).filter(d => d.anoFiscal === anoFiscal && !d.deferred);
@@ -26,6 +39,51 @@ function PortfolioFiscalidadeTab({
         const impostoLatenteTotal = storeV2.taxLots.reduce((s, l) => s + (l.impostoEstimado || 0), 0);
         const lotesIsentosCrypto = storeV2.taxLots.filter(l => l.isento365d);
         const ganhoIsentoCrypto = lotesIsentosCrypto.reduce((s, l) => s + Math.max(0, l.maisValiaLatente), 0);
+
+        const anexoJResumo = useMemo(() => {
+          const dividendInputs = (portfolio_posicoes || []).flatMap(p =>
+            (p.transacoes || []).map(tx => ({
+              ...tx,
+              ticker: tx.ticker || p.ticker,
+              isin: tx.isin || p.isin,
+              nome: tx.nome || p.nome,
+            }))
+          );
+          return calcAnexoJResumo(dividendInputs, anoFiscal);
+        }, [portfolio_posicoes, anoFiscal]);
+
+        const csvAnexoJResumo = useMemo(() => {
+          if (!csvPreview || !csvPreview.result?.transacoes?.length) return null;
+          return calcAnexoJResumo(csvPreview.result.transacoes, anoFiscal);
+        }, [csvPreview, anoFiscal]);
+
+        const handleBrokerCsvChange = async (e) => {
+          const file = e.target.files && e.target.files[0];
+          e.target.value = "";
+          if (!file) return;
+          setCsvError("");
+          try {
+            const text = await file.text();
+            const result = parseBrokerStatement(text);
+            const compras = result.transacoes.filter(t => t.tipo === "compra").length;
+            const vendas = result.transacoes.filter(t => t.tipo === "venda").length;
+            const dividendos = result.transacoes.filter(t => t.tipo === "dividendo");
+            const totalDivBrutoEur = dividendos.reduce((s, t) => s + (Number(t.valorBrutoEur) || 0), 0);
+            const totalRetencaoEur = dividendos.reduce((s, t) => s + (Number(t.retencaoFonteEur) || 0), 0);
+            setCsvPreview({
+              fileName: file.name,
+              result,
+              compras,
+              vendas,
+              numDividendos: dividendos.length,
+              totalDivBrutoEur,
+              totalRetencaoEur,
+            });
+          } catch (err) {
+            setCsvPreview(null);
+            setCsvError(err?.message || "Não foi possível ler o ficheiro CSV selecionado.");
+          }
+        };
 
         return (
           <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -41,6 +99,25 @@ function PortfolioFiscalidadeTab({
                   options={anos.map(a => ({ value: a, label: `Ano fiscal ${a}` }))}
                   buttonStyle={{ padding: "8px 12px", fontSize: 12, minWidth: 145 }}
                 />
+                <input
+                  ref={csvInputRef}
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={handleBrokerCsvChange}
+                  style={{ display: "none" }}
+                  aria-label="Selecionar ficheiro CSV de corretora (DEGIRO, Trading 212 ou IBKR)"
+                />
+                <button
+                  type="button"
+                  onClick={() => csvInputRef.current?.click()}
+                  aria-label="Pré-visualizar CSV de corretora (DEGIRO, Trading 212 ou IBKR)"
+                  style={{
+                    padding: "8px 14px", fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em",
+                    background: T.bgCard, color: T.textSub, border: `1px solid ${T.border}`, borderRadius: 8, cursor: "pointer",
+                  }}
+                >
+                  📄 Pré-visualizar CSV Corretora
+                </button>
                 <button
                   type="button"
                   onClick={handleExportTaxCsv}
@@ -53,6 +130,78 @@ function PortfolioFiscalidadeTab({
                 </button>
               </div>
             </div>
+
+            {csvError && (
+              <div style={{ ...cardSurfaceStyle, padding: "12px 16px", border: `1px solid ${T.rose}`, color: T.rose, fontSize: 12 }}>
+                {csvError}
+              </div>
+            )}
+
+            {/* Pré-visualização Só-Leitura CSV Corretora (DEGIRO / T212 / IBKR) */}
+            {csvPreview && (
+              <div style={{ ...cardSurfaceStyle, padding: "18px 22px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                  <div>
+                    <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.cyan }}>
+                      Pré-visualização CSV Corretora (Só Leitura) · {BROKER_LABELS[csvPreview.result.broker] || csvPreview.result.broker}
+                    </div>
+                    <div style={{ fontSize: 11, color: T.textSub, marginTop: 2 }}>
+                      {csvPreview.fileName} — {csvPreview.result.transacoes.length} movimentos válidos ({csvPreview.compras} compras · {csvPreview.vendas} vendas · {csvPreview.numDividendos} dividendos · {csvPreview.result.duplicadasIgnoradas} duplicados ignorados)
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCsvPreview(null)}
+                    aria-label="Limpar pré-visualização CSV de corretora"
+                    style={{
+                      padding: "6px 10px", fontSize: 10, fontWeight: 700, textTransform: "uppercase",
+                      background: T.bgElevated, color: T.textSub, border: `1px solid ${T.border}`, borderRadius: 6, cursor: "pointer",
+                    }}
+                  >
+                    ✕ Fechar
+                  </button>
+                </div>
+
+                {csvPreview.numDividendos > 0 && (
+                  <div style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 12, color: T.textSub, marginBottom: 12 }}>
+                    <span>Dividendos brutos: <strong className="v-num money-blur" style={{ color: T.green }}>{formatEur(csvPreview.totalDivBrutoEur)}</strong></span>
+                    <span>Retenção na fonte: <strong className="v-num money-blur" style={{ color: T.amber }}>{formatEur(csvPreview.totalRetencaoEur)}</strong></span>
+                    {csvAnexoJResumo && csvAnexoJResumo.totalPagamentos > 0 && (
+                      <span>Anexo J ({anoFiscal}): <strong className="v-num money-blur" style={{ color: T.cyan }}>{csvAnexoJResumo.porPais.length} país(es) · {formatEur(csvAnexoJResumo.totalBrutoEur)}</strong></span>
+                    )}
+                  </div>
+                )}
+
+                {csvPreview.result.transacoes.length === 0 ? (
+                  <div style={{ fontSize: 12, color: T.textSub }}>
+                    Nenhum movimento reconhecido (formatos suportados: DEGIRO, Trading 212 e Interactive Brokers).
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    {csvPreview.result.transacoes.slice(0, 8).map((tx) => (
+                      <div key={tx.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", background: T.bgElevated, border: `1px solid ${T.border}`, borderRadius: 8, flexWrap: "wrap", gap: 8 }}>
+                        <div style={{ fontSize: 11, color: T.text }}>
+                          <Badge color={tx.tipo === "dividendo" ? T.green : tx.tipo === "venda" ? T.amber : T.cyan}>{tx.tipo.toUpperCase()}</Badge>
+                          <strong style={{ marginLeft: 8 }}>{tx.ticker}</strong>
+                          <span style={{ color: T.textMuted, marginLeft: 8 }}>{tx.data}{tx.isin ? ` · ${tx.isin}` : ""}{tx.paisOrigem ? ` (${tx.paisOrigem})` : ""}</span>
+                        </div>
+                        <div className="v-num money-blur" style={{ fontSize: 11, fontWeight: 700, color: T.text }}>
+                          {formatEur(tx.valorBrutoEur)}
+                          {tx.retencaoFonteEur > 0 && (
+                            <span style={{ color: T.amber, marginLeft: 8 }}>ret. {formatEur(tx.retencaoFonteEur)}</span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                    {csvPreview.result.transacoes.length > 8 && (
+                      <div style={{ fontSize: 10, color: T.textMuted }}>
+                        A mostrar os primeiros 8 de {csvPreview.result.transacoes.length} movimentos (pré-visualização sem alterar o portfólio).
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Executive 4-KPI Tax Strip */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
@@ -123,6 +272,62 @@ function PortfolioFiscalidadeTab({
                   </div>
                 )}
               </div>
+            </div>
+
+            {/* Anexo J — Dividendos Estrangeiros (Quadro 8 · Código E11) */}
+            <div style={{ ...cardSurfaceStyle, padding: "20px 24px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.text }}>
+                    Anexo J — Dividendos Estrangeiros ({anoFiscal} · Quadro 8 · Código {anexoJResumo.codigoRendimentoAT})
+                  </div>
+                  <div style={{ fontSize: 11, color: T.textSub, marginTop: 2 }}>
+                    Agregação por país da fonte (código AT) e retenção média na fonte para declaração IRS PT.
+                  </div>
+                </div>
+                {anexoJResumo.totalPagamentos > 0 && (
+                  <Badge color={T.cyan} filled>
+                    Retenção média: {anexoJResumo.taxaRetencaoMediaPct.toFixed(1)}%
+                  </Badge>
+                )}
+              </div>
+
+              {anexoJResumo.totalPagamentos === 0 ? (
+                <div style={{ fontSize: 12, color: T.textSub }}>
+                  Sem dividendos estrangeiros registados em {anoFiscal}. Regista dividendos nas posições ou usa <strong>Pré-visualizar CSV Corretora</strong> (DEGIRO / T212 / IBKR).
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 12, color: T.textSub }}>
+                    <span>Bruto: <strong className="v-num money-blur" style={{ color: T.green }}>{formatEur(anexoJResumo.totalBrutoEur)}</strong></span>
+                    <span>Imposto retido: <strong className="v-num money-blur" style={{ color: T.amber }}>{formatEur(anexoJResumo.totalRetidoEur)}</strong></span>
+                    <span>Líquido: <strong className="v-num money-blur" style={{ color: T.text }}>{formatEur(anexoJResumo.totalLiquidoEur)}</strong></span>
+                    <span>{anexoJResumo.totalPagamentos} pagamento(s)</span>
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    {anexoJResumo.porPais.map((p) => (
+                      <div key={p.paisCodigo} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: T.bgElevated, border: `1px solid ${T.border}`, borderRadius: 10, flexWrap: "wrap", gap: 8 }}>
+                        <div>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: T.text }}>{p.paisNome} ({p.paisCodigo})</span>
+                          <span style={{ fontSize: 11, color: T.textMuted, marginLeft: 8 }}>
+                            Código AT {p.codigoPaisAT} · {p.codigoRendimentoAT} · {p.numPagamentos} pag. · Ret. {p.taxaRetencaoEfetivaPct.toFixed(1)}%
+                          </span>
+                        </div>
+                        <div style={{ textAlign: "right" }}>
+                          <div className="v-num money-blur" style={{ fontSize: 12, fontWeight: 800, color: T.green }}>
+                            {formatEur(p.rendimentoBrutoEur)}
+                          </div>
+                          {p.impostoRetidoEur > 0 && (
+                            <div className="v-num money-blur" style={{ fontSize: 10, color: T.amber }}>
+                              Retido: {formatEur(p.impostoRetidoEur)}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Tabela de Lotes Fiscais FIFO */}

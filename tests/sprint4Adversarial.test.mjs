@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { loadElectronHarness } from "./helpers/loadElectronMock.mjs";
 import * as engine from "../src/engine/index.ts";
-import { parseCsvStatement } from "../src/utils/statementParser.js";
+import { parseCsvStatement } from "../src/utils/statementParser.ts";
 
 const require = createRequire(import.meta.url);
 const { normalizeQuoteToEur } = require("../electron/market.js");
