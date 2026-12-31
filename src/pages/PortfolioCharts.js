@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from "react";
+import { withAlpha } from "../theme";
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, PieChart, Pie, Cell, ReferenceLine, CartesianGrid } from "recharts";
 import { ff, fmt, calcVaR, calcRecoveryTime, calcCorrelationMatrix, calcFIREContribution, calcCoreVsSatellite, calcBreakevenTimeline, calcPLDistribution, calcEfficientFrontier } from "../engine";
 import { Card, InfoTip, Badge, ChartSkeleton, Slicer } from "../components/ui";
@@ -80,7 +81,7 @@ export function BenchmarkChart({ portfolio_historico }) {
           <div style={{ fontSize: 11, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>Portfólio vs Benchmark</div>
           <div style={{ display: "flex", gap: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <span style={{ width: 8, height: 8, borderRadius: "50%", background: portColor, boxShadow: `0 0 8px ${portColor}70` }} />
+              <span style={{ width: 8, height: 8, borderRadius: "50%", background: portColor, boxShadow: `0 0 8px ${withAlpha(portColor, 44)}` }} />
               <span style={{ fontSize: 10, color: T.textSub, fontWeight: 600 }}>PORTFÓLIO</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -137,18 +138,18 @@ export function PLDistribution({ portfolio_posicoes }) {
       <div style={{ fontSize: 10, color: T.textMuted, marginBottom: 20 }}>{data.nWinners} ativos no verde · {data.nLosers} no vermelho</div>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: T.sp(16), marginBottom: 20 }}>
-        <div style={{ background: `${T.green}08`, border: `1px solid ${T.green}38`, borderRadius: 14, padding: `${T.sp(16)}px ${T.sp(20)}px` }}>
+        <div style={{ background: `${withAlpha(T.green, 3)}`, border: `1px solid ${withAlpha(T.green, 22)}`, borderRadius: 14, padding: `${T.sp(16)}px ${T.sp(20)}px` }}>
           <div style={{ fontSize: 10, color: T.green, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>Total Ganho</div>
           <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.green }}>+<span className="money-blur">{ff(data.totalWinnersPL)}</span></div>
         </div>
-        <div style={{ background: `${T.rose}08`, border: `1px solid ${T.rose}38`, borderRadius: 14, padding: `${T.sp(16)}px ${T.sp(20)}px` }}>
+        <div style={{ background: `${withAlpha(T.rose, 3)}`, border: `1px solid ${withAlpha(T.rose, 22)}`, borderRadius: 14, padding: `${T.sp(16)}px ${T.sp(20)}px` }}>
           <div style={{ fontSize: 10, color: T.rose, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>Total Perdido</div>
           <div className="v-num" style={{ fontSize: 20, fontWeight: 800, color: T.rose }}><span className="money-blur">{ff(data.totalLosersPL)}</span></div>
         </div>
       </div>
 
       {data.worstOutweighsBest && data.worstLoser && (
-        <div style={{ background: `${T.rose}08`, border: `1px solid ${T.rose}38`, borderRadius: 10, padding: `${T.sp(14)}px ${T.sp(18)}px`, fontSize: 11, color: T.orange, lineHeight: 1.6, marginBottom: 16 }}>
+        <div style={{ background: `${withAlpha(T.rose, 3)}`, border: `1px solid ${withAlpha(T.rose, 22)}`, borderRadius: 10, padding: `${T.sp(14)}px ${T.sp(18)}px`, fontSize: 11, color: T.orange, lineHeight: 1.6, marginBottom: 16 }}>
           ⚠️ A maior posição perdedora (<strong>{data.worstLoser.nome}</strong>, <span className="money-blur">{ff(data.worstLoser.pl)}</span>) pesa mais que os 3 maiores ganhadores juntos.
         </div>
       )}
@@ -249,7 +250,7 @@ export function RiskPanel({ portfolio_historico, portfolio_posicoes, totalCurren
                 <span className="v-num" style={{ fontSize: 14, fontWeight: 800, color: corr.diversificationIllusion ? T.orange : T.green }}>{corr.avgCorrelation}</span>
               </div>
               {corr.diversificationIllusion && (
-                <div style={{ background: `${T.rose}08`, border: `1px solid ${T.rose}38`, borderRadius: 10, padding: `${T.sp(12)}px ${T.sp(16)}px`, fontSize: 11, color: T.orange, lineHeight: 1.6 }}>
+                <div style={{ background: `${withAlpha(T.rose, 3)}`, border: `1px solid ${withAlpha(T.rose, 22)}`, borderRadius: 10, padding: `${T.sp(12)}px ${T.sp(16)}px`, fontSize: 11, color: T.orange, lineHeight: 1.6 }}>
                   ⚠️ Correlação média alta — os teus criptoativos tendem a mover-se juntos. Tens menos diversificação do que o número de posições sugere.
                 </div>
               )}

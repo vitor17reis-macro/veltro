@@ -1,4 +1,5 @@
 import React from "react";
+import { withAlpha } from "../../theme";
 import { Card } from "../../components/ui";
 import DarkDropdown from "../../components/DarkDropdown";
 import VeltroMonthPicker from "../../components/VeltroMonthPicker";
@@ -89,7 +90,7 @@ export default function PlanningCompletedGoalsCard({
               padding: "8px 10px",
               borderRadius: 8,
               background: "rgba(255,255,255,0.02)",
-              border: `1px solid ${sum > 100 ? `${cRose}50` : "rgba(255,255,255,0.05)"}`,
+              border: `1px solid ${sum > 100 ? `${withAlpha(cRose, 31)}` : "rgba(255,255,255,0.05)"}`,
               fontSize: 11,
               color: cText,
             }}
@@ -127,7 +128,7 @@ export default function PlanningCompletedGoalsCard({
                 whiteSpace: "nowrap",
                 padding: "4px 8px",
                 borderRadius: 6,
-                background: sum > 100 ? `${cRose}14` : `${cCyan}12`,
+                background: sum > 100 ? `${withAlpha(cRose, 8)}` : `${withAlpha(cCyan, 7)}`,
               }}
             >
               {sum > 100 ? `Excede 100% (${sum}%)` : `Livre: ${livrePct}%`}

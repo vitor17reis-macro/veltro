@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Card } from "./ui";
-import { T as THEME } from "../theme";
+import { T as THEME, withAlpha } from "../theme";
 import { ff, pp, mLabel } from "../engine";
 
 export function RegimeHistoryPanel({ paramHistory, currentParams, saveNewRegime, saveStatus, T }) {
@@ -38,7 +38,7 @@ export function RegimeHistoryPanel({ paramHistory, currentParams, saveNewRegime,
         <>
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 20 }}>
             {sorted.map((r, i) => (
-              <div key={r.id || i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: T?.bgElevated || "rgba(255,255,255,0.03)", border: `1px solid ${cViolet}20`, borderRadius: 10, padding: "10px 14px" }}>
+              <div key={r.id || i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: T?.bgElevated || "rgba(255,255,255,0.03)", border: `1px solid ${withAlpha(cViolet, 13)}`, borderRadius: 10, padding: "10px 14px" }}>
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 800, color: cText, textTransform: "uppercase" }}>{r.label || `Regime #${i + 1}`}</div>
                   <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>Desde {mLabel(r.planMonthFrom || 1)} · gravado a {r.dateFrom}</div>
@@ -50,7 +50,7 @@ export function RegimeHistoryPanel({ paramHistory, currentParams, saveNewRegime,
               </div>
             ))}
             {Number(currentParams?.sal_novo || 0) > 0 && currentParams?.sal_novo_inicio && (
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: `${cCyan}08`, border: `1px solid ${cCyan}35`, borderRadius: 10, padding: "10px 14px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: `${withAlpha(cCyan, 3)}`, border: `1px solid ${withAlpha(cCyan, 21)}`, borderRadius: 10, padding: "10px 14px" }}>
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 800, color: cCyan, textTransform: "uppercase" }}>📈 Alteração Salarial Agendada</div>
                   <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>
@@ -70,12 +70,12 @@ export function RegimeHistoryPanel({ paramHistory, currentParams, saveNewRegime,
             <div>
               <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", marginBottom: 6 }}>Nome do regime</div>
               <input value={labelInput} onChange={e => setLabelInput(e.target.value)} placeholder="ex: Aumento salarial 2027"
-                style={{ width: "100%", background: T?.bgInput || "rgba(0,0,0,0.4)", border: `1px solid ${cViolet}40`, borderRadius: 8, color: cText, fontSize: 12, padding: "9px 12px", outline: "none" }} />
+                style={{ width: "100%", background: T?.bgInput || "rgba(0,0,0,0.4)", border: `1px solid ${withAlpha(cViolet, 25)}`, borderRadius: 8, color: cText, fontSize: 12, padding: "9px 12px", outline: "none" }} />
             </div>
             <div>
               <div style={{ fontSize: 10, color: cSub, textTransform: "uppercase", marginBottom: 6 }}>A partir do mês (nº do plano)</div>
               <input type="number" value={monthInput} onChange={e => setMonthInput(e.target.value)} placeholder="ex: 13 = Abr 2027"
-                style={{ width: "100%", background: T?.bgInput || "rgba(0,0,0,0.4)", border: `1px solid ${cViolet}40`, borderRadius: 8, color: cText, fontSize: 12, padding: "9px 12px", outline: "none" }} />
+                style={{ width: "100%", background: T?.bgInput || "rgba(0,0,0,0.4)", border: `1px solid ${withAlpha(cViolet, 25)}`, borderRadius: 8, color: cText, fontSize: 12, padding: "9px 12px", outline: "none" }} />
             </div>
             <button onClick={handleSave} disabled={!monthInput || saveStatus === "saving"} className="tab-btn cyan" style={{ padding: "10px 18px" }}>
               {saveStatus === "saving" ? "A guardar..." : "💾 Gravar Regime"}
@@ -195,8 +195,8 @@ export function DecisionJournalCard({ decisionLog, savePlanConfig, currentParams
                               fontWeight: 700,
                               padding: "3px 8px",
                               borderRadius: 6,
-                              background: changed ? `${cCyan}18` : (T?.bgInput || "rgba(255,255,255,0.04)"),
-                              border: `1px solid ${changed ? `${cCyan}66` : (T?.border || "rgba(255,255,255,0.08)")}`,
+                              background: changed ? `${withAlpha(cCyan, 9)}` : (T?.bgInput || "rgba(255,255,255,0.04)"),
+                              border: `1px solid ${changed ? `${withAlpha(cCyan, 40)}` : (T?.border || "rgba(255,255,255,0.08)")}`,
                               color: changed ? cCyan : cSub,
                             }}
                           >
@@ -260,7 +260,7 @@ export function DecisionJournalCard({ decisionLog, savePlanConfig, currentParams
                           decisionLog: [restoreEntry, ...decisionLog].slice(0, 50),
                         });
                       }}
-                      style={{ background: `${cCyan}14`, border: `1px solid ${cCyan}45`, color: cCyan, borderRadius: 6, fontSize: 10, fontWeight: 700, cursor: "pointer", padding: "3px 8px" }}
+                      style={{ background: `${withAlpha(cCyan, 8)}`, border: `1px solid ${withAlpha(cCyan, 27)}`, color: cCyan, borderRadius: 6, fontSize: 10, fontWeight: 700, cursor: "pointer", padding: "3px 8px" }}
                     >
                       ↺ Restaurar
                     </button>

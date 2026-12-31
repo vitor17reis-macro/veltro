@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   securityEnableEncryption:  (pin) => ipcRenderer.invoke("security-enable-encryption", pin),
   securityDisableEncryption: (pin) => ipcRenderer.invoke("security-disable-encryption", pin),
   securityReconcileEncryption: (pin) => ipcRenderer.invoke("security-reconcile-encryption", pin),
+  backupsStatus: () => ipcRenderer.invoke("backups-status"),
+  backupsRestoreSqlite: (payload) => ipcRenderer.invoke("backups-restore-sqlite", payload),
   cashboardLoad:             () => ipcRenderer.invoke("cashboard-load"),
   cashboardSaveNetWorthSnapshot: (row) => ipcRenderer.invoke("cashboard-save-networth-snapshot", row),
   cashboardSavePortfolioHistory: (rows) => ipcRenderer.invoke("cashboard-save-portfolio-history", rows),

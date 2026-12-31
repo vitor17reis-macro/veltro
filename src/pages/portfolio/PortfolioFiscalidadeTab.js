@@ -1,8 +1,13 @@
 import React, { useMemo, useRef, useState } from "react";
+import { withAlpha } from "../../theme";
 import { Badge, TableHeader, TableRow } from "../../components/ui";
 import DarkDropdown from "../../components/DarkDropdown";
 import { calcAnexoJResumo } from "../../engine/marketAnalytics";
 import { parseBrokerStatement } from "../../utils/brokerStatementParser";
+import { buildAnexoJCsv, buildMaisValiasCsv, mergeBrokerTransactionsIntoPositions } from "../../utils/irsExportUtils";
+import ConfirmModal from "../../components/ConfirmModal";
+import { useApp } from "../../context/AppContext";
+import { useToast } from "../../context/ToastContext";
 
 const BROKER_LABELS = {
   degiro: "DEGIRO",
@@ -27,6 +32,22 @@ function PortfolioFiscalidadeTab({
         const csvInputRef = useRef(null);
         const [csvPreview, setCsvPreview] = useState(null);
         const [csvError, setCsvError] = useState("");
+        const [confirmImportOpen, setConfirmImportOpen] = useState(false);
+        const [importingBroker, setImportingBroker] = useState(false);
+        const { onPortfolioUpdate } = useApp();
+        const { showToast } = useToast();
+
+        const triggerLocalCsvDownload = (csvContent, filename) => {
+          const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        };
 
         const anos = [...new Set(portfolio_posicoes.flatMap(p => (p.transacoes || []).map(t => Number((t.data || "").slice(0, 4))).filter(Boolean)))].sort((a, b) => b - a);
         if (!anos.includes(new Date().getFullYear())) anos.unshift(new Date().getFullYear());
@@ -85,6 +106,48 @@ function PortfolioFiscalidadeTab({
           }
         };
 
+        const importPreviewStats = useMemo(() => {
+          if (!csvPreview?.result?.transacoes?.length) return null;
+          return mergeBrokerTransactionsIntoPositions(portfolio_posicoes || [], csvPreview.result.transacoes);
+        }, [csvPreview, portfolio_posicoes]);
+
+        const handleConfirmBrokerImport = async () => {
+          if (!importPreviewStats) return;
+          setImportingBroker(true);
+          try {
+            const { nextPositions, addedCount, skippedDuplicates } = importPreviewStats;
+            if (addedCount === 0) {
+              setConfirmImportOpen(false);
+              showToast(`Nenhum movimento novo (${skippedDuplicates} duplicado(s) já existentes).`, "info");
+              return;
+            }
+            if (window.electronAPI?.loadData && window.electronAPI?.saveData) {
+              const current = (await window.electronAPI.loadData()) || {};
+              await window.electronAPI.saveData({ ...current, portfolio_posicoes: nextPositions });
+            }
+            onPortfolioUpdate?.(nextPositions);
+            setConfirmImportOpen(false);
+            setCsvPreview(null);
+            showToast(`✓ ${addedCount} movimento(s) importado(s) (${skippedDuplicates} duplicado(s) ignorados)`, "success");
+          } catch (err) {
+            showToast(err?.message || "Erro ao importar movimentos da corretora", "error");
+          } finally {
+            setImportingBroker(false);
+          }
+        };
+
+        const handleExportAnexoJCsv = () => {
+          const csv = buildAnexoJCsv(anexoJResumo);
+          triggerLocalCsvDownload(csv, `AnexoJ_E11_${anoFiscal}.csv`);
+          showToast(`✓ CSV Anexo J (${anoFiscal}) exportado`, "success");
+        };
+
+        const handleExportMaisValiasCsv = () => {
+          const csv = buildMaisValiasCsv(disposalsAno, anoFiscal);
+          triggerLocalCsvDownload(csv, `MaisValias_G_G1_${anoFiscal}.csv`);
+          showToast(`✓ CSV Mais-Valias G/G1 (${anoFiscal}) exportado`, "success");
+        };
+
         return (
           <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             {/* Barra Superior Fiscal */}
@@ -123,7 +186,7 @@ function PortfolioFiscalidadeTab({
                   onClick={handleExportTaxCsv}
                   style={{
                     padding: "8px 14px", fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em",
-                    background: T.bgCard, color: T.cyan, border: `1px solid ${T.cyan}45`, borderRadius: 8, cursor: "pointer",
+                    background: T.bgCard, color: T.cyan, border: `1px solid ${withAlpha(T.cyan, 27)}`, borderRadius: 8, cursor: "pointer",
                   }}
                 >
                   ⬇ Exportar Dossier FIFO (CSV)
@@ -149,17 +212,32 @@ function PortfolioFiscalidadeTab({
                       {csvPreview.fileName} — {csvPreview.result.transacoes.length} movimentos válidos ({csvPreview.compras} compras · {csvPreview.vendas} vendas · {csvPreview.numDividendos} dividendos · {csvPreview.result.duplicadasIgnoradas} duplicados ignorados)
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setCsvPreview(null)}
-                    aria-label="Limpar pré-visualização CSV de corretora"
-                    style={{
-                      padding: "6px 10px", fontSize: 10, fontWeight: 700, textTransform: "uppercase",
-                      background: T.bgElevated, color: T.textSub, border: `1px solid ${T.border}`, borderRadius: 6, cursor: "pointer",
-                    }}
-                  >
-                    ✕ Fechar
-                  </button>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    {csvPreview.result.transacoes.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmImportOpen(true)}
+                        aria-label="Importar movimentos do CSV de corretora para o portfólio"
+                        style={{
+                          padding: "6px 12px", fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em",
+                          background: T.cyan, color: T.onAccent || T.bg, border: "none", borderRadius: 6, cursor: "pointer",
+                        }}
+                      >
+                        ＋ Importar para o Portfólio ({importPreviewStats?.addedCount ?? 0})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setCsvPreview(null)}
+                      aria-label="Limpar pré-visualização CSV de corretora"
+                      style={{
+                        padding: "6px 10px", fontSize: 10, fontWeight: 700, textTransform: "uppercase",
+                        background: T.bgElevated, color: T.textSub, border: `1px solid ${T.border}`, borderRadius: 6, cursor: "pointer",
+                      }}
+                    >
+                      ✕ Fechar
+                    </button>
+                  </div>
                 </div>
 
                 {csvPreview.numDividendos > 0 && (
@@ -285,11 +363,28 @@ function PortfolioFiscalidadeTab({
                     Agregação por país da fonte (código AT) e retenção média na fonte para declaração IRS PT.
                   </div>
                 </div>
-                {anexoJResumo.totalPagamentos > 0 && (
-                  <Badge color={T.cyan} filled>
-                    Retenção média: {anexoJResumo.taxaRetencaoMediaPct.toFixed(1)}%
-                  </Badge>
-                )}
+                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  {anexoJResumo.totalPagamentos > 0 && (
+                    <Badge color={T.cyan} filled>
+                      Retenção média: {anexoJResumo.taxaRetencaoMediaPct.toFixed(1)}%
+                    </Badge>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleExportAnexoJCsv}
+                    disabled={anexoJResumo.totalPagamentos === 0}
+                    aria-label="Exportar CSV Anexo J (E11)"
+                    style={{
+                      padding: "6px 12px", fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em",
+                      background: T.bgElevated, color: anexoJResumo.totalPagamentos > 0 ? T.cyan : T.textMuted,
+                      border: `1px solid ${anexoJResumo.totalPagamentos > 0 ? withAlpha(T.cyan, 33) : T.border}`,
+                      borderRadius: 8, cursor: anexoJResumo.totalPagamentos > 0 ? "pointer" : "not-allowed",
+                      opacity: anexoJResumo.totalPagamentos > 0 ? 1 : 0.6,
+                    }}
+                  >
+                    ⬇ Exportar CSV Anexo J (E11)
+                  </button>
+                </div>
               </div>
 
               {anexoJResumo.totalPagamentos === 0 ? (
@@ -387,8 +482,23 @@ function PortfolioFiscalidadeTab({
 
             {/* Vendas Realizadas no Ano — Anexo G (Tributável FIFO) */}
             <div style={{ ...cardSurfaceStyle, padding: "20px 24px" }}>
-              <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.text, marginBottom: 12 }}>
-                Alienações Tributáveis em {anoFiscal} — Anexo G (FIFO · Art. 43.º CIRS)
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.text }}>
+                  Alienações Tributáveis em {anoFiscal} — Anexo G (FIFO · Art. 43.º CIRS)
+                </div>
+                {disposalsAno.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleExportMaisValiasCsv}
+                    aria-label="Exportar CSV Mais-Valias (G/G1)"
+                    style={{
+                      padding: "6px 12px", fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.05em",
+                      background: T.bgElevated, color: T.cyan, border: `1px solid ${withAlpha(T.cyan, 33)}`, borderRadius: 8, cursor: "pointer",
+                    }}
+                  >
+                    ⬇ Exportar CSV Mais-Valias (G/G1)
+                  </button>
+                )}
               </div>
               {linhasAnexoG.length === 0 ? (
                 <div style={{ fontSize: 12, color: T.textSub }}>Sem alienações tributáveis (Anexo G) no ano fiscal {anoFiscal}.</div>
@@ -477,6 +587,16 @@ function PortfolioFiscalidadeTab({
                 </div>
               )}
             </div>
+            <ConfirmModal
+              open={confirmImportOpen}
+              title="Importar Movimentos da Corretora?"
+              message={importPreviewStats
+                ? `Vais adicionar ${importPreviewStats.addedCount} movimento(s) novo(s) (${importPreviewStats.newPositionsCount} nova(s) posição(ões)) e ignorar ${importPreviewStats.skippedDuplicates} duplicado(s) já existentes no portfólio.`
+                : ""}
+              confirmLabel={importingBroker ? "A importar..." : "Confirmar Importação"}
+              onConfirm={handleConfirmBrokerImport}
+              onCancel={() => !importingBroker && setConfirmImportOpen(false)}
+            />
           </div>
         );
 }

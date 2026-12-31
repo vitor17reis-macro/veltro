@@ -1,4 +1,5 @@
 import React from "react";
+import { withAlpha } from "../../theme";
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } from "recharts";
 import { DndContext, closestCenter } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -108,7 +109,7 @@ export default function PortfolioPosicoesTab({
             </div>
 
             {/* KPI 4: Próxima Ação */}
-            <div style={{ ...cardSurfaceStyle, padding: "18px 20px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 8, borderColor: `${nextAction.color}40` }}>
+            <div style={{ ...cardSurfaceStyle, padding: "18px 20px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 8, borderColor: `${withAlpha(nextAction.color, 25)}` }}>
               <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: nextAction.color }}>
                 Próxima Ação Recomendada
               </div>
@@ -124,7 +125,7 @@ export default function PortfolioPosicoesTab({
                   onClick={nextAction.onClick}
                   style={{
                     padding: "5px 10px", fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em",
-                    background: `${nextAction.color}18`, color: nextAction.color, border: `1px solid ${nextAction.color}40`,
+                    background: `${withAlpha(nextAction.color, 9)}`, color: nextAction.color, border: `1px solid ${withAlpha(nextAction.color, 25)}`,
                     borderRadius: 6, cursor: "pointer",
                   }}
                 >

@@ -1,3 +1,4 @@
+import { withAlpha } from "../../theme";
 import {
   Card, Slider, InfoTip, Badge,
 } from "../../components/ui";
@@ -164,7 +165,7 @@ export default function PensoesFireTab({
 
           {mcResultado ? (
             <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 12 }}>
-              <div style={{ padding: "12px 14px", borderRadius: 10, background: `${mcVerdict.color}14`, border: `1px solid ${mcVerdict.color}40` }}>
+              <div style={{ padding: "12px 14px", borderRadius: 10, background: `${withAlpha(mcVerdict.color, 8)}`, border: `1px solid ${withAlpha(mcVerdict.color, 25)}` }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <strong style={{ fontSize: 13, color: mcVerdict.color }}>{mcVerdict.label} · {probMC.toFixed(1)}%</strong>
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>

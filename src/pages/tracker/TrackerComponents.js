@@ -142,7 +142,7 @@ export function ModalCompararMeses({ mesesA, mesesB, realData, T, onClose }) {
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
+    <div className="veltro-modal-backdrop" style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000 }} onClick={onClose}>
       <div {...dialogProps} aria-label="Comparar Meses Auditados" style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 18, padding: 28, width: "min(620px, 92vw)", maxHeight: "88vh", overflowY: "auto", outline: "none" }} onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
           <div className="v-num" style={{ fontSize: 18, fontWeight: 800, color: T.text }}>Comparar Meses Auditados</div>

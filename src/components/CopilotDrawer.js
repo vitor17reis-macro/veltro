@@ -238,7 +238,7 @@ export default function CopilotDrawer({ open, onClose }) {
   if (!open) return null;
 
   return (
-    <div className="veltro-modal-backdrop" style={{ position: "fixed", inset: 0, zIndex: 6000, display: "flex", justifyContent: "flex-end", background: T.backdrop || "var(--v-backdrop)", backdropFilter: "blur(4px)" }} onClick={onClose}>
+    <div className="veltro-modal-backdrop" style={{ position: "fixed", inset: 0, zIndex: 6000, display: "flex", justifyContent: "flex-end", background: T.backdrop || "var(--v-backdrop)" }} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"

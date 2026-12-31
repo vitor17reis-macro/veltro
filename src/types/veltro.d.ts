@@ -117,6 +117,8 @@ export interface ElectronAPI {
   getInflationData?: () => Promise<unknown>;
   securityStatus?: () => Promise<{ enabled?: boolean; locked?: boolean; canTouchID?: boolean; encryptionEnabled?: boolean; hasPin?: boolean; touchId?: boolean; encrypted?: boolean }>;
   securityLock?: () => Promise<{ ok: boolean; error?: string }>;
+  backupsStatus?: () => Promise<{ ok: boolean; dadosBackups: Array<{ name: string; date: string; sizeBytes: number; encrypted: boolean }>; sqliteBackups: Array<{ name: string; date: string; sizeBytes: number; encrypted: boolean }>; totalBytes: number; error?: string }>;
+  backupsRestoreSqlite?: (payload: { fileName: string; pin?: string }) => Promise<{ ok: boolean; restored?: string; encrypted?: boolean; preRestoreCreated?: boolean; error?: string }>;
   onAuthLocked?: (cb: () => void) => () => void;
   securitySetPin?: (pin: string) => Promise<{ ok: boolean; error?: string }>;
   securityDisable?: (pin?: string) => Promise<{ ok: boolean; error?: string }>;

@@ -1,4 +1,35 @@
-Última atualização: 2026-12-31 (Release `v2.2.1` — Hotfix Visual & Layout macOS: Títulos `PageHeader`, Sobreposição Copiloto/Toasts, `withAlpha()` CSS Vars, Z-Index, Backdrops Dark/Light & Performance GPU)
+Última atualização: 2026-12-31 (Release `v2.3.0` — Qualidade Visual & Valor Real PT: Matriz E2E 4 Temas, `withAlpha()` Total, `backdrop-filter <= 10`, `hexOutsideCss <= 155`, Saúde dos Backups, CSV Anexo J/G-G1 & Importação Confirmada de Corretoras)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-31 — Release `v2.3.0`, base `b2b8c5f`)
+
+## 1. BLOCO A — QUALIDADE VISUAL & BLINDAGEM CONTRA GLITCHES
+- **Matriz E2E 4 Temas (`tests/e2e/suites/configuracoes.js`):** percorre os 4 presets (`Obsidian`, `Emerald Private`, `Nordic Light`, `Midnight Slate`) a `1280×800` validando em cada tema `webkitBackgroundClip !== 'text'`, cor legível do `PageHeader`, zero overflow horizontal (`scrollWidth <= innerWidth + 1`) e ausência de colisão entre o botão flutuante `⚡ Copiloto ⌘J`, `ToastContainer` e o último botão de `<main>` no fim do scroll.
+- **`withAlpha()` completo fora de `Portfolio.js`:** migradas todas as `220` ocorrências restantes de `` `${...}HH` `` em `37` ficheiros para `withAlpha()` de `src/utils/colorUtils.ts` (`0` ocorrências residuais fora de `src/pages/Portfolio.js`).
+- **Redução de `backdrop-filter: blur` (`25 → 2`):** removido de tooltips/popovers/flyouts não-modais (`VeltroChartTooltip.js`, `ui/index.js` `InfoTip`, `Sidebar.js`) e consolidados os backdrops de modal na classe `.veltro-modal-backdrop` (`src/index.css:226-227`).
+- **Limpeza de hexes soltos (`hexOutsideCss`: `162 → 153`, meta `<= 155`):** migrados `7` hexes em `src/components/ui/uiEffects.js` para CSS vars (`--v-*` com fallback `rgb(...)`) e `2` hexes em `src/pages/portfolioHelpers.js` para `"var(--v-emerald)"` / `"var(--v-rose)"`.
+
+## 2. BLOCO B — FUNCIONALIDADES DE ALTO VALOR PT
+- **Painel "Saúde dos Backups" + Restauro Assistido Seguro:**
+  - `electron/ipc/security.js` + `preload.js` + `src/types/veltro.d.ts`: novos handlers `backups-status` (apenas metadados sem caminhos absolutos nem conteúdos) e `backups-restore-sqlite` (validação estrita `^cashboard_\d{4}-\d{2}-\d{2}\.db(\.enc)?$` contra *path traversal*, verificação de PIN + AES-256-GCM fail-closed quando encriptado, cópia `.pre-restore` `0o600`, `writeFileAtomicAsync` `0o600` e `resetUnlockedSqliteState()`).
+  - `src/pages/configuracoes/ConfiguracoesSegurancaCard.js`: cartão compacto **Saúde dos Backups** com data/tamanho/estado (`Cifrado` / `Texto simples`), botão **Atualizar** e restauro assistido via `ConfirmModal` / `ModalConfirmarPin`.
+- **Exportação CSV IRS PT + Importação Confirmada de Corretoras (`src/utils/irsExportUtils.ts` + `src/pages/portfolio/PortfolioFiscalidadeTab.js`):**
+  - Novo utilitário TypeScript estrito `src/utils/irsExportUtils.ts` (`0` `any`) com `buildAnexoJCsv` (UTF-8 BOM, `;`, decimais `,`, código AT país, secções `POR_PAIS`, `POR_ATIVO`, `TOTAL`), `buildMaisValiasCsv` (`Anexo G` / `G1`) e `mergeBrokerTransactionsIntoPositions` (deduplicação idempotente).
+  - `PortfolioFiscalidadeTab.js`: botões **Exportar CSV Anexo J (E11)**, **Exportar CSV Mais-Valias (G/G1)** e **Importar para o Portfólio** (com confirmação via `ConfirmModal`, mantendo `src/pages/Portfolio.js` **100% intocado**).
+
+## 3. BLOCO C — TESTES & MÉTRICAS ANTES / DEPOIS (`v2.2.1 b2b8c5f` → `v2.3.0`)
+- **`tests/v230Behavioral.test.mjs`:** `+4` testes comportamentais em `os.tmpdir()` (`backups-status`, `backups-restore-sqlite` fail-closed + `.pre-restore` `0o600`, CSV Anexo J/G-G1 e importação idempotente DEGIRO).
+- **`package.json`:** versão atualizada para `2.3.0`.
+
+| Métrica | `v2.2.1` (`b2b8c5f`) | `v2.3.0` |
+|---|---|---|
+| `npm test` | `160/160` pass | **`164/164` pass (`+4` `v230Behavioral`)** |
+| `hexOutsideCss` em `src/` | `162` | **`153`** (`<= 155`) |
+| `backdrop-filter: blur` em `src/` | `25` | **`2`** (`<= 10`, apenas `.veltro-modal-backdrop`) |
+| `${...}HH` fora de `Portfolio.js` | `220` | **`0`** (`100%` `withAlpha()`) |
+| `src/pages/Portfolio.js` linhas alteradas | `0` | **`0`** |
+| `React.memo` / `!important` (`index.css`) / `> 1.000` linhas / `: any` (`.ts`) | `13` / `0` / `0` / `0` | **`13` / `0` / `0` / `0`** |
+
+---
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-31 — Release `v2.2.1`, base `562c2a1`)
 

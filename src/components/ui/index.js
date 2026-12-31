@@ -508,8 +508,6 @@ export function InfoTip({ text, color }) {
           position: "fixed", ...pos,
           width: 248,
           background: T.glassBg || T.bgElevated,
-          backdropFilter: "blur(10px)",
-          WebkitBackdropFilter: "blur(10px)",
           border: `1px solid ${withAlpha(c, 27)}`,
           borderRadius: T.radiusSm || 10,
           padding: "10px 12px",

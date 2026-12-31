@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { withAlpha } from "../../theme";
 import { useApp } from "../../context/AppContext";
 
 export function ChartSkeleton({ height = 160 }) {
@@ -160,11 +161,11 @@ export function Slicer({ options = [], value, onChange, size = "sm", style = {} 
             fontSize,
             fontWeight: isActive ? 700 : 600,
             letterSpacing: isSm ? "0.04em" : "0.01em",
-            background: isActive ? `${accentCol}1a` : isHovered ? T.bgHover : T.bgCard,
+            background: isActive ? `${withAlpha(accentCol, 10)}` : isHovered ? T.bgHover : T.bgCard,
             color: isActive ? accentCol : isHovered ? T.text : T.textSub,
-            border: `1px solid ${isActive ? `${accentCol}55` : T.border}`,
+            border: `1px solid ${isActive ? `${withAlpha(accentCol, 33)}` : T.border}`,
             borderRadius: rInner,
-            boxShadow: isActive ? `0 0 12px ${accentCol}22` : "none",
+            boxShadow: isActive ? `0 0 12px ${withAlpha(accentCol, 13)}` : "none",
             cursor: "pointer",
             transition: "all 0.15s ease",
             whiteSpace: "nowrap",
@@ -180,7 +181,7 @@ export function Slicer({ options = [], value, onChange, size = "sm", style = {} 
             letterSpacing: isSm ? "0.04em" : "0.01em",
             background: isActive ? T.bgElevated : isHovered ? T.bgHover : "transparent",
             color: isActive ? T.text : isHovered ? T.text : T.textSub,
-            border: `1px solid ${isActive ? `${accentCol}55` : "transparent"}`,
+            border: `1px solid ${isActive ? `${withAlpha(accentCol, 33)}` : "transparent"}`,
             borderRadius: rInner,
             boxShadow: isActive ? T.shadowSm : "none",
             cursor: "pointer",
@@ -223,7 +224,7 @@ export function Slicer({ options = [], value, onChange, size = "sm", style = {} 
                   fontWeight: 700,
                   padding: "1px 5px",
                   borderRadius: 999,
-                  background: isActive ? `${accentCol}22` : T.semantic?.neutralBadgeBg,
+                  background: isActive ? `${withAlpha(accentCol, 13)}` : T.semantic?.neutralBadgeBg,
                   color: isActive ? accentCol : T.textMuted,
                 }}
               >

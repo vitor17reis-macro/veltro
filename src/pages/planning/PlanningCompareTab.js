@@ -1,7 +1,7 @@
 import React, { Fragment } from "react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { Card } from "../../components/ui";
-import { T as THEME } from "../../theme";
+import { T as THEME, withAlpha } from "../../theme";
 import { ff, pp, f3 } from "../../engine";
 import { fM, STATUS_COLOR, STATUS_LABEL, Tip } from "./planningHelpers";
 
@@ -45,7 +45,7 @@ export default function PlanningCompareTab({
               const diff = (item.real ?? 0) - (item.plan ?? 0);
               const isAhead = diff >= 0;
               return (
-                <Card key={idx} style={{ padding: 18, border: `1px solid ${isAhead ? THEME.teal : THEME.rose}35` }}>
+                <Card key={idx} style={{ padding: 18, border: `1px solid ${withAlpha(isAhead ? THEME.teal : THEME.rose, 21)}` }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span style={{ fontSize: 10, color: cSub, fontWeight: 800, textTransform: "uppercase" }}>{item.l}</span>
                     <span style={{ fontSize: 10, fontWeight: 800, color: isAhead ? THEME.teal : THEME.rose }}>

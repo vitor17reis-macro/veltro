@@ -1,4 +1,5 @@
 import { ff, fmt, pp, mLabel } from "../../engine";
+import { withAlpha } from "../../theme";
 import { Slider } from "../../components/ui";
 
 export default function OnboardingStep4Phases({
@@ -61,14 +62,14 @@ export default function OnboardingStep4Phases({
   const renderPhaseAlert = (total) => {
     if (total > 1.0001) {
       return (
-        <div style={{ fontSize: 10, fontWeight: 700, color: T.rose, background: `${T.rose}18`, border: `1px solid ${T.rose}55`, borderRadius: 6, padding: "5px 8px", lineHeight: 1.35 }}>
+        <div style={{ fontSize: 10, fontWeight: 700, color: T.rose, background: `${withAlpha(T.rose, 9)}`, border: `1px solid ${withAlpha(T.rose, 33)}`, borderRadius: 6, padding: "5px 8px", lineHeight: 1.35 }}>
           🚨 Alocação acima de 100%: excede {pp(total - 1)} ({ff(sal * (total - 1))}/mês).
         </div>
       );
     }
     if (total > saveCapPct + 0.0001) {
       return (
-        <div style={{ fontSize: 10, fontWeight: 700, color: T.amber, background: `${T.amber}18`, border: `1px solid ${T.amber}55`, borderRadius: 6, padding: "5px 8px", lineHeight: 1.35 }}>
+        <div style={{ fontSize: 10, fontWeight: 700, color: T.amber, background: `${withAlpha(T.amber, 9)}`, border: `1px solid ${withAlpha(T.amber, 33)}`, borderRadius: 6, padding: "5px 8px", lineHeight: 1.35 }}>
           ⚠️ Excede a tua capacidade de poupança ({pp(saveCapPct)}) em {pp(total - saveCapPct)} ({ff(sal * (total - saveCapPct))}/mês).
         </div>
       );
@@ -148,7 +149,7 @@ export default function OnboardingStep4Phases({
 
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${numFases}, 1fr)`, gap: 12 }}>
         {/* FASE 1 (Sempre visível) */}
-        <div style={{ background: T.bgInput, padding: 14, borderRadius: 12, border: `1px solid ${T.cyan}35`, display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ background: T.bgInput, padding: 14, borderRadius: 12, border: `1px solid ${withAlpha(T.cyan, 21)}`, display: "flex", flexDirection: "column", gap: 6 }}>
           <div style={{ fontSize: 10, fontWeight: 800, color: T.cyan, marginBottom: 4 }}>
             {numFases === 1 ? "Fase Única Contínua" : "Fase 1 · Arranque"} ({pp(totalF1)})
           </div>
@@ -172,11 +173,11 @@ export default function OnboardingStep4Phases({
               <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
                 <button
                   onClick={() => setF1EndM(0)}
-                  style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f1_end_m === 0 ? `${T.cyan}25` : T.bgInput, color: f1_end_m === 0 ? T.cyan : T.textSub, border: `1px solid ${f1_end_m === 0 ? T.cyan : T.border}` }}
+                  style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f1_end_m === 0 ? `${withAlpha(T.cyan, 15)}` : T.bgInput, color: f1_end_m === 0 ? T.cyan : T.textSub, border: `1px solid ${f1_end_m === 0 ? T.cyan : T.border}` }}
                 >🎯 Por Meta</button>
                 <button
                   onClick={() => setF1EndM(m => (m > 0 ? m : 12))}
-                  style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f1_end_m > 0 ? `${T.cyan}25` : T.bgInput, color: f1_end_m > 0 ? T.cyan : T.textSub, border: `1px solid ${f1_end_m > 0 ? T.cyan : T.border}` }}
+                  style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f1_end_m > 0 ? `${withAlpha(T.cyan, 15)}` : T.bgInput, color: f1_end_m > 0 ? T.cyan : T.textSub, border: `1px solid ${f1_end_m > 0 ? T.cyan : T.border}` }}
                 >📅 Por Mês</button>
               </div>
               {f1_end_m === 0 ? (
@@ -206,7 +207,7 @@ export default function OnboardingStep4Phases({
 
         {/* FASE 2 */}
         {numFases >= 2 && (
-          <div style={{ background: T.bgInput, padding: 14, borderRadius: 12, border: `1px solid ${T.teal}35`, display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ background: T.bgInput, padding: 14, borderRadius: 12, border: `1px solid ${withAlpha(T.teal, 21)}`, display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ fontSize: 10, fontWeight: 800, color: T.teal, marginBottom: 4 }}>
               Fase 2 · {numFases === 2 ? "Reta Final" : "Transição"} ({pp(totalF2)})
             </div>
@@ -248,11 +249,11 @@ export default function OnboardingStep4Phases({
                 <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
                   <button
                     onClick={() => setF2EndM(0)}
-                    style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f2_end_m === 0 ? `${T.teal}25` : T.bgInput, color: f2_end_m === 0 ? T.teal : T.textSub, border: `1px solid ${f2_end_m === 0 ? T.teal : T.border}` }}
+                    style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f2_end_m === 0 ? `${withAlpha(T.teal, 15)}` : T.bgInput, color: f2_end_m === 0 ? T.teal : T.textSub, border: `1px solid ${f2_end_m === 0 ? T.teal : T.border}` }}
                   >🎯 Por Meta</button>
                   <button
                     onClick={() => setF2EndM(m => (m > 0 ? m : Math.max(24, f1_end_m + 12)))}
-                    style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f2_end_m > 0 ? `${T.teal}25` : T.bgInput, color: f2_end_m > 0 ? T.teal : T.textSub, border: `1px solid ${f2_end_m > 0 ? T.teal : T.border}` }}
+                    style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f2_end_m > 0 ? `${withAlpha(T.teal, 15)}` : T.bgInput, color: f2_end_m > 0 ? T.teal : T.textSub, border: `1px solid ${f2_end_m > 0 ? T.teal : T.border}` }}
                   >📅 Por Mês</button>
                 </div>
                 {f2_end_m === 0 ? (
@@ -283,7 +284,7 @@ export default function OnboardingStep4Phases({
 
         {/* FASE 3 */}
         {numFases >= 3 && (
-          <div style={{ background: T.bgInput, padding: 14, borderRadius: 12, border: `1px solid ${T.amber}35`, display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ background: T.bgInput, padding: 14, borderRadius: 12, border: `1px solid ${withAlpha(T.amber, 21)}`, display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ fontSize: 10, fontWeight: 800, color: T.amber, marginBottom: 4 }}>
               Fase 3 · {numFases === 3 ? "Fase Final" : `Após ${goalLabels.fm.nome}`} ({pp(totalF3)})
             </div>
@@ -317,11 +318,11 @@ export default function OnboardingStep4Phases({
                 <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
                   <button
                     onClick={() => setF3EndM(0)}
-                    style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f3_end_m === 0 ? `${T.amber}25` : T.bgInput, color: f3_end_m === 0 ? T.amber : T.textSub, border: `1px solid ${f3_end_m === 0 ? T.amber : T.border}` }}
+                    style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f3_end_m === 0 ? `${withAlpha(T.amber, 15)}` : T.bgInput, color: f3_end_m === 0 ? T.amber : T.textSub, border: `1px solid ${f3_end_m === 0 ? T.amber : T.border}` }}
                   >🎯 Por Meta</button>
                   <button
                     onClick={() => setF3EndM(m => (m > 0 ? m : Math.max(48, f2_end_m + 12)))}
-                    style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f3_end_m > 0 ? `${T.amber}25` : T.bgInput, color: f3_end_m > 0 ? T.amber : T.textSub, border: `1px solid ${f3_end_m > 0 ? T.amber : T.border}` }}
+                    style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: f3_end_m > 0 ? `${withAlpha(T.amber, 15)}` : T.bgInput, color: f3_end_m > 0 ? T.amber : T.textSub, border: `1px solid ${f3_end_m > 0 ? T.amber : T.border}` }}
                   >📅 Por Mês</button>
                 </div>
                 {f3_end_m === 0 ? (
@@ -348,7 +349,7 @@ export default function OnboardingStep4Phases({
 
         {/* FASE 4 */}
         {numFases === 4 && (
-          <div style={{ background: T.bgInput, padding: 14, borderRadius: 12, border: `1px solid ${T.rose}35`, display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ background: T.bgInput, padding: 14, borderRadius: 12, border: `1px solid ${withAlpha(T.rose, 21)}`, display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ fontSize: 10, fontWeight: 800, color: T.rose, marginBottom: 4 }}>
               Fase 4 · Reta Final ({pp(totalF4)})
             </div>
@@ -374,7 +375,7 @@ export default function OnboardingStep4Phases({
       </div>
 
       {/* RESUMO DOS MARCOS GERADOS EM TEMPO REAL (INCLUINDO OBJETIVOS EXTRA) */}
-      <div style={{ background: `${T.cyan}0d`, border: `1px solid ${T.cyan}40`, borderRadius: 14, padding: 16 }}>
+      <div style={{ background: `${withAlpha(T.cyan, 5)}`, border: `1px solid ${withAlpha(T.cyan, 25)}`, borderRadius: 14, padding: 16 }}>
         <div style={{ fontSize: 10, fontWeight: 800, color: T.cyan, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 10 }}>
           🏁 Previsão Automática do Teu Plano ({numFases} {numFases === 1 ? "Fase" : "Fases"} · Início {mLabel(1, planStartYear, planStartMonth)})
         </div>

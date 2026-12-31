@@ -1,4 +1,5 @@
 import React from "react";
+import { withAlpha } from "../../theme";
 import DarkDropdown from "../../components/DarkDropdown";
 import { Card, ProgressBar } from "../../components/ui";
 import { ff2 as ff } from "../../engine";
@@ -70,7 +71,7 @@ function MovimentosContasTab({
                           },
                         });
                       }}
-                      style={{ background: "transparent", border: `1px solid ${T.rose}40`, color: T.rose, borderRadius: 6, width: 24, height: 24, fontSize: 11, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+                      style={{ background: "transparent", border: `1px solid ${withAlpha(T.rose, 25)}`, color: T.rose, borderRadius: 6, width: 24, height: 24, fontSize: 11, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
                     >✕</button>
                   </div>
                 </div>
@@ -244,7 +245,7 @@ function MovimentosContasTab({
                               },
                             });
                           }}
-                          style={{ background: "transparent", border: `1px solid ${T.rose}40`, color: T.rose, borderRadius: 6, width: 22, height: 22, fontSize: 10, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+                          style={{ background: "transparent", border: `1px solid ${withAlpha(T.rose, 25)}`, color: T.rose, borderRadius: 6, width: 22, height: 22, fontSize: 10, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
                         >✕</button>
                       </div>
                     </div>

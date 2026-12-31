@@ -1,4 +1,5 @@
 import React from "react";
+import { withAlpha } from "../theme";
 import { useApp } from "../context/AppContext";
 
 /**
@@ -21,8 +22,6 @@ export default function VeltroChartTooltip({
     <div
       style={{
         background: T.isDark ? "rgba(15, 17, 22, 0.92)" : "rgba(255, 255, 255, 0.96)",
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
         border: `1px solid ${T.isDark ? "rgba(255,255,255,0.12)" : T.border}`,
         borderRadius: T.radiusTile || 12,
         padding: "10px 14px",
@@ -74,7 +73,7 @@ export default function VeltroChartTooltip({
                     height: 7,
                     borderRadius: "50%",
                     background: dotColor,
-                    boxShadow: `0 0 8px ${dotColor}80`,
+                    boxShadow: `0 0 8px ${withAlpha(dotColor, 50)}`,
                     flexShrink: 0,
                   }}
                 />

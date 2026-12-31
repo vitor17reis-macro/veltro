@@ -1,4 +1,5 @@
 import React from "react";
+import { withAlpha } from "../../theme";
 import { Card } from "../../components/ui";
 import DarkDropdown from "../../components/DarkDropdown";
 import { ff, ff2, mLabel } from "../../engine";
@@ -110,7 +111,7 @@ export default function PlanningGridTab({
                   {mLabel(r.m, planStartYear, planStartMonth)}
                   {isReal && <span style={{ fontSize: 10, color: cCyan, marginLeft: 4 }}>● REAL</span>}
                   {Array.isArray(r.completedEvents) && r.completedEvents.map((ev, idx) => (
-                    <span key={idx} style={{ fontSize: 10, color: cCyan, background: `${cCyan}1a`, border: `1px solid ${cCyan}55`, borderRadius: 4, padding: "1px 4px", marginLeft: 5, fontWeight: 800 }}>
+                    <span key={idx} style={{ fontSize: 10, color: cCyan, background: `${withAlpha(cCyan, 10)}`, border: `1px solid ${withAlpha(cCyan, 33)}`, borderRadius: 4, padding: "1px 4px", marginLeft: 5, fontWeight: 800 }}>
                       ✓ {(goalLabels[ev.key]?.nome || ev.key).toUpperCase()}
                     </span>
                   ))}

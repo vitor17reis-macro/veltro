@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useCallback, useEffect } from "react";
+import { withAlpha } from "../theme";
 import { WATCHLIST, CATEGORIAS_MERCADO } from "../data/watchlist";
 import { ff, fmt, calcCoreVsSatellite, calcFIREContribution } from "../engine";
 import { InfoTip, Badge, TableHeader, TableRow } from "../components/ui";
@@ -34,7 +35,7 @@ export function FIREContributionTable({ portfolio_posicoes, sp_ret, fire_n1 }) {
               <div>
                 <div style={{ fontSize: 11, fontWeight: 700, color, marginBottom: 4 }}>{d.fireMonthsImpact>=0?"+":""}{d.fireMonthsImpact} meses FIRE</div>
                 <div style={{ height: 3, background: T.bgHover, borderRadius: 2 }}>
-                  <div style={{ height: "100%", width: `${barWidth}%`, background: color, borderRadius: 2, boxShadow: `0 0 6px ${color}80` }} />
+                  <div style={{ height: "100%", width: `${barWidth}%`, background: color, borderRadius: 2, boxShadow: `0 0 6px ${withAlpha(color, 50)}` }} />
                 </div>
               </div>
             </div>
@@ -73,11 +74,11 @@ export function CoreSatellite({ portfolio_posicoes }) {
         </div>
       </div>
       {data.isOverSatellite ? (
-        <div style={{ background: `${T.rose}08`, border: `1px solid ${T.rose}25`, borderRadius: 10, padding: `${T.sp(14)}px ${T.sp(18)}px`, fontSize: 11, color: T.orange, lineHeight: 1.6 }}>
+        <div style={{ background: `${withAlpha(T.rose, 3)}`, border: `1px solid ${withAlpha(T.rose, 15)}`, borderRadius: 10, padding: `${T.sp(14)}px ${T.sp(18)}px`, fontSize: 11, color: T.orange, lineHeight: 1.6 }}>
           ⚠️ Satélite excede o recomendado ({data.recommendedMax}%) em <strong>{data.excessPct}pp</strong> — aproximadamente <strong><span className="money-blur">{ff(data.excessEur)}</span></strong> de exposição especulativa acima do prudente.
         </div>
       ) : (
-        <div style={{ fontSize: 11, color: `${T.green}60`, fontStyle: "italic" }}>Alocação satélite dentro do recomendado ✓</div>
+        <div style={{ fontSize: 11, color: `${withAlpha(T.green, 38)}`, fontStyle: "italic" }}>Alocação satélite dentro do recomendado ✓</div>
       )}
     </div>
   );
@@ -432,7 +433,7 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
         {!busca.trim() && (
           <div style={{ display: "flex", gap: T.sp(6), flexWrap: "wrap" }}>
             {categoriasComFavoritos.map(c => (
-              <button key={c} onClick={() => setCatAtiva(c)} style={{ padding: `${T.sp(8)}px ${T.sp(16)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: catAtiva === c ? T.text : "transparent", color: catAtiva === c ? T.bg : c === "Favoritos" ? T.amber : T.textMuted, border: `1px solid ${catAtiva === c ? T.text : c === "Favoritos" ? `${T.amber}40` : T.textFaint}`, borderRadius: 6, cursor: "pointer", display: "flex", alignItems: "center", gap: T.sp(6) }}>
+              <button key={c} onClick={() => setCatAtiva(c)} style={{ padding: `${T.sp(8)}px ${T.sp(16)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: catAtiva === c ? T.text : "transparent", color: catAtiva === c ? T.bg : c === "Favoritos" ? T.amber : T.textMuted, border: `1px solid ${catAtiva === c ? T.text : c === "Favoritos" ? `${withAlpha(T.amber, 25)}` : T.textFaint}`, borderRadius: 6, cursor: "pointer", display: "flex", alignItems: "center", gap: T.sp(6) }}>
                 {c === "Favoritos" ? "★ Favoritos" : c}<span style={{ opacity: 0.5, fontWeight: 400 }}>{c === "Favoritos" ? favoritos.length : contagemPorCategoria[c]}</span>
               </button>
             ))}
@@ -489,7 +490,7 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
                 alignItems: "center",
                 padding: "12px 16px",
                 borderBottom: idx < ativosFiltrados.length - 1 ? `1px solid ${T.border}` : "none",
-                background: jaTenho ? `${T.cyan}06` : "transparent",
+                background: jaTenho ? `${withAlpha(T.cyan, 2)}` : "transparent",
                 opacity: falhou ? 0.55 : 1,
                 cursor: "pointer",
               }}
@@ -506,7 +507,7 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
 
               <div className="font-syne" style={{ textAlign: "right", fontSize: 13, fontWeight: 700, color: T.text }}>
                 {falhou ? (
-                  <button onClick={(e) => { e.stopPropagation(); retry(a.ticker); }} style={{ fontSize: 10, color: T.orange, background: "transparent", border: `1px solid ${T.orange}30`, borderRadius: 6, padding: "3px 8px", cursor: "pointer" }}>↻ Retry</button>
+                  <button onClick={(e) => { e.stopPropagation(); retry(a.ticker); }} style={{ fontSize: 10, color: T.orange, background: "transparent", border: `1px solid ${withAlpha(T.orange, 19)}`, borderRadius: 6, padding: "3px 8px", cursor: "pointer" }}>↻ Retry</button>
                 ) : p?.price != null ? formatarPreco(p.price, unidade) : "—"}
               </div>
 
@@ -530,7 +531,7 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
                 {jaTenho ? (
                   <button onClick={(e) => { e.stopPropagation(); onVerPosicao(a.ticker); }} style={{ padding: "6px 10px", fontSize: 10, fontWeight: 700, background: T.bgInput, color: T.text, border: `1px solid ${T.border}`, borderRadius: 8, cursor: "pointer", whiteSpace: "nowrap" }}>Ver</button>
                 ) : (
-                  <button onClick={(e) => { e.stopPropagation(); onAdicionar({ nome: a.nome, ticker: a.ticker, categoria: TIPO_PARA_CATEGORIA[a.tipo] || "Outro", precoActual: p?.price || "" }); }} style={{ padding: "6px 10px", fontSize: 10, fontWeight: 700, background: `${T.cyan}14`, color: T.cyan, border: `1px solid ${T.cyan}45`, borderRadius: 8, cursor: "pointer", whiteSpace: "nowrap" }}>+ Adicionar</button>
+                  <button onClick={(e) => { e.stopPropagation(); onAdicionar({ nome: a.nome, ticker: a.ticker, categoria: TIPO_PARA_CATEGORIA[a.tipo] || "Outro", precoActual: p?.price || "" }); }} style={{ padding: "6px 10px", fontSize: 10, fontWeight: 700, background: `${withAlpha(T.cyan, 8)}`, color: T.cyan, border: `1px solid ${withAlpha(T.cyan, 27)}`, borderRadius: 8, cursor: "pointer", whiteSpace: "nowrap" }}>+ Adicionar</button>
                 )}
               </div>
             </div>

@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useCallback, useEffect } from "react";
+import { withAlpha } from "../theme";
 import { AreaChart, Area, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, ReferenceLine, ComposedChart, Bar } from "recharts";
 import { ff, fmt } from "../engine";
 import { InfoTip, Badge, TableHeader, TableRow, ChartSkeleton } from "../components/ui";
@@ -95,7 +96,7 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
     <div style={{
       position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)",
       display: "flex", alignItems: "center", justifyContent: "center",
-      zIndex: T.z?.modal || 3000, backdropFilter: "blur(4px)"
+      zIndex: T.z?.modal || 3000
     }} onClick={onClose}>
       <div {...dialogProps} style={{
         background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 24,
@@ -124,10 +125,10 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
             )}
           </div>
           <div style={{ display: "flex", gap: T.sp(8), alignItems: "center" }}>
-            <button onClick={() => { onClose(); setTimeout(() => onDCA && onDCA(pos), 50); }} style={{ padding: `${T.sp(8)}px ${T.sp(16)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: `${T.cyan}14`, color: T.cyan, border: `1px solid ${T.cyan}45`, borderRadius: 8, cursor: "pointer" }}>DCA</button>
+            <button onClick={() => { onClose(); setTimeout(() => onDCA && onDCA(pos), 50); }} style={{ padding: `${T.sp(8)}px ${T.sp(16)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: `${withAlpha(T.cyan, 8)}`, color: T.cyan, border: `1px solid ${withAlpha(T.cyan, 27)}`, borderRadius: 8, cursor: "pointer" }}>DCA</button>
             <button onClick={() => { onClose(); setTimeout(() => onEdit(pos), 50); }} style={{ padding: `${T.sp(8)}px ${T.sp(16)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: T.bgInput, color: T.text, border: `1px solid ${T.border}`, borderRadius: 8, cursor: "pointer" }}>Editar</button>
             <button onClick={() => { onClose(); setTimeout(() => onTransacoes(pos), 50); }} style={{ padding: `${T.sp(8)}px ${T.sp(16)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: T.bgInput, color: T.text, border: `1px solid ${T.border}`, borderRadius: 8, cursor: "pointer" }}>Transações</button>
-            <button onClick={() => { onClose(); setTimeout(() => onRemove(pos), 50); }} style={{ padding: `${T.sp(8)}px ${T.sp(16)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: `${T.rose}14`, color: T.rose, border: `1px solid ${T.rose}45`, borderRadius: 8, cursor: "pointer" }}>Remover</button>
+            <button onClick={() => { onClose(); setTimeout(() => onRemove(pos), 50); }} style={{ padding: `${T.sp(8)}px ${T.sp(16)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: `${withAlpha(T.rose, 8)}`, color: T.rose, border: `1px solid ${withAlpha(T.rose, 27)}`, borderRadius: 8, cursor: "pointer" }}>Remover</button>
             <button onClick={onClose} style={{ background: T.bgInput, border: `1px solid ${T.border}`, color: T.text, borderRadius: 8, width: 36, height: 36, cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
           </div>
         </div>
@@ -160,7 +161,7 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
 
         {/* P&L destaque */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: T.sp(16), marginBottom: 32 }}>
-          <div style={{ background: `${plColor}08`, border: `1px solid ${plColor}30`, borderRadius: 16, padding: `${T.sp(24)}px ${T.sp(28)}px` }}>
+          <div style={{ background: `${withAlpha(plColor, 3)}`, border: `1px solid ${withAlpha(plColor, 19)}`, borderRadius: 16, padding: `${T.sp(24)}px ${T.sp(28)}px` }}>
             <div style={{ fontSize: 10, color: plColor, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 12, fontWeight: 700 }}>P&L Total</div>
             <div className="font-syne" style={{ fontSize: 36, fontWeight: 800, color: plColor }}>{pl >= 0 ? "+" : ""}<span className="money-blur">{ff(pl)}</span></div>
             <div style={{ fontSize: 13, color: plColor, opacity: 0.7, marginTop: 4 }}>{plPct >= 0 ? "+" : ""}{plPct.toFixed(2)}%</div>
@@ -182,7 +183,7 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
               <span className="font-syne" style={{ fontSize: 13, color: T.text, fontWeight: 700 }}><span className="money-blur">{ff(pos.current)}</span></span>
             </div>
             <div style={{ height: 3, background: T.border, borderRadius: 2, marginTop: 16 }}>
-              <div style={{ height: "100%", width: `${Math.min(Math.max((pos.current / (pos.invested * 2)) * 100, 2), 100)}%`, background: plColor, borderRadius: 2, boxShadow: `0 0 8px ${plColor}60` }} />
+              <div style={{ height: "100%", width: `${Math.min(Math.max((pos.current / (pos.invested * 2)) * 100, 2), 100)}%`, background: plColor, borderRadius: 2, boxShadow: `0 0 8px ${withAlpha(plColor, 38)}` }} />
             </div>
           </div>
         </div>
@@ -239,9 +240,9 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <span style={{
                     fontSize: 10, fontWeight: 800, padding: "4px 9px", borderRadius: 999,
-                    background: posAnalytics.score >= 58 ? `${T.green}18` : posAnalytics.score <= 44 ? `${T.rose}18` : `${T.amber}18`,
+                    background: posAnalytics.score >= 58 ? `${withAlpha(T.green, 9)}` : posAnalytics.score <= 44 ? `${withAlpha(T.rose, 9)}` : `${withAlpha(T.amber, 9)}`,
                     color: posAnalytics.score >= 58 ? T.green : posAnalytics.score <= 44 ? T.rose : T.amber,
-                    border: `1px solid ${posAnalytics.score >= 58 ? T.green : posAnalytics.score <= 44 ? T.rose : T.amber}45`,
+                    border: `1px solid ${withAlpha(posAnalytics.score >= 58 ? T.green : posAnalytics.score <= 44 ? T.rose : T.amber, 27)}`,
                   }}>
                     Score {posAnalytics.score}/100 · {posAnalytics.signal}
                   </span>
@@ -255,13 +256,13 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
                   </span>
                 </div>
                 {taxInfo && taxInfo.totalLots > 0 && (
-                  <div style={{ background: `${T.green}10`, border: `1px solid ${T.green}35`, borderRadius: 8, padding: "6px 10px", fontSize: 10, color: T.text }}>
+                  <div style={{ background: `${withAlpha(T.green, 6)}`, border: `1px solid ${withAlpha(T.green, 21)}`, borderRadius: 8, padding: "6px 10px", fontSize: 10, color: T.text }}>
                     🇵🇹 <strong>IRS Crypto (365 dias):</strong> <strong style={{ color: T.green }}>{taxInfo.exemptLots}/{taxInfo.totalLots} lotes isentos (0% IRS)</strong>
                     {taxInfo.pendingLots > 0 && <> · Próximo lote isento em <strong>{taxInfo.nextExemptDays} dias</strong></>}
                   </div>
                 )}
                 {revCalc && !revCalc.impossible && (
-                  <div style={{ background: `${T.cyan}10`, border: `1px solid ${T.cyan}35`, borderRadius: 8, padding: "6px 10px", fontSize: 10, color: T.text }}>
+                  <div style={{ background: `${withAlpha(T.cyan, 6)}`, border: `1px solid ${withAlpha(T.cyan, 21)}`, borderRadius: 8, padding: "6px 10px", fontSize: 10, color: T.text }}>
                     🎯 <strong>Baixar Preço Médio para €{revTarget.toFixed(2)}:</strong> investe <strong style={{ color: T.cyan }}>€{revCalc.extraEur.toFixed(0)}</strong> hoje ({revCalc.extraUnits.toFixed(4)} un.)
                   </div>
                 )}
@@ -372,8 +373,8 @@ export function DetalheAtivo({ pos, onClose, onEdit, onRemove, onDCA, onTransaco
               const col = isAtual ? T.text : isPos ? T.green : T.rose;
               return (
                 <div key={i} style={{
-                  background: isAtual ? `${T.text}08` : T.bgHover,
-                  border: `1px solid ${isAtual ? `${T.text}30` : T.border}`,
+                  background: isAtual ? `${withAlpha(T.text, 3)}` : T.bgHover,
+                  border: `1px solid ${isAtual ? `${withAlpha(T.text, 19)}` : T.border}`,
                   borderRadius: 10, padding: `${T.sp(14)}px ${T.sp(10)}px`, textAlign: "center"
                 }}>
                   <div style={{ fontSize: 10, color: isAtual ? T.text : T.textMuted, textTransform: "uppercase", marginBottom: 8, fontWeight: 700 }}>{c.label}</div>
@@ -424,7 +425,7 @@ export function DCAModal({ pos, onClose }) {
   const plColor = result ? (result.novoPL >= 0 ? T.green : T.rose) : T.textSub;
 
   return (
-    <div style={{ position:"fixed", inset:0, background: T.backdrop || "var(--v-backdrop)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:3000, backdropFilter:"blur(6px)" }} onClick={onClose}>
+    <div style={{ position:"fixed", inset:0, background: T.backdrop || "var(--v-backdrop)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:3000 }} onClick={onClose}>
       <div {...dialogProps} style={{ background:T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius:20, padding: `${T.sp(36)}px`, width:"min(520px,92vw)" }} onClick={e => e.stopPropagation()}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:24 }}>
           <div>
@@ -494,7 +495,7 @@ export function DCAModal({ pos, onClose }) {
                 </div>
               ))}
             </div>
-            <div style={{ background:`${plColor}08`, border:`1px solid ${plColor}25`, borderRadius:10, padding: `${T.sp(14)}px ${T.sp(16)}px`, display:"flex", justifyContent:"space-between", alignItems:"center", gap: 12, minWidth: 0, overflow: "hidden" }}>
+            <div style={{ background:`${withAlpha(plColor, 3)}`, border:`1px solid ${withAlpha(plColor, 15)}`, borderRadius:10, padding: `${T.sp(14)}px ${T.sp(16)}px`, display:"flex", justifyContent:"space-between", alignItems:"center", gap: 12, minWidth: 0, overflow: "hidden" }}>
               <span style={{ fontSize:10, color:T.textMuted, textTransform:"uppercase", letterSpacing:"0.08em", flexShrink: 0 }}>Novo P&L Estimado</span>
               <div style={{ textAlign:"right", minWidth: 0, overflow: "hidden" }}>
                 <div className="font-syne" style={{ fontSize:16, fontWeight:800, color:plColor, overflow: "hidden", textOverflow: "ellipsis", wordBreak: "break-word" }}>{result.novoPL>=0?"+":""}<span className="money-blur">{Math.round(result.novoPL).toLocaleString("pt-PT")}€</span></div>
@@ -537,7 +538,7 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
   const changeColor = change == null ? T.textSub : change >= 0 ? T.green : T.rose;
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
+    <div style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000 }} onClick={onClose}>
       <div {...dialogProps} style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: "22px 26px", width: "min(760px, 94vw)", maxHeight: "90vh", overflowY: "auto", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
           <div>
@@ -579,9 +580,9 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{
                   fontSize: 10, fontWeight: 800, padding: "4px 9px", borderRadius: 999,
-                  background: analytics.score >= 58 ? `${T.green}18` : analytics.score <= 44 ? `${T.rose}18` : `${T.amber}18`,
+                  background: analytics.score >= 58 ? `${withAlpha(T.green, 9)}` : analytics.score <= 44 ? `${withAlpha(T.rose, 9)}` : `${withAlpha(T.amber, 9)}`,
                   color: analytics.score >= 58 ? T.green : analytics.score <= 44 ? T.rose : T.amber,
-                  border: `1px solid ${analytics.score >= 58 ? T.green : analytics.score <= 44 ? T.rose : T.amber}45`,
+                  border: `1px solid ${withAlpha(analytics.score >= 58 ? T.green : analytics.score <= 44 ? T.rose : T.amber, 27)}`,
                 }}>
                   Score {analytics.score}/100 · {analytics.signal}
                 </span>
@@ -608,9 +609,9 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
                     onClick={() => setter(v => !v)}
                     style={{
                       fontSize: 10, fontWeight: 700, padding: "4px 8px", borderRadius: 6, cursor: "pointer",
-                      background: active ? `${col}20` : T.bgInput,
+                      background: active ? `${withAlpha(col, 13)}` : T.bgInput,
                       color: active ? col : T.textSub,
-                      border: `1px solid ${active ? `${col}60` : T.border}`,
+                      border: `1px solid ${active ? `${withAlpha(col, 38)}` : T.border}`,
                     }}
                   >
                     {lbl}
@@ -694,7 +695,7 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
           return (
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
               {overlap && (
-                <div style={{ background: `${T.amber}14`, border: `1px solid ${T.amber}45`, borderRadius: 10, padding: "8px 12px", fontSize: 11, color: T.amber }}>
+                <div style={{ background: `${withAlpha(T.amber, 8)}`, border: `1px solid ${withAlpha(T.amber, 27)}`, borderRadius: 10, padding: "8px 12px", fontSize: 11, color: T.amber }}>
                   ⚠ <strong>Sobreposição detetada:</strong> {ativo.nome} já representa ~{overlap.weightPct}% no teu <strong>{overlap.etfName}</strong>.
                 </div>
               )}
@@ -702,7 +703,7 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
                 <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                   <span style={{ fontSize: 10, fontWeight: 700, color: T.textSub, textTransform: "uppercase" }}>Simular entrada:</span>
                   {[100, 250, 500, 1000].map(v => (
-                    <button key={v} type="button" onClick={() => setSimAmount(v)} style={{ padding: "3px 8px", borderRadius: 6, fontSize: 10, fontWeight: 700, cursor: "pointer", background: Number(simAmount) === v ? `${T.cyan}20` : "transparent", color: Number(simAmount) === v ? T.cyan : T.textSub, border: `1px solid ${Number(simAmount) === v ? T.cyan : T.border}` }}>€{v}</button>
+                    <button key={v} type="button" onClick={() => setSimAmount(v)} style={{ padding: "3px 8px", borderRadius: 6, fontSize: 10, fontWeight: 700, cursor: "pointer", background: Number(simAmount) === v ? `${withAlpha(T.cyan, 13)}` : "transparent", color: Number(simAmount) === v ? T.cyan : T.textSub, border: `1px solid ${Number(simAmount) === v ? T.cyan : T.border}` }}>€{v}</button>
                   ))}
                   <input type="number" value={simAmount} onChange={e => setSimAmount(e.target.value)} style={{ width: 68, padding: "4px 8px", borderRadius: 6, background: T.bgCard, border: `1px solid ${T.border}`, color: T.text, fontSize: 11, fontWeight: 700 }} />
                 </div>
@@ -731,7 +732,7 @@ export function MercadoDetalheModal({ ativo, precoInfo, onClose, onAdicionar, ja
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: onTrocar ? "1fr 1fr" : "1fr", gap: 10 }}>
             <button onClick={onAdicionar} style={{ width: "100%", padding: `${T.sp(12)}px`, fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", background: T.text, color: T.bg, border: "none", borderRadius: 10, cursor: "pointer" }}>+ Adicionar ao Portfólio</button>
-            {onTrocar && <button onClick={onTrocar} style={{ width: "100%", padding: `${T.sp(12)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: `${T.cyan}14`, color: T.cyan, border: `1px solid ${T.cyan}45`, borderRadius: 10, cursor: "pointer" }}>⇄ Trocar por Este</button>}
+            {onTrocar && <button onClick={onTrocar} style={{ width: "100%", padding: `${T.sp(12)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: `${withAlpha(T.cyan, 8)}`, color: T.cyan, border: `1px solid ${withAlpha(T.cyan, 27)}`, borderRadius: 10, cursor: "pointer" }}>⇄ Trocar por Este</button>}
           </div>
         )}
       </div>
@@ -787,7 +788,7 @@ export function TrocaDiretaModal({ ativoDestino, precoDestinoAtual, minhasPosico
 
   if (!minhasPosicoes.length) {
     return (
-      <div style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3100, backdropFilter: "blur(6px)" }} onClick={onClose}>
+      <div style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3100 }} onClick={onClose}>
         <div {...dialogProps} style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: `${T.sp(32)}px`, width: "min(420px, 90vw)" }} onClick={e => e.stopPropagation()}>
           <div style={{ fontSize: 13, color: T.textSub, marginBottom: 20 }}>Ainda não tens nenhum ativo para trocar. Adiciona primeiro uma posição ao portfólio.</div>
           <button onClick={onClose} style={{ width: "100%", padding: `${T.sp(12)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", background: T.text, color: T.bg, border: "none", borderRadius: 10, cursor: "pointer" }}>Fechar</button>
@@ -797,7 +798,7 @@ export function TrocaDiretaModal({ ativoDestino, precoDestinoAtual, minhasPosico
   }
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3100, backdropFilter: "blur(6px)" }} onClick={onClose}>
+    <div style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3100 }} onClick={onClose}>
       <div {...dialogProps} style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: `${T.sp(32)}px`, width: "min(520px, 92vw)", maxHeight: "88vh", overflowY: "auto", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
           <div>
@@ -837,7 +838,7 @@ export function TrocaDiretaModal({ ativoDestino, precoDestinoAtual, minhasPosico
             <div style={{ fontSize: 11, color: T.cyan }}>≈ Vais receber {qtdDestinoPreview.toLocaleString("pt-PT", { maximumFractionDigits: 6 })} {ativoDestino.ticker}</div>
           )}
         </div>
-        {erro && <div style={{ marginBottom: 16, padding: `${T.sp(10)}px ${T.sp(16)}px`, background: `${T.rose}10`, border: `1px solid ${T.rose}30`, borderRadius: 8, fontSize: 11, color: T.rose }}>{erro}</div>}
+        {erro && <div style={{ marginBottom: 16, padding: `${T.sp(10)}px ${T.sp(16)}px`, background: `${withAlpha(T.rose, 6)}`, border: `1px solid ${withAlpha(T.rose, 19)}`, borderRadius: 8, fontSize: 11, color: T.rose }}>{erro}</div>}
 
         <div style={{ display: "flex", gap: T.sp(10) }}>
           <button onClick={onClose} style={{ flex: 1, padding: `${T.sp(12)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: T.textMuted, border: `1px solid ${T.border}`, borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
@@ -916,7 +917,7 @@ export function CompareModal({ compareTickers, onChangeTickers, onClose }) {
   const remover = (ticker) => onChangeTickers(compareTickers.filter(t => t !== ticker));
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3200, backdropFilter: "blur(6px)" }} onClick={onClose}>
+    <div style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3200 }} onClick={onClose}>
       <div {...dialogProps} style={{ background: T.bgCardAlt, border: `1px solid ${T.border}`, borderRadius: 20, padding: `${T.sp(32)}px`, width: "min(640px, 92vw)", boxSizing: "border-box" }} onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
           <div className="font-syne" style={{ fontSize: 18, fontWeight: 800, color: T.text }}>Comparação</div>

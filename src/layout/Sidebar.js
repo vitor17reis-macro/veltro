@@ -290,8 +290,6 @@ export default function Sidebar() {
                 top: notifPos.top,
                 width: 312,
                 background: T.glassBg || T.bgCard,
-                backdropFilter: "blur(14px)",
-                WebkitBackdropFilter: "blur(14px)",
                 border: `1px solid ${T.borderHover}`,
                 borderRadius: T.radiusSm + 4,
                 padding: 12,

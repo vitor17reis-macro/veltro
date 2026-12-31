@@ -1,4 +1,5 @@
 import React from "react";
+import { withAlpha } from "../../theme";
 import { Card, KpiCard, Badge, ProgressBar } from "../../components/ui";
 import { ff2 as ff } from "../../engine";
 
@@ -109,7 +110,7 @@ function MovimentosKpiBar({
               </div>
             </div>
 
-            <div style={{ background: `${T.rose}0a`, border: `1px solid ${T.rose}30`, borderRadius: 12, padding: "12px 18px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ background: `${withAlpha(T.rose, 4)}`, border: `1px solid ${withAlpha(T.rose, 19)}`, borderRadius: 12, padding: "12px 18px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <div>
                 <div style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", color: T.rose, letterSpacing: "0.08em" }}>
                   🔎 Subscrições & Custos Fixos Detetados ({totalSubs.length})

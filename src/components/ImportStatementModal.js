@@ -256,7 +256,6 @@ export default function ImportStatementModal({
         inset: 0,
         zIndex: T.z?.modal || 3000,
         background: T.backdrop || "var(--v-backdrop)",
-        backdropFilter: "blur(6px)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",

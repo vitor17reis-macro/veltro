@@ -16,17 +16,59 @@ async function runConfiguracoesSuite(win, checkRoute) {
   await win.waitForTimeout(180);
   await checkRoute("Configurações (Geral & Perfil)");
 
-  // 1a. Trocar Tema (Nordic Light → Midnight Slate) e confirmar mudança real de CSS var
-  await win.locator('button:has-text("Nordic Light")').first().click();
-  await win.waitForTimeout(180);
-  const bgLight = await win.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--v-bg").trim());
-  await win.locator('button:has-text("Midnight Slate")').first().click();
-  await expect.poll(
-    () => win.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--v-bg").trim()),
-    { timeout: 5000 }
-  ).not.toBe(bgLight);
-  const bgMidnight = await win.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--v-bg").trim());
-  await checkRoute("Configurações (Tema Midnight Slate)");
+  // 1a. Matriz real de 4 Temas (Obsidian, Midnight Slate, Emerald Private, Nordic Light) em 1280x800
+  const themeBgs = {};
+  for (const themeLabel of ["Obsidian", "Emerald Private", "Nordic Light", "Midnight Slate"]) {
+    const tBtn = win.locator(`button:has-text("${themeLabel}")`).first();
+    await tBtn.waitFor({ state: "visible", timeout: 5000 });
+    await tBtn.click();
+    await win.waitForTimeout(160);
+    const audit = await win.evaluate(() => {
+      const rootStyle = getComputedStyle(document.documentElement);
+      const bg = rootStyle.getPropertyValue("--v-bg").trim();
+      const bodyBg = getComputedStyle(document.body).backgroundColor;
+      const header = document.querySelector(".font-syne");
+      const headerStyle = header ? getComputedStyle(header) : null;
+      const clip = headerStyle ? (headerStyle.webkitBackgroundClip || headerStyle.backgroundClip || "") : "";
+      const headerColor = headerStyle ? headerStyle.color : "";
+      const scrollOverflow = document.documentElement.scrollWidth > window.innerWidth + 1;
+
+      const mainEl = document.querySelector("main") || document.scrollingElement || document.documentElement;
+      if (mainEl) mainEl.scrollTop = mainEl.scrollHeight;
+      const copilotBtn = Array.from(document.querySelectorAll("button")).find(
+        (b) => (b.textContent || "").includes("Copiloto") && getComputedStyle(b).position === "fixed"
+      );
+      const copRect = copilotBtn ? copilotBtn.getBoundingClientRect() : null;
+
+      // Verificar ausência de colisão com toasts (se visíveis) e com o último botão não-fixo em <main>
+      const toastEl = document.querySelector('[role="status"], [aria-live="polite"]');
+      const toastRect = toastEl ? toastEl.getBoundingClientRect() : null;
+      const intersects = (a, b) => Boolean(
+        a && b && a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 &&
+        !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom)
+      );
+      const toastCollision = intersects(copRect, toastRect);
+
+      const mainButtons = Array.from((document.querySelector("main") || document.body).querySelectorAll("button"))
+        .filter((b) => getComputedStyle(b).position !== "fixed" && b.getBoundingClientRect().height > 0);
+      const lastMainBtn = mainButtons.length ? mainButtons[mainButtons.length - 1] : null;
+      const lastBtnCollision = intersects(copRect, lastMainBtn ? lastMainBtn.getBoundingClientRect() : null);
+
+      if (mainEl) mainEl.scrollTop = 0;
+      return { bg, bodyBg, clip, headerColor, scrollOverflow, toastCollision, lastBtnCollision };
+    });
+    expect(audit.bg.length).toBeGreaterThan(0);
+    expect(audit.clip).not.toBe("text");
+    expect(audit.headerColor).not.toBe("rgba(0, 0, 0, 0)");
+    expect(audit.headerColor).not.toBe(audit.bodyBg);
+    expect(audit.scrollOverflow).toBe(false);
+    expect(audit.toastCollision).toBe(false);
+    expect(audit.lastBtnCollision).toBe(false);
+    themeBgs[themeLabel] = audit.bg;
+  }
+  expect(themeBgs["Midnight Slate"]).not.toBe(themeBgs["Nordic Light"]);
+  const bgMidnight = themeBgs["Midnight Slate"];
+  await checkRoute("Configurações (Matriz 4 Temas)");
 
   // 1b. Trocar Cor de Destaque (Violeta)
   const accentBefore = await win.evaluate(() =>

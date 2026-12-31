@@ -26,7 +26,6 @@ export function VeltroModal({
         alignItems: "center",
         justifyContent: "center",
         zIndex: zIndex || T.z?.modal || 3000,
-        backdropFilter: "blur(6px)",
         padding: 16,
       }}
       onClick={() => !disabled && onClose?.()}

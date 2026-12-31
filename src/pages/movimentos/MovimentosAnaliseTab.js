@@ -1,4 +1,5 @@
 import React from "react";
+import { withAlpha } from "../../theme";
 import AmortizationEvolutionCard from "../../components/AmortizationEvolutionCard";
 import { Card } from "../../components/ui";
 import { ff2 as ff } from "../../engine";
@@ -35,7 +36,7 @@ function MovimentosAnaliseTab({
                 style={{
                   padding: "8px 14px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800,
                   border: `1px solid ${stressTest ? T.rose : T.border}`,
-                  background: stressTest ? `${T.rose}20` : T.bgInput,
+                  background: stressTest ? `${withAlpha(T.rose, 13)}` : T.bgInput,
                   color: stressTest ? T.rose : T.textSub,
                 }}
               >
@@ -50,7 +51,7 @@ function MovimentosAnaliseTab({
               const survives = netVal >= 0;
               return (
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div style={{ background: survives ? `${T.green}12` : `${T.rose}12`, border: `1px solid ${survives ? T.green : T.rose}`, borderRadius: 12, padding: 16, textAlign: "center" }}>
+                  <div style={{ background: survives ? `${withAlpha(T.green, 7)}` : `${withAlpha(T.rose, 7)}`, border: `1px solid ${survives ? T.green : T.rose}`, borderRadius: 12, padding: 16, textAlign: "center" }}>
                     <div style={{ fontSize: 18, fontWeight: 800, color: survives ? T.green : T.rose }}>
                       {stressTest
                         ? (survives ? "✓ SOBREVIVES AO CHOQUE" : "⚠ DÉFICE EM CENÁRIO DE CHOQUE")

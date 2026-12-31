@@ -1,4 +1,5 @@
 import React from "react";
+import { withAlpha } from "../../theme";
 import {
   Card, KpiCard, Slider, InfoTip,
 } from "../../components/ui";
@@ -73,7 +74,7 @@ function PensoesBridgeTab({
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <div style={{
               padding: "12px 14px", borderRadius: 10,
-              background: `${T.cyan}0d`, border: `1px solid ${T.cyan}35`,
+              background: `${withAlpha(T.cyan, 5)}`, border: `1px solid ${withAlpha(T.cyan, 21)}`,
               display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10,
             }}>
               <div>
@@ -143,7 +144,7 @@ function PensoesBridgeTab({
                 <YAxis {...getYAxisProps(T, (v) => fmt(v))} />
                 <Tooltip content={<VeltroChartTooltip />} cursor={getCursorProps(T)} />
                 <ReferenceLine x={idadeReforma} stroke={T.violet} strokeDasharray="4 4" label={{ value: "Início SS", fill: T.violet, fontSize: 10, position: "insideTopRight" }} />
-                <Area type="monotone" dataKey="saldoInicial" name="Carteira" stroke={T.cyan} fill={`${T.cyan}20`} strokeWidth={2.2} />
+                <Area type="monotone" dataKey="saldoInicial" name="Carteira" stroke={T.cyan} fill={`${withAlpha(T.cyan, 13)}`} strokeWidth={2.2} />
                 <Line type="monotone" dataKey="levantamentoBruto" name="Retirada Anual" stroke={T.amber} strokeWidth={2} dot={false} />
               </ComposedChart>
             </ResponsiveContainer>

@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
+import { withAlpha } from "../../theme";
 import { useApp } from "../../context/AppContext";
 import { useToast } from "../../context/ToastContext";
-import { Card, Btn, Slicer } from "../../components/ui";
+import { Card, Btn, Slicer, Badge } from "../../components/ui";
+import ConfirmModal from "../../components/ConfirmModal";
 import useModalA11y from "../../hooks/useModalA11y";
 
 function ModalDefinirPin({ onConfirm, onClose, requireCurrentPin = false }) {
@@ -33,7 +35,7 @@ function ModalDefinirPin({ onConfirm, onClose, requireCurrentPin = false }) {
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: T.isDark ? "rgba(0,0,0,0.85)" : "rgba(15,23,42,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 4000, backdropFilter: "blur(4px)" }} onClick={onClose}>
+    <div style={{ position: "fixed", inset: 0, background: T.isDark ? "rgba(0,0,0,0.85)" : "rgba(15,23,42,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 4000 }} onClick={onClose}>
       <div {...dialogProps} aria-label={requireCurrentPin ? "Alterar PIN" : "Definir PIN"} style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 20, padding: "32px", width: "min(360px, 90vw)", outline: "none" }} onClick={e => e.stopPropagation()}>
         <div style={{ fontSize: 16, fontWeight: 800, color: T.text, marginBottom: 20, fontFamily: "var(--v-font-display, 'Syne', sans-serif)" }}>{requireCurrentPin ? "Alterar PIN" : "Definir PIN"}</div>
         {requireCurrentPin && (
@@ -74,7 +76,7 @@ function ModalConfirmarPin({ titulo, aviso, onConfirm, onClose }) {
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: T.isDark ? "rgba(0,0,0,0.85)" : "rgba(15,23,42,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 4000, backdropFilter: "blur(4px)" }} onClick={onClose}>
+    <div style={{ position: "fixed", inset: 0, background: T.isDark ? "rgba(0,0,0,0.85)" : "rgba(15,23,42,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 4000 }} onClick={onClose}>
       <div {...dialogProps} aria-label={titulo} style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 20, padding: "32px", width: "min(360px, 90vw)", outline: "none" }} onClick={e => e.stopPropagation()}>
         <div style={{ fontSize: 16, fontWeight: 800, color: T.text, marginBottom: 8, fontFamily: "var(--v-font-display, 'Syne', sans-serif)" }}>{titulo}</div>
         {aviso && <div style={{ fontSize: 11, color: T.rose, marginBottom: 16, lineHeight: 1.5 }}>{aviso}</div>}
@@ -90,13 +92,25 @@ function ModalConfirmarPin({ titulo, aviso, onConfirm, onClose }) {
   );
 }
 
+function formatBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 function ConfiguracoesSegurancaCard() {
-  const { T } = useApp();
+  const { T, refreshCashboardSummary } = useApp();
   const { showToast } = useToast();
   const [secStatus, setSecStatus] = useState(null);
   const [autoLockMin, setAutoLockMin] = useState(() => String(localStorage.getItem("veltro_autolock_min") ?? "15"));
   const [modalPin, setModalPin] = useState(false);
   const [modalEncriptar, setModalEncriptar] = useState(null); // "on" | "off" | "reconcile" | null
+  const [backupsStatus, setBackupsStatus] = useState(null);
+  const [backupsLoading, setBackupsLoading] = useState(false);
+  const [restoreConfirmTarget, setRestoreConfirmTarget] = useState(null); // { name, date, encrypted } | null
+  const [restorePinTarget, setRestorePinTarget] = useState(null); // { name, date, encrypted } | null
+  const [restoring, setRestoring] = useState(false);
 
   const refreshSecStatus = async (notify = false) => {
     try {
@@ -116,9 +130,59 @@ function ConfiguracoesSegurancaCard() {
     }
   };
 
+  const refreshBackupsStatus = async (notify = false) => {
+    if (!window.electronAPI?.backupsStatus) return;
+    setBackupsLoading(true);
+    try {
+      const res = await window.electronAPI.backupsStatus();
+      if (res?.ok) setBackupsStatus(res);
+      if (notify) {
+        showToast(res?.ok ? "✓ Saúde dos backups atualizada" : (res?.error || "Erro ao ler backups"), res?.ok ? "success" : "error");
+      }
+    } catch (e) {
+      console.warn("[Backups] Erro ao ler metadados:", e?.message);
+      if (notify) showToast("Não foi possível ler o estado dos backups", "error");
+    } finally {
+      setBackupsLoading(false);
+    }
+  };
+
   useEffect(() => {
     refreshSecStatus(false);
+    refreshBackupsStatus(false);
   }, []);
+
+  const handleExecutarRestauroPlain = async () => {
+    if (!restoreConfirmTarget) return;
+    setRestoring(true);
+    try {
+      const res = await window.electronAPI?.backupsRestoreSqlite?.({ fileName: restoreConfirmTarget.name });
+      if (res?.ok) {
+        setRestoreConfirmTarget(null);
+        showToast(`✓ Base de dados restaurada a partir de ${restoreConfirmTarget.date} (cópia .pre-restore guardada)`, "success");
+        await refreshCashboardSummary?.();
+        await refreshBackupsStatus(false);
+      } else {
+        showToast(res?.error || "Falha ao restaurar backup", "error");
+      }
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const handleExecutarRestauroPin = async (pin) => {
+    if (!restorePinTarget) return { error: "Backup não selecionado" };
+    const res = await window.electronAPI?.backupsRestoreSqlite?.({ fileName: restorePinTarget.name, pin });
+    if (res?.ok) {
+      const restoredDate = restorePinTarget.date;
+      setRestorePinTarget(null);
+      showToast(`✓ Base de dados cifrada restaurada (${restoredDate})`, "success");
+      await refreshCashboardSummary?.();
+      await refreshBackupsStatus(false);
+      return {};
+    }
+    return { error: res?.error || "Erro ao restaurar backup encriptado" };
+  };
 
   const handleDefinirPin = async (pin) => {
     const res = await window.electronAPI?.securitySetPin?.(pin);
@@ -204,7 +268,7 @@ function ConfiguracoesSegurancaCard() {
                 marginBottom: 18,
                 borderRadius: 12,
                 border: `1px solid ${T.amber}`,
-                background: `${T.amber}14`,
+                background: `${withAlpha(T.amber, 8)}`,
               }}
             >
               <div style={{ flex: 1, minWidth: 220 }}>
@@ -286,6 +350,137 @@ function ConfiguracoesSegurancaCard() {
           </div>
         )}
       </Card>
+
+      <Card style={{ padding: 28, marginTop: 18 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 18 }}>
+          <div>
+            <div style={{ fontSize: 14, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em" }}>
+              Saúde dos Backups
+            </div>
+            <div style={{ fontSize: 11, color: T.textMuted, marginTop: 4 }}>
+              Metadados locais das cópias automáticas (rotação 30 dias · permissões 0600).
+            </div>
+          </div>
+          <Btn variant="secondary" onClick={() => refreshBackupsStatus(true)} disabled={backupsLoading}>
+            {backupsLoading ? "A atualizar..." : "Atualizar"}
+          </Btn>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginBottom: 16 }}>
+          {(() => {
+            const lastDados = backupsStatus?.dadosBackups?.[0] || null;
+            const lastSql = backupsStatus?.sqliteBackups?.[0] || null;
+            return (
+              <>
+                <div style={{ padding: "14px 16px", borderRadius: 12, background: T.bgElevated, border: `1px solid ${T.border}` }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                    <span style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.textMuted }}>
+                      Dados & Plano (JSON)
+                    </span>
+                    {lastDados && (
+                      <Badge color={lastDados.encrypted ? T.green : T.amber}>
+                        {lastDados.encrypted ? "Cifrado" : "Texto simples"}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="v-num" style={{ fontSize: 15, fontWeight: 800, color: T.text }}>
+                    {lastDados ? lastDados.date : "Sem backups"}
+                  </div>
+                  <div style={{ fontSize: 11, color: T.textSub, marginTop: 4 }}>
+                    {lastDados
+                      ? `${formatBytes(lastDados.sizeBytes)} · ${backupsStatus.dadosBackups.length} cópia(s)`
+                      : "Criado automaticamente ao guardar dados."}
+                  </div>
+                </div>
+
+                <div style={{ padding: "14px 16px", borderRadius: 12, background: T.bgElevated, border: `1px solid ${T.border}` }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                    <span style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.textMuted }}>
+                      CashBoard (SQLite)
+                    </span>
+                    {lastSql && (
+                      <Badge color={lastSql.encrypted ? T.green : T.amber}>
+                        {lastSql.encrypted ? "Cifrado" : "Texto simples"}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="v-num" style={{ fontSize: 15, fontWeight: 800, color: T.text }}>
+                    {lastSql ? lastSql.date : "Sem backups"}
+                  </div>
+                  <div style={{ fontSize: 11, color: T.textSub, marginTop: 4 }}>
+                    {lastSql
+                      ? `${formatBytes(lastSql.sizeBytes)} · ${backupsStatus.sqliteBackups.length} cópia(s) · Total ${formatBytes(backupsStatus.totalBytes)}`
+                      : "Criado automaticamente ao abrir ou gravar."}
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+        </div>
+
+        {(backupsStatus?.sqliteBackups?.length || 0) > 0 && (
+          <div style={{ borderTop: `1px solid ${T.border}`, paddingTop: 14 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: T.textMuted, marginBottom: 10 }}>
+              Restauro Assistido SQLite (cria cópia .pre-restore antes de substituir)
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {backupsStatus.sqliteBackups.slice(0, 5).map((b) => (
+                <div
+                  key={b.name}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 10,
+                    flexWrap: "wrap",
+                    padding: "10px 14px",
+                    borderRadius: 10,
+                    background: T.bgInput,
+                    border: `1px solid ${T.border}`,
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                    <span className="v-num" style={{ fontSize: 12, fontWeight: 700, color: T.text }}>{b.date}</span>
+                    <span style={{ fontSize: 11, color: T.textMuted }}>{b.name}</span>
+                    <span className="v-num" style={{ fontSize: 11, color: T.textSub }}>{formatBytes(b.sizeBytes)}</span>
+                    <Badge color={b.encrypted ? T.green : T.amber}>{b.encrypted ? "AES-256" : "Texto simples"}</Badge>
+                  </div>
+                  <Btn
+                    variant="secondary"
+                    onClick={() => {
+                      if (b.encrypted) setRestorePinTarget(b);
+                      else setRestoreConfirmTarget(b);
+                    }}
+                  >
+                    Restaurar
+                  </Btn>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </Card>
+
+      <ConfirmModal
+        open={Boolean(restoreConfirmTarget)}
+        title="Restaurar Backup SQLite?"
+        message={restoreConfirmTarget
+          ? `Vais substituir a base de dados CashBoard atual pela cópia de ${restoreConfirmTarget.date} (${restoreConfirmTarget.name}). Será guardada primeiro uma cópia de segurança .pre-restore.`
+          : ""}
+        confirmLabel={restoring ? "A restaurar..." : "Confirmar Restauro"}
+        danger
+        onConfirm={handleExecutarRestauroPlain}
+        onCancel={() => !restoring && setRestoreConfirmTarget(null)}
+      />
+
+      {restorePinTarget && (
+        <ModalConfirmarPin
+          titulo="Restaurar Backup SQLite Cifrado"
+          aviso={`Confirma o teu PIN para validar a integridade AES-256-GCM e restaurar ${restorePinTarget.name} (${restorePinTarget.date}). O ficheiro atual será guardado em .pre-restore.`}
+          onConfirm={handleExecutarRestauroPin}
+          onClose={() => setRestorePinTarget(null)}
+        />
+      )}
 
       {modalPin && <ModalDefinirPin requireCurrentPin={Boolean(secStatus?.enabled)} onConfirm={handleDefinirPin} onClose={() => setModalPin(false)} />}
       {modalEncriptar && (

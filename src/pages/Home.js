@@ -1,4 +1,5 @@
 import { useMemo, useEffect, useState } from "react";
+import { withAlpha } from "../theme";
 import { useNavigate } from "react-router-dom";
 import {
   AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip,
@@ -355,7 +356,7 @@ export default function Home() {
             <button
               type="button"
               onClick={() => nav("/tracker")}
-              style={{ padding: "9px 14px", borderRadius: T.radiusSm || 8, background: `${T.cyan}14`, border: `1px solid ${T.cyan}60`, color: T.cyan, fontSize: 11, fontWeight: 800, cursor: "pointer" }}
+              style={{ padding: "9px 14px", borderRadius: T.radiusSm || 8, background: `${withAlpha(T.cyan, 8)}`, border: `1px solid ${withAlpha(T.cyan, 38)}`, color: T.cyan, fontSize: 11, fontWeight: 800, cursor: "pointer" }}
             >⌖ Fechar Mês ({mLabel(lastKey || 1)})</button>
           </div>
         </div>
@@ -363,8 +364,8 @@ export default function Home() {
         {/* ── 1.5 ALERTA INTELIGENTE DE REBALANCEAMENTO DE PORTFÓLIO (>5% DESVIO) ── */}
         {rebalanceAlerts && rebalanceAlerts.length > 0 && (
           <div style={{
-            background: `${T.amber}0c`,
-            border: `1px solid ${T.amber}40`,
+            background: `${withAlpha(T.amber, 5)}`,
+            border: `1px solid ${withAlpha(T.amber, 25)}`,
             borderRadius: 14,
             padding: "12px 18px",
             display: "flex",
@@ -392,7 +393,7 @@ export default function Home() {
             <button type="button"
               onClick={() => nav("/portfolio", { state: { vista: "alocacao" } })}
               style={{
-                background: `${T.amber}18`, border: `1px solid ${T.amber}60`, color: T.amber,
+                background: `${withAlpha(T.amber, 9)}`, border: `1px solid ${withAlpha(T.amber, 38)}`, color: T.amber,
                 padding: "6px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, cursor: "pointer", textTransform: "uppercase",
               }}
             >
@@ -434,9 +435,9 @@ export default function Home() {
                     fontSize: 11,
                     fontWeight: 700,
                     color: mom >= 0 ? T.green : T.rose,
-                    background: `${mom >= 0 ? T.green : T.rose}14`,
+                    background: `${withAlpha(mom >= 0 ? T.green : T.rose, 8)}`,
                     padding: "5px 11px",
-                    border: `1px solid ${mom >= 0 ? T.green : T.rose}38`,
+                    border: `1px solid ${withAlpha(mom >= 0 ? T.green : T.rose, 22)}`,
                     borderRadius: 999,
                   }}
                 >
@@ -573,9 +574,9 @@ export default function Home() {
                       {ytdPct != null && (
                         <span style={{
                           fontSize: 10, fontWeight: 800, padding: "2px 8px", borderRadius: 999,
-                          background: ytdDiff >= 0 ? `${T.green}18` : `${T.rose}18`,
+                          background: ytdDiff >= 0 ? `${withAlpha(T.green, 9)}` : `${withAlpha(T.rose, 9)}`,
                           color: ytdDiff >= 0 ? T.green : T.rose,
-                          border: `1px solid ${ytdDiff >= 0 ? T.green : T.rose}40`,
+                          border: `1px solid ${withAlpha(ytdDiff >= 0 ? T.green : T.rose, 25)}`,
                         }}>
                           <span className="money-blur">{ytdDiff >= 0 ? "+" : ""}{ff(ytdDiff)}</span> ({ytdDiff >= 0 ? "+" : ""}{ytdPct.toFixed(1)}% YTD)
                         </span>
@@ -768,7 +769,7 @@ export default function Home() {
                           padding: "3px 8px",
                           borderRadius: 6,
                           border: `1px solid ${active ? T.cyan : T.border}`,
-                          background: active ? `${T.cyan}1c` : "transparent",
+                          background: active ? `${withAlpha(T.cyan, 11)}` : "transparent",
                           color: active ? T.cyan : T.textMuted,
                           fontSize: 10,
                           fontWeight: active ? 800 : 600,

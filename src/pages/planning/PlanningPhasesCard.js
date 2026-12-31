@@ -1,4 +1,5 @@
 import React from "react";
+import { withAlpha } from "../../theme";
 import { Card } from "../../components/ui";
 import { ff, pp } from "../../engine";
 
@@ -48,7 +49,7 @@ function PlanningPhasesCard({
             key={ph.id}
             style={{
               background: "rgba(255,255,255,0.02)",
-              border: `1px solid ${ph.color}35`,
+              border: `1px solid ${withAlpha(ph.color, 21)}`,
               borderRadius: 14,
               padding: 16,
               display: "flex",

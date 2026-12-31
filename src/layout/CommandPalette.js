@@ -87,7 +87,7 @@ export default function CommandPalette() {
 
   return (
     <div
-      style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "flex-start", justifyContent: "center", paddingTop: "15vh", zIndex: 5000, backdropFilter: "blur(4px)" }}
+      style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "flex-start", justifyContent: "center", paddingTop: "15vh", zIndex: 5000 }}
       onClick={() => setOpen(false)}
     >
       <div

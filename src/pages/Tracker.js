@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { withAlpha } from "../theme";
 import { useNavigate } from "react-router-dom";
 import { resolveTrackerBucket } from "../utils/trackerSync";
 import { useApp } from "../context/AppContext";
@@ -297,7 +298,7 @@ function TrackerContent({ context }) {
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
               <button type="button" aria-label="Mês anterior" onClick={() => setViewM(Math.max(1, viewM - 1))} style={{ padding: "8px 11px", background: T.bgCard, border: `1px solid ${T.border}`, color: T.textSub, borderRadius: T.radiusSm || 8, cursor: "pointer", fontSize: 11, fontWeight: 700 }}>◀</button>
-              <div className="v-num" style={{ padding: "7px 16px", background: `${T.cyan}14`, border: `1px solid ${T.cyan}50`, color: T.cyan, fontSize: 14, fontWeight: 800, borderRadius: T.radiusSm || 8, minWidth: 124, textAlign: "center" }}>
+              <div className="v-num" style={{ padding: "7px 16px", background: `${withAlpha(T.cyan, 8)}`, border: `1px solid ${withAlpha(T.cyan, 31)}`, color: T.cyan, fontSize: 14, fontWeight: 800, borderRadius: T.radiusSm || 8, minWidth: 124, textAlign: "center" }}>
                 {mLabel(viewM).toUpperCase()}
               </div>
               <button type="button" aria-label="Mês seguinte" onClick={() => setViewM(viewM + 1)} style={{ padding: "8px 11px", background: T.bgCard, border: `1px solid ${T.border}`, color: T.textSub, borderRadius: T.radiusSm || 8, cursor: "pointer", fontSize: 11, fontWeight: 700 }}>▶</button>
@@ -311,7 +312,7 @@ function TrackerContent({ context }) {
               onClick={toggleConfirm}
               style={{
                 padding: "9px 15px", borderRadius: T.radiusSm || 8, cursor: "pointer", fontSize: 11, fontWeight: 800,
-                background: isConfirmed ? `${T.green}18` : T.accent,
+                background: isConfirmed ? `${withAlpha(T.green, 9)}` : T.accent,
                 border: `1px solid ${isConfirmed ? T.green : T.accent}`,
                 color: isConfirmed ? T.green : (T.onAccent || "var(--v-on-accent)"),
               }}
@@ -339,8 +340,8 @@ function TrackerContent({ context }) {
               title="Preenche automaticamente salários, despesas e aportes deste mês a partir do CashBoard SQLite"
               style={{
                 padding: "7px 12px", borderRadius: T.radiusSm || 8, cursor: isSyncing ? "wait" : "pointer", fontSize: 11, fontWeight: 800,
-                background: pendingSync ? `${T.green}24` : `${T.green}14`,
-                border: `1px solid ${pendingSync ? T.green : `${T.green}55`}`,
+                background: pendingSync ? `${withAlpha(T.green, 14)}` : `${withAlpha(T.green, 8)}`,
+                border: `1px solid ${pendingSync ? T.green : `${withAlpha(T.green, 33)}`}`,
                 color: T.green, opacity: isSyncing ? 0.65 : 1, display: "inline-flex", alignItems: "center", gap: 6,
               }}
             >
@@ -368,7 +369,7 @@ function TrackerContent({ context }) {
               onClick={() => { setCompareMode(m => !m); setCompareSelection([]); setBatchMode(false); setBatchSelection([]); }}
               style={{
                 padding: "7px 11px", borderRadius: T.radiusSm || 8, cursor: "pointer", fontSize: 11, fontWeight: 700,
-                background: compareMode ? `${T.violet}15` : T.bgCard,
+                background: compareMode ? `${withAlpha(T.violet, 8)}` : T.bgCard,
                 border: `1px solid ${compareMode ? T.violet : T.border}`,
                 color: compareMode ? T.violet : T.textSub,
               }}
@@ -379,7 +380,7 @@ function TrackerContent({ context }) {
               onClick={() => { setBatchMode(m => !m); setBatchSelection([]); setCompareMode(false); setCompareSelection([]); }}
               style={{
                 padding: "7px 11px", borderRadius: T.radiusSm || 8, cursor: "pointer", fontSize: 11, fontWeight: 700,
-                background: batchMode ? `${T.amber}15` : T.bgCard,
+                background: batchMode ? `${withAlpha(T.amber, 8)}` : T.bgCard,
                 border: `1px solid ${batchMode ? T.amber : T.border}`,
                 color: batchMode ? T.amber : T.textSub,
               }}
@@ -392,7 +393,7 @@ function TrackerContent({ context }) {
               title="Sincroniza apenas meses em aberto (rascunho). Meses já auditados/fechados (LOCKED) nunca são alterados."
               style={{
                 padding: "7px 11px", borderRadius: T.radiusSm || 8, cursor: isSyncing ? "wait" : "pointer", fontSize: 11, fontWeight: 700,
-                background: `${T.cyan}12`, border: `1px solid ${T.cyan}45`, color: T.cyan, opacity: isSyncing ? 0.65 : 1,
+                background: `${withAlpha(T.cyan, 7)}`, border: `1px solid ${withAlpha(T.cyan, 27)}`, color: T.cyan, opacity: isSyncing ? 0.65 : 1,
               }}
             >{isSyncing ? "⏳…" : "⚡ Sincronizar Abertos"}</button>
             <button
@@ -438,18 +439,18 @@ function TrackerContent({ context }) {
         </div>
 
         {compareMode && (
-          <div style={{ fontSize: 11, color: T.violet, background: `${T.violet}10`, border: `1px solid ${T.violet}30`, borderRadius: 10, padding: "9px 14px" }}>
+          <div style={{ fontSize: 11, color: T.violet, background: `${withAlpha(T.violet, 6)}`, border: `1px solid ${withAlpha(T.violet, 19)}`, borderRadius: 10, padding: "9px 14px" }}>
             Seleciona 2 meses na linha temporal abaixo para comparar lado a lado ({compareSelection.length}/2 selecionados).
           </div>
         )}
 
         {batchMode && (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, color: T.amber, background: `${T.amber}10`, border: `1px solid ${T.amber}30`, borderRadius: 10, padding: "9px 14px" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, color: T.amber, background: `${withAlpha(T.amber, 6)}`, border: `1px solid ${withAlpha(T.amber, 19)}`, borderRadius: 10, padding: "9px 14px" }}>
             <span>Seleciona vários meses na barra abaixo ({batchSelection.length} selecionados).</span>
             {batchSelection.length > 0 && (
               <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" onClick={handleBatchConfirm} style={{ padding: "5px 12px", fontSize: 10, fontWeight: 700, background: `${T.green}15`, border: `1px solid ${T.green}40`, color: T.green, borderRadius: 6, cursor: "pointer" }}>Confirmar</button>
-                <button type="button" onClick={() => setConfirmBatchClear(true)} style={{ padding: "5px 12px", fontSize: 10, fontWeight: 700, background: `${T.rose}15`, border: `1px solid ${T.rose}40`, color: T.rose, borderRadius: 6, cursor: "pointer" }}>Limpar</button>
+                <button type="button" onClick={handleBatchConfirm} style={{ padding: "5px 12px", fontSize: 10, fontWeight: 700, background: `${withAlpha(T.green, 8)}`, border: `1px solid ${withAlpha(T.green, 25)}`, color: T.green, borderRadius: 6, cursor: "pointer" }}>Confirmar</button>
+                <button type="button" onClick={() => setConfirmBatchClear(true)} style={{ padding: "5px 12px", fontSize: 10, fontWeight: 700, background: `${withAlpha(T.rose, 8)}`, border: `1px solid ${withAlpha(T.rose, 25)}`, color: T.rose, borderRadius: 6, cursor: "pointer" }}>Limpar</button>
               </div>
             )}
           </div>
@@ -491,7 +492,7 @@ function TrackerContent({ context }) {
                   onClick={handleClick}
                   style={{
                     flex: "0 0 auto", minWidth: 88, padding: "7px 11px", borderRadius: 10,
-                    background: isBatchSelected ? `${T.amber}15` : isSelected ? `${T.violet}15` : isActive ? `${T.cyan}14` : T.bgCard,
+                    background: isBatchSelected ? `${withAlpha(T.amber, 8)}` : isSelected ? `${withAlpha(T.violet, 8)}` : isActive ? `${withAlpha(T.cyan, 8)}` : T.bgCard,
                     border: `1px solid ${isBatchSelected ? T.amber : isSelected ? T.violet : isActive ? T.cyan : hasData ? T.border : T.borderSubtle}`,
                     cursor: "pointer", textAlign: "left",
                     transition: "border-color 0.14s ease, background 0.14s ease",
@@ -522,7 +523,7 @@ function TrackerContent({ context }) {
             {/* Barra de Progresso do Fecho Guiado (3 passos simples) */}
             <Card style={{ padding: "12px 16px" }}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "8px 12px", borderRadius: 10, background: T.bgInput, border: `1px solid ${pendingSync ? `${T.amber}55` : `${T.green}45`}` }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "8px 12px", borderRadius: 10, background: T.bgInput, border: `1px solid ${pendingSync ? `${withAlpha(T.amber, 33)}` : `${withAlpha(T.green, 27)}`}` }}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 11, fontWeight: 800, color: pendingSync ? T.amber : T.green }}>
                       {pendingSync ? "1. Movimentos por sincronizar" : "1. SQLite sincronizado"}
@@ -538,7 +539,7 @@ function TrackerContent({ context }) {
                   )}
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "8px 12px", borderRadius: 10, background: T.bgInput, border: `1px solid ${audit.isBalanced ? `${T.green}45` : `${T.rose}55`}` }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "8px 12px", borderRadius: 10, background: T.bgInput, border: `1px solid ${audit.isBalanced ? `${withAlpha(T.green, 27)}` : `${withAlpha(T.rose, 33)}`}` }}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 11, fontWeight: 800, color: audit.isBalanced ? T.green : T.rose }}>
                       {audit.isBalanced ? "2. Caixa reconciliada" : "2. Rever desvio de caixa"}
@@ -549,7 +550,7 @@ function TrackerContent({ context }) {
                   </div>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "8px 12px", borderRadius: 10, background: T.bgInput, border: `1px solid ${isConfirmed ? `${T.green}55` : T.border}` }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "8px 12px", borderRadius: 10, background: T.bgInput, border: `1px solid ${isConfirmed ? `${withAlpha(T.green, 33)}` : T.border}` }}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 11, fontWeight: 800, color: isConfirmed ? T.green : T.text }}>
                       {isConfirmed ? "3. Mês fechado (LOCKED)" : "3. Fechar auditoria"}
@@ -563,8 +564,8 @@ function TrackerContent({ context }) {
                     onClick={toggleConfirm}
                     style={{
                       padding: "5px 10px", borderRadius: 7, cursor: "pointer", fontSize: 10, fontWeight: 800, flexShrink: 0,
-                      background: isConfirmed ? "transparent" : `${T.green}22`,
-                      border: `1px solid ${T.green}60`, color: T.green,
+                      background: isConfirmed ? "transparent" : `${withAlpha(T.green, 13)}`,
+                      border: `1px solid ${withAlpha(T.green, 38)}`, color: T.green,
                     }}
                   >
                     {isConfirmed ? "Reabrir" : "Fechar"}
@@ -587,7 +588,7 @@ function TrackerContent({ context }) {
                     <button
                       type="button"
                       onClick={handleDuplicarMesAnterior}
-                      style={{ background: "transparent", border: `1px solid ${T.violet}50`, color: T.violet, padding: "5px 10px", borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700 }}
+                      style={{ background: "transparent", border: `1px solid ${withAlpha(T.violet, 31)}`, color: T.violet, padding: "5px 10px", borderRadius: 6, cursor: "pointer", fontSize: 10, fontWeight: 700 }}
                     >⧉ Copiar {mLabel(viewM - 1)}</button>
                   )}
                 </div>

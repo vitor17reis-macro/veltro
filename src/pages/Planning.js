@@ -5,7 +5,7 @@ import useModalA11y from "../hooks/useModalA11y";
 import { Card, PageHeader, PageShell } from "../components/ui";
 import VeltroTabs from "../components/VeltroTabs";
 import { RegimeHistoryPanel, DecisionJournalCard } from "../components/PlanningPanels";
-import { T as THEME } from "../theme";
+import { T as THEME, withAlpha } from "../theme";
 import { ff, fmt, pp, mLabel, runPlan, idadeNoMes } from "../engine";
 import PlanningEditorModal from "./planning/PlanningEditorModal";
 import PlanningTrajectorySection from "./planning/PlanningTrajectorySection";
@@ -639,10 +639,10 @@ export default function Planning() {
   return (
     <PageShell gap={22}>
       <style>{`
-        .tab-btn { background:transparent; border:1px solid ${cSub}30; border-radius:10px; color:${cSub}; cursor:pointer; font-family:var(--v-font-ui); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; padding:9px 16px; transition:all 0.2s; }
-        .tab-btn:hover { color:${cText}; background:${cSub}15; border-color:${cSub}40; }
-        .tab-btn.on.cyan   { background:${cCyan}1f;  border-color:${cCyan}; color:${cCyan}; }
-        .tab-btn.on.purple { background:${cViolet}22; border-color:${cViolet}; color:${cViolet}; }
+        .tab-btn { background:transparent; border:1px solid ${withAlpha(cSub, 19)}; border-radius:10px; color:${cSub}; cursor:pointer; font-family:var(--v-font-ui); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; padding:9px 16px; transition:all 0.2s; }
+        .tab-btn:hover { color:${cText}; background:${withAlpha(cSub, 8)}; border-color:${withAlpha(cSub, 25)}; }
+        .tab-btn.on.cyan   { background:${withAlpha(cCyan, 12)};  border-color:${cCyan}; color:${cCyan}; }
+        .tab-btn.on.purple { background:${withAlpha(cViolet, 13)}; border-color:${cViolet}; color:${cViolet}; }
         .sec-title { font-size:12px; color:${cText}; font-weight:800; text-transform:uppercase; letter-spacing:0.09em; margin-bottom:16px; font-family:var(--v-font-ui); }
       `}</style>
 

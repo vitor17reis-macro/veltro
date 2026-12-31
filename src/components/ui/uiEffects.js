@@ -14,7 +14,16 @@ export function fireConfetti() {
   document.body.appendChild(canvas);
   const ctx = canvas.getContext("2d");
 
-  const COLORS = ["#22d3ee", "#8b5cf6", "#34d399", "#fb7185", "#fbbf24", "#f97316"];
+  const COLOR_VARS = [
+    ["--v-cyan", "rgb(34, 211, 238)"],
+    ["--v-violet", "rgb(139, 92, 246)"],
+    ["--v-emerald", "rgb(52, 211, 153)"],
+    ["--v-rose", "rgb(251, 113, 133)"],
+    ["--v-amber", "rgb(251, 191, 36)"],
+    ["--v-orange", "rgb(249, 115, 22)"],
+  ];
+  const rootStyle = typeof document !== "undefined" ? getComputedStyle(document.documentElement) : null;
+  const COLORS = COLOR_VARS.map(([v, fb]) => rootStyle?.getPropertyValue(v).trim() || fb);
   const N = 140;
   const particles = Array.from({ length: N }, () => ({
     x: canvas.width / 2 + (Math.random() - 0.5) * 200,
@@ -56,7 +65,8 @@ export function fireConfetti() {
   requestAnimationFrame(frame);
 }
 
-export function exportChartAsPng(containerEl, filename = "grafico", bgColor = "#0a0b0d") {
+export function exportChartAsPng(containerEl, filename = "grafico", bgColor = "") {
+  const resolvedBg = bgColor || (typeof document !== "undefined" ? getComputedStyle(document.documentElement).getPropertyValue("--v-bg").trim() : "") || "rgb(10, 11, 13)";
   if (!containerEl) return;
   const svgEl = containerEl.querySelector("svg");
   if (!svgEl) return;
@@ -80,7 +90,7 @@ export function exportChartAsPng(containerEl, filename = "grafico", bgColor = "#
     canvas.width = width * scale;
     canvas.height = height * scale;
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = bgColor;
+    ctx.fillStyle = resolvedBg;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.scale(scale, scale);
     ctx.drawImage(img, 0, 0, width, height);

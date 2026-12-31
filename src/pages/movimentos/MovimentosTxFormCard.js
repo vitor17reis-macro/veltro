@@ -1,4 +1,5 @@
 import VeltroDatePicker from "../../components/VeltroDatePicker";
+import { withAlpha } from "../../theme";
 import VeltroCheckbox from "../../components/VeltroCheckbox";
 import DarkDropdown from "../../components/DarkDropdown";
 import { Card } from "../../components/ui";
@@ -69,7 +70,7 @@ export default function MovimentosTxFormCard({
             style={{
               padding: "8px 4px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 700,
               border: `1px solid ${txType === k ? T[m.colorKey] : T.border}`,
-              background: txType === k ? `${T[m.colorKey]}18` : T.bgInput,
+              background: txType === k ? `${withAlpha(T[m.colorKey], 9)}` : T.bgInput,
               color: txType === k ? T[m.colorKey] : T.textSub,
             }}
           >
@@ -183,7 +184,7 @@ export default function MovimentosTxFormCard({
       )}
 
       {/* Distribuição no Tempo (Amortização) */}
-      <div style={{ background: isAmortized ? `${T.violet}12` : T.bgInput, border: `1px solid ${isAmortized ? T.violet : T.border}`, borderRadius: 10, padding: "10px 12px" }}>
+      <div style={{ background: isAmortized ? `${withAlpha(T.violet, 7)}` : T.bgInput, border: `1px solid ${isAmortized ? T.violet : T.border}`, borderRadius: 10, padding: "10px 12px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }} onClick={() => setIsAmortized(v => !v)}>
           <span style={{ fontSize: 11, fontWeight: 700, color: isAmortized ? T.violet : T.textSub }}>
             ⚡ Distribuição no Tempo (Amortização)

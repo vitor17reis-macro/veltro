@@ -1,4 +1,5 @@
 import React from "react";
+import { withAlpha } from "../../theme";
 function MovimentosDbErrorBanner({ T, dbError, onRetry, onOpenSecurity }) {
   if (!dbError) return null;
 
@@ -18,7 +19,7 @@ function MovimentosDbErrorBanner({ T, dbError, onRetry, onOpenSecurity }) {
         marginBottom: T.sp(18),
         borderRadius: 12,
         border: `1px solid ${accent}`,
-        background: `${accent}14`,
+        background: `${withAlpha(accent, 8)}`,
         outline: "none",
       }}
     >
@@ -42,7 +43,7 @@ function MovimentosDbErrorBanner({ T, dbError, onRetry, onOpenSecurity }) {
             fontSize: 12,
             fontWeight: 700,
             border: `1px solid ${accent}`,
-            background: `${accent}22`,
+            background: `${withAlpha(accent, 13)}`,
             color: accent,
           }}
         >

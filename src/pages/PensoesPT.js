@@ -1,4 +1,5 @@
 import { useMemo, useState, useCallback, useEffect, useRef } from "react";
+import { withAlpha } from "../theme";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
 import {
@@ -370,8 +371,8 @@ export default function PensoesPT() {
           style={{
             padding: "9px 14px",
             borderRadius: T.radiusSm || 8,
-            background: `${T.accent}18`,
-            border: `1px solid ${T.accent}55`,
+            background: `${withAlpha(T.accent, 9)}`,
+            border: `1px solid ${withAlpha(T.accent, 33)}`,
             color: T.accent,
             fontSize: 11,
             fontWeight: 700,
@@ -431,7 +432,7 @@ export default function PensoesPT() {
                 onClick={handleSyncCarteira}
                 style={{
                   padding: "6px 11px", borderRadius: T.radiusSm || 8,
-                  border: `1px solid ${T.cyan}66`, background: `${T.cyan}18`,
+                  border: `1px solid ${withAlpha(T.cyan, 40)}`, background: `${withAlpha(T.cyan, 9)}`,
                   color: T.cyan, fontSize: 11, fontWeight: 700, cursor: "pointer",
                 }}
               >

@@ -1,4 +1,5 @@
 import React from "react";
+import { withAlpha } from "../../theme";
 import { ff } from "../../engine";
 import { Badge } from "../../components/ui";
 import { BenchmarkChart, PLDistribution, RiskPanel, EfficientFrontierChart } from "../PortfolioCharts";
@@ -67,12 +68,12 @@ export default function PortfolioEstrategiaTab({
 
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {(!portfolioHealth.actions || portfolioHealth.actions.length === 0) ? (
-                  <div style={{ fontSize: 12, color: T.green, background: `${T.green}12`, border: `1px solid ${T.green}30`, borderRadius: 10, padding: "10px 14px" }}>
+                  <div style={{ fontSize: 12, color: T.green, background: `${withAlpha(T.green, 7)}`, border: `1px solid ${withAlpha(T.green, 19)}`, borderRadius: 10, padding: "10px 14px" }}>
                     ✓ Sem alertas estruturais críticos — concentração, câmbio e drift sob controlo.
                   </div>
                 ) : (
                   portfolioHealth.actions.map((act, idx) => (
-                    <div key={idx} style={{ background: `${T.amber}10`, border: `1px solid ${T.amber}35`, borderRadius: 10, padding: "10px 14px", fontSize: 11, color: T.textSub, lineHeight: 1.45 }}>
+                    <div key={idx} style={{ background: `${withAlpha(T.amber, 6)}`, border: `1px solid ${withAlpha(T.amber, 21)}`, borderRadius: 10, padding: "10px 14px", fontSize: 11, color: T.textSub, lineHeight: 1.45 }}>
                       • {act}
                     </div>
                   ))
@@ -103,7 +104,7 @@ export default function PortfolioEstrategiaTab({
                   }}
                   style={{
                     padding: "6px 12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em",
-                    background: editingStrategy ? `${T.rose}18` : T.bgElevated, color: editingStrategy ? T.rose : T.text,
+                    background: editingStrategy ? `${withAlpha(T.rose, 9)}` : T.bgElevated, color: editingStrategy ? T.rose : T.text,
                     border: `1px solid ${editingStrategy ? T.rose : T.border}`, borderRadius: 8, cursor: "pointer",
                   }}
                 >

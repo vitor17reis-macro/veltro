@@ -3,7 +3,7 @@ import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContai
 import { Card, Slicer } from "../../components/ui";
 import VeltroChartTooltip from "../../components/VeltroChartTooltip";
 import { getChartGridProps, getXAxisProps, getYAxisProps, getActiveDot, getCursorProps, renderAreaGradients } from "../../components/charts/chartTheme";
-import { T as THEME } from "../../theme";
+import { T as THEME, withAlpha } from "../../theme";
 import { ff, fmt } from "../../engine";
 import { fM } from "./planningHelpers";
 
@@ -112,7 +112,7 @@ export default function PlanningTrajectorySection({
           { l: "🔥 Independência FIRE (s/ Casa)", ms: plan.ms.fnc, t: ff(plan.fire_n1), c: cCyan },
           { l: "🔥 Independência FIRE (c/ Casa)", ms: plan.ms.fc, t: ff(plan.fire_n2), c: cRose },
         ].filter(Boolean).map((m, i) => (
-          <div key={i} style={{ background: "rgba(255,255,255,0.02)", borderRadius: 11, padding: "11px 14px", border: `1px solid ${m.c}25`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div key={i} style={{ background: "rgba(255,255,255,0.02)", borderRadius: 11, padding: "11px 14px", border: `1px solid ${withAlpha(m.c, 15)}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <div>
               <div style={{ fontSize: 11, fontWeight: 800, color: cText }}>{m.l}</div>
               <div style={{ fontSize: 10, color: cSub, marginTop: 2 }}>Alvo: <span className="money-blur">{m.t}</span></div>

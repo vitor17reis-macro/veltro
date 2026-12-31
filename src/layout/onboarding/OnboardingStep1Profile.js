@@ -1,4 +1,5 @@
 import { ff, pp, mLabel, MO } from "../../engine";
+import { withAlpha } from "../../theme";
 import { Slider } from "../../components/ui";
 import DarkDropdown from "../../components/DarkDropdown";
 
@@ -38,7 +39,7 @@ export default function OnboardingStep1Profile({
           <div style={{ fontSize: 11, fontWeight: 800, color: T.violet }}>🔥 Modelo Minimalista (Só Emergência + FIRE)</div>
           <div style={{ fontSize: 10, color: T.textSub, marginTop: 3 }}>1 Fase · Sem meta de carro nem casa · Foco total em liberdade financeira</div>
         </button>
-        <button onClick={() => applyPreset("veltro")} style={{ padding: 12, borderRadius: 12, background: T.bgInput, border: `1px solid ${T.green}60`, color: T.text, cursor: "pointer", textAlign: "left" }}>
+        <button onClick={() => applyPreset("veltro")} style={{ padding: 12, borderRadius: 12, background: T.bgInput, border: `1px solid ${withAlpha(T.green, 38)}`, color: T.text, cursor: "pointer", textAlign: "left" }}>
           <div style={{ fontSize: 11, fontWeight: 800, color: T.green }}>📐 Modelo Progressivo 4 Fases (Veltro)</div>
           <div style={{ fontSize: 10, color: T.textSub, marginTop: 3 }}>Fundo Maneio → Veículo → Entrada Imóvel → Acumulação S&P 500</div>
         </button>
@@ -81,7 +82,7 @@ export default function OnboardingStep1Profile({
             </div>
           </div>
 
-          <div style={{ background: `${T.cyan}10`, border: `1px solid ${T.cyan}30`, borderRadius: 10, padding: "8px 12px", fontSize: 11, color: T.text }}>
+          <div style={{ background: `${withAlpha(T.cyan, 6)}`, border: `1px solid ${withAlpha(T.cyan, 19)}`, borderRadius: 10, padding: "8px 12px", fontSize: 11, color: T.text }}>
             🎂 Idade atual: <strong style={{ color: T.cyan }}>{idadeAtualCalc} anos</strong> · Projeção até <strong>{previewPlan.final?.yr || planStartYear + 34}</strong> (aos <strong>{idadeAtualCalc + 34} anos</strong>).
           </div>
 

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { withAlpha } from "../theme";
 import VeltroTabs from "../components/VeltroTabs";
 import PeriodSelector from "../components/PeriodSelector";
 import VeltroEmptyState from "../components/VeltroEmptyState";
@@ -454,7 +455,7 @@ export default function Movimentos() {
             style={{
               padding: "10px 14px", borderRadius: 10, cursor: "pointer", fontSize: 12, fontWeight: 700,
               border: `1px solid ${isAmortizedMode ? T.violet : T.border}`,
-              background: isAmortizedMode ? `${T.violet}18` : T.bgCard,
+              background: isAmortizedMode ? `${withAlpha(T.violet, 9)}` : T.bgCard,
               color: isAmortizedMode ? T.violet : T.textSub,
             }}
           >
@@ -487,7 +488,7 @@ export default function Movimentos() {
             onClick={handleSendMonthToTracker}
             style={{
               padding: "10px 16px", borderRadius: 10, cursor: "pointer", fontSize: 12, fontWeight: 800,
-              border: `1px solid ${T.cyan}`, background: `${T.cyan}18`, color: T.cyan,
+              border: `1px solid ${T.cyan}`, background: `${withAlpha(T.cyan, 9)}`, color: T.cyan,
             }}
           >
             ⚡ Enviar {activeYm} → Auditoria Mensal
@@ -629,7 +630,7 @@ export default function Movimentos() {
                           </div>
                         )}
                         {!!tx.is_amortized && (
-                          <span style={{ marginLeft: 6, fontSize: 10, padding: "2px 6px", borderRadius: 6, background: `${T.violet}20`, color: T.violet, fontWeight: 700 }}>
+                          <span style={{ marginLeft: 6, fontSize: 10, padding: "2px 6px", borderRadius: 6, background: `${withAlpha(T.violet, 13)}`, color: T.violet, fontWeight: 700 }}>
                             Amort. {tx.total_units}{tx.unit_type === "years" ? "a" : "m"}
                           </span>
                         )}
@@ -676,7 +677,7 @@ export default function Movimentos() {
                         type="button"
               aria-label="Carregar mais movimentos"
               onClick={() => setTxLimit(l => l + 150)}
-                        style={{ padding: "7px 14px", borderRadius: 8, border: `1px solid ${T.cyan}40`, background: `${T.cyan}12`, color: T.cyan, fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+                        style={{ padding: "7px 14px", borderRadius: 8, border: `1px solid ${withAlpha(T.cyan, 25)}`, background: `${withAlpha(T.cyan, 7)}`, color: T.cyan, fontSize: 11, fontWeight: 700, cursor: "pointer" }}
                       >
                         Carregar mais (+{Math.min(150, filteredTxs.length - txLimit)} de {filteredTxs.length - txLimit} restantes)
                       </button>

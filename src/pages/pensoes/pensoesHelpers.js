@@ -1,4 +1,5 @@
 export const safeNum = (v, fb = 0) => (Number.isFinite(Number(v)) ? Number(v) : fb);
+import { withAlpha } from "../../theme";
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, safeNum(v, min)));
 
 export const IRS_HOLDING_OPTS = [
@@ -80,7 +81,7 @@ export function PillGroup({ options, active, onChange, T }) {
               padding: "6px 11px",
               borderRadius: T.radiusSm || 8,
               border: `1px solid ${on ? T.accent : T.border}`,
-              background: on ? `${T.accent}1a` : T.bgInput,
+              background: on ? `${withAlpha(T.accent, 10)}` : T.bgInput,
               color: on ? T.accent : T.textSub,
               fontSize: 11,
               fontWeight: on ? 800 : 600,

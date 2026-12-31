@@ -1,4 +1,5 @@
 import React from "react";
+import { withAlpha } from "../../theme";
 import { ff, pp, mLabel } from "../../engine";
 import { Slider } from "../../components/ui";
 
@@ -25,7 +26,7 @@ function OnboardingStep3Invest({
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
       {/* CARTÃO ETF */}
-      <div style={{ background: T.bgInput, border: `1px solid ${investEtf ? `${T.cyan}60` : T.border}`, borderRadius: 14, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ background: T.bgInput, border: `1px solid ${investEtf ? `${withAlpha(T.cyan, 38)}` : T.border}`, borderRadius: 14, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ fontSize: 11, fontWeight: 800, color: T.cyan, textTransform: "uppercase" }}>
           📈 ETF S&P 500 / Mundial
         </div>
@@ -61,7 +62,7 @@ function OnboardingStep3Invest({
       </div>
 
       {/* CARTÃO CRIPTO */}
-      <div style={{ background: T.bgInput, border: `1px solid ${investCrypto ? `${T.orange}60` : T.border}`, borderRadius: 14, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ background: T.bgInput, border: `1px solid ${investCrypto ? `${withAlpha(T.orange, 38)}` : T.border}`, borderRadius: 14, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ fontSize: 11, fontWeight: 800, color: T.orange, textTransform: "uppercase" }}>
           ₿ Criptoativos
         </div>

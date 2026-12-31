@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useApp } from "../context/AppContext";
-import { THEME_PRESETS, ACCENT_PRESETS } from "../theme";
+import { THEME_PRESETS, ACCENT_PRESETS, withAlpha } from "../theme";
 import { useToast } from "../context/ToastContext";
 import { Card, Btn, PageHeader, PageShell, Slicer } from "../components/ui";
 import VeltroTabs from "../components/VeltroTabs";
@@ -31,8 +31,8 @@ function ModalResetSistema({ onConfirm, onClose }) {
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: T.isDark ? "rgba(0,0,0,0.84)" : "rgba(15,23,42,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
-      <div {...dialogProps} aria-label="Reset do Sistema" style={{ background: T.bgCard, border: `1px solid ${T.rose}44`, borderRadius: T.radius, padding: "32px", width: "min(440px, 90vw)", outline: "none" }} onClick={e => e.stopPropagation()}>
+    <div style={{ position: "fixed", inset: 0, background: T.isDark ? "rgba(0,0,0,0.84)" : "rgba(15,23,42,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000 }} onClick={onClose}>
+      <div {...dialogProps} aria-label="Reset do Sistema" style={{ background: T.bgCard, border: `1px solid ${withAlpha(T.rose, 27)}`, borderRadius: T.radius, padding: "32px", width: "min(440px, 90vw)", outline: "none" }} onClick={e => e.stopPropagation()}>
         <div className="v-display" style={{ fontSize: 20, fontWeight: 800, color: T.text, marginBottom: 10 }}>Reset do Sistema</div>
         <div style={{ fontSize: 13, color: T.textSub, marginBottom: 20, lineHeight: 1.6 }}>
           Isto vai apagar permanentemente: posições e histórico do portfólio, dados reais mensais, metas, transferências e favoritos do mercado. Os parâmetros de planeamento (salário, crescimento, etc.) são mantidos.
@@ -60,9 +60,9 @@ function ModalResetSistema({ onConfirm, onClose }) {
             disabled={!podeConfirmar || resetting}
             style={{
               flex: 1, padding: "12px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em",
-              background: podeConfirmar ? `${T.rose}1a` : "transparent",
+              background: podeConfirmar ? `${withAlpha(T.rose, 10)}` : "transparent",
               color: podeConfirmar ? T.rose : T.textMuted,
-              border: `1px solid ${podeConfirmar ? `${T.rose}55` : T.border}`,
+              border: `1px solid ${podeConfirmar ? `${withAlpha(T.rose, 33)}` : T.border}`,
               borderRadius: 10, cursor: podeConfirmar && !resetting ? "pointer" : "not-allowed",
               opacity: resetting ? 0.5 : 1,
             }}
@@ -225,10 +225,10 @@ export default function Configuracoes() {
         };
 
         return (
-          <Card style={{ padding: 28, border: `1px solid ${T.cyan}35` }}>
+          <Card style={{ padding: 28, border: `1px solid ${withAlpha(T.cyan, 21)}` }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                <div className="font-syne" style={{ width: 52, height: 52, borderRadius: 14, background: `${T.cyan}20`, border: `1px solid ${T.cyan}50`, color: T.cyan, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 900 }}>
+                <div className="font-syne" style={{ width: 52, height: 52, borderRadius: 14, background: `${withAlpha(T.cyan, 13)}`, border: `1px solid ${withAlpha(T.cyan, 31)}`, color: T.cyan, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, fontWeight: 900 }}>
                   {initials}
                 </div>
                 <div>
@@ -250,7 +250,7 @@ export default function Configuracoes() {
             </div>
 
             {editPerfil && (
-              <div style={{ marginTop: 18, padding: 16, borderRadius: 12, background: T.bgInput, border: `1px solid ${T.cyan}40`, display: "grid", gridTemplateColumns: "minmax(180px, 2fr) minmax(100px, 1fr) minmax(130px, 1fr) auto", gap: 12, alignItems: "end" }}>
+              <div style={{ marginTop: 18, padding: 16, borderRadius: 12, background: T.bgInput, border: `1px solid ${withAlpha(T.cyan, 25)}`, display: "grid", gridTemplateColumns: "minmax(180px, 2fr) minmax(100px, 1fr) minmax(130px, 1fr) auto", gap: 12, alignItems: "end" }}>
                 <div>
                   <label style={{ display: "block", fontSize: 10, fontWeight: 700, color: T.textSub, textTransform: "uppercase", marginBottom: 6 }}>Nome</label>
                   <input
@@ -380,7 +380,7 @@ export default function Configuracoes() {
                     borderRadius: "50%",
                     background: col,
                     border: isSel ? `2px solid ${T.text}` : "2px solid transparent",
-                    boxShadow: isSel ? `0 0 10px ${col}90` : "none",
+                    boxShadow: isSel ? `0 0 10px ${withAlpha(col, 56)}` : "none",
                     cursor: "pointer",
                     transition: "transform 0.14s ease",
                     transform: isSel ? "scale(1.1)" : "scale(1)",
@@ -560,7 +560,7 @@ export default function Configuracoes() {
           ].map((item, idx) => (
             <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 12px", borderRadius: 10, border: `1px solid ${T.border}`, background: T.bgInput }}>
               <span style={{ fontSize: 11, color: T.textMuted }}>{item.d}</span>
-              <kbd style={{ fontSize: 10, fontWeight: 800, color: T.cyan, background: `${T.cyan}15`, border: `1px solid ${T.cyan}40`, borderRadius: 6, padding: "3px 8px" }}>{item.k}</kbd>
+              <kbd style={{ fontSize: 10, fontWeight: 800, color: T.cyan, background: `${withAlpha(T.cyan, 8)}`, border: `1px solid ${withAlpha(T.cyan, 25)}`, borderRadius: 6, padding: "3px 8px" }}>{item.k}</kbd>
             </div>
           ))}
         </div>

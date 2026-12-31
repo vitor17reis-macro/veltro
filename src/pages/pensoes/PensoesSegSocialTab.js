@@ -1,4 +1,5 @@
 import React from "react";
+import { withAlpha } from "../../theme";
 import {
   Card, KpiCard, Slider, TableHeader, TableRow,
 } from "../../components/ui";
@@ -70,8 +71,8 @@ function PensoesSegSocialTab({
               style={{
                 padding: "6px 11px",
                 borderRadius: T.radiusSm || 8,
-                background: `${T.cyan}14`,
-                border: `1px solid ${T.cyan}45`,
+                background: `${withAlpha(T.cyan, 8)}`,
+                border: `1px solid ${withAlpha(T.cyan, 27)}`,
                 color: T.cyan,
                 fontSize: 11,
                 fontWeight: 700,
@@ -85,12 +86,12 @@ function PensoesSegSocialTab({
       </Card>
 
       {!simSS?.elegivelNaIdade && idadeReforma < simSS?.idadePessoal && (
-        <div style={{ padding: "10px 14px", borderRadius: 10, background: `${T.amber}16`, border: `1px solid ${T.amber}45`, fontSize: 11, color: T.textSub, lineHeight: 1.5 }}>
+        <div style={{ padding: "10px 14px", borderRadius: 10, background: `${withAlpha(T.amber, 9)}`, border: `1px solid ${withAlpha(T.amber, 27)}`, fontSize: 11, color: T.textSub, lineHeight: 1.5 }}>
           <strong style={{ color: T.amber }}>Atenção legal (DL 187/2007):</strong> Com início de descontos aos {idadeInicio} anos, terás {simSS?.carreira?.anosAos60 ?? 0} anos de carreira aos 60 anos. A reforma antecipada por flexibilização exige <strong>≥ 40 anos de descontos aos 60 anos</strong> (e nesse caso está isenta do Fator de Sustentabilidade). O valor abaixo é ilustrativo com FS aplicado.
         </div>
       )}
       {simSS?.elegivelFlexibilizacao && idadeReforma < simSS?.idadePessoal && (
-        <div style={{ padding: "10px 14px", borderRadius: 10, background: `${T.green}14`, border: `1px solid ${T.green}45`, fontSize: 11, color: T.textSub, lineHeight: 1.5 }}>
+        <div style={{ padding: "10px 14px", borderRadius: 10, background: `${withAlpha(T.green, 8)}`, border: `1px solid ${withAlpha(T.green, 27)}`, fontSize: 11, color: T.textSub, lineHeight: 1.5 }}>
           <strong style={{ color: T.green }}>Regime de Flexibilização ativo:</strong> Com ≥ 40 anos de carreira aos 60 anos, ficas <strong>isento do Fator de Sustentabilidade</strong> (aplica-se apenas 0,5%/mês face à idade pessoal de {simSS.idadePessoal.toFixed(1)} anos).
         </div>
       )}

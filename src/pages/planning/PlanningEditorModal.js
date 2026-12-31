@@ -2,7 +2,7 @@ import React from "react";
 import { Card, Slider, InfoTip } from "../../components/ui";
 import VeltroTabs from "../../components/VeltroTabs";
 import DarkDropdown from "../../components/DarkDropdown";
-import { T as THEME } from "../../theme";
+import { T as THEME, withAlpha } from "../../theme";
 import { ff, fmt, pp, MO, mLabel } from "../../engine";
 
 export default function PlanningEditorModal({
@@ -125,9 +125,9 @@ export default function PlanningEditorModal({
   usarAno2026,
 }) {
   return (
-  <div style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", backdropFilter: "blur(6px)", zIndex: 3000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }} onClick={() => setShowSliders(false)}>
+  <div className="veltro-modal-backdrop" style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", zIndex: 3000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }} onClick={() => setShowSliders(false)}>
   <div {...slidersDialogProps} style={{ width: "min(1040px, 95vw)", maxHeight: "88vh", display: "flex", flexDirection: "column" }} onClick={e => e.stopPropagation()}>
-  <Card style={{ padding: 24, border: `1px solid ${cCyan}50`, width: "100%", maxHeight: "88vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
+  <Card style={{ padding: 24, border: `1px solid ${withAlpha(cCyan, 31)}`, width: "100%", maxHeight: "88vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 14, paddingBottom: 12, borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
       <div>
         <div className="sec-title" style={{ color: cCyan, marginBottom: 4 }}>⚙️ Editor do Plano & Regras</div>
@@ -316,7 +316,7 @@ export default function PlanningEditorModal({
 
     {/* OBJETIVOS EXTRA ILIMITADOS NO CONSTRUTOR */}
     {editorTab === "metas" && (
-    <div style={{ background: "rgba(255,255,255,0.02)", border: `1px dashed ${cCyan}40`, borderRadius: 12, padding: 14, marginBottom: 18 }}>
+    <div style={{ background: "rgba(255,255,255,0.02)", border: `1px dashed ${withAlpha(cCyan, 25)}`, borderRadius: 12, padding: 14, marginBottom: 18 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <div style={{ fontSize: 10, fontWeight: 800, color: cCyan, textTransform: "uppercase" }}>
           ➕ Objetivos Extra Personalizados ({extraGoals.length}) — Além dos 3 Principais
@@ -452,14 +452,14 @@ export default function PlanningEditorModal({
       const renderAlert = (total) => {
         if (total > 1.0001) {
           return (
-            <div style={{ marginTop: 8, fontSize: 10, fontWeight: 700, color: cRose, background: `${cRose}18`, border: `1px solid ${cRose}50`, borderRadius: 7, padding: "6px 9px" }}>
+            <div style={{ marginTop: 8, fontSize: 10, fontWeight: 700, color: cRose, background: `${withAlpha(cRose, 9)}`, border: `1px solid ${withAlpha(cRose, 31)}`, borderRadius: 7, padding: "6px 9px" }}>
               🚨 Alocação &gt; 100%: excede {pp(total - 1)} ({ff(sal * (total - 1))}/mês).
             </div>
           );
         }
         if (total > saveCapPct + 0.0001) {
           return (
-            <div style={{ marginTop: 8, fontSize: 10, fontWeight: 700, color: cYellow, background: `${cYellow}18`, border: `1px solid ${cYellow}50`, borderRadius: 7, padding: "6px 9px" }}>
+            <div style={{ marginTop: 8, fontSize: 10, fontWeight: 700, color: cYellow, background: `${withAlpha(cYellow, 9)}`, border: `1px solid ${withAlpha(cYellow, 31)}`, borderRadius: 7, padding: "6px 9px" }}>
               ⚠️ Excede poupança disponível ({pp(saveCapPct)}) em {pp(total - saveCapPct)} ({ff(sal * (total - saveCapPct))}/mês).
             </div>
           );
@@ -525,21 +525,21 @@ export default function PlanningEditorModal({
             ))}
           </div>
 
-          <div style={{ background: "rgba(0,245,212,0.04)", border: `1px solid ${cCyan}35`, borderRadius: 10, padding: "12px 14px", marginBottom: 14 }}>
+          <div style={{ background: "rgba(0,245,212,0.04)", border: `1px solid ${withAlpha(cCyan, 21)}`, borderRadius: 10, padding: "12px 14px", marginBottom: 14 }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: cCyan, marginBottom: 4 }}>{phaseInfo.title}</div>
             <div style={{ fontSize: 11, color: cText, marginBottom: 3 }}><strong>Quando termina:</strong> {phaseInfo.when}</div>
             <div style={{ fontSize: 11, color: cSub, lineHeight: 1.45 }}><strong>Porquê / Regra:</strong> {phaseInfo.why}</div>
           </div>
 
           {activePhaseEdit === 0 && (
-            <div style={{ background: "rgba(255,255,255,0.02)", padding: 14, borderRadius: 10, border: `1px solid ${cYellow}40` }}>
+            <div style={{ background: "rgba(255,255,255,0.02)", padding: 14, borderRadius: 10, border: `1px solid ${withAlpha(cYellow, 25)}` }}>
               <Slider label="Alocação FM no Ano 2026 (%)" value={fm_26} min={0.00} max={0.60} step={0.05} onChange={setFm26} fmtFn={pp} color={cYellow} />
               <Slider label="Subsídios Férias/Natal → FM % (a partir de 2027)" value={fm_sub} min={0.00} max={1.00} step={0.05} onChange={setFmSub} fmtFn={pp} color={cCyan} />
             </div>
           )}
 
           <div style={{ display: activePhaseEdit === 0 ? "none" : "grid", gridTemplateColumns: "1fr", gap: 16 }}>
-          <div style={{ display: activePhaseEdit === 1 ? "block" : "none", background: "rgba(0,245,212,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${s1 > 1.0001 ? cRose : s1 > saveCapPct + 0.0001 ? cYellow : cCyan}40` }}>
+          <div style={{ display: activePhaseEdit === 1 ? "block" : "none", background: "rgba(0,245,212,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${withAlpha(s1 > 1.0001 ? cRose : s1 > saveCapPct + 0.0001 ? cYellow : cCyan, 25)}` }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
               <span style={{ fontSize: 10, fontWeight: 800, color: cCyan }}>FASE 1 · Construção Base</span>
               <span style={{ fontSize: 10, fontWeight: 800, color: s1 > 1.0001 ? cRose : s1 > saveCapPct + 0.0001 ? cYellow : cText }}>Soma: {pp(s1)}</span>
@@ -551,7 +551,7 @@ export default function PlanningEditorModal({
             <Slider label="📈 ETF S&P 500 %" value={sp_pct} min={0.00} max={0.60} step={0.01} onChange={setSpPct} fmtFn={pp} color={cOrange} />
             {renderAlert(s1)}
           </div>
-          <div style={{ display: activePhaseEdit === 2 ? "block" : "none", background: "rgba(0,245,212,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${s2 > 1.0001 ? cRose : s2 > saveCapPct + 0.0001 ? cYellow : cCyan}40` }}>
+          <div style={{ display: activePhaseEdit === 2 ? "block" : "none", background: "rgba(0,245,212,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${withAlpha(s2 > 1.0001 ? cRose : s2 > saveCapPct + 0.0001 ? cYellow : cCyan, 25)}` }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
               <span style={{ fontSize: 10, fontWeight: 800, color: cCyan }}>FASE 2 · Transição FM</span>
               <span style={{ fontSize: 10, fontWeight: 800, color: s2 > 1.0001 ? cRose : s2 > saveCapPct + 0.0001 ? cYellow : cText }}>Soma: {pp(s2)}</span>
@@ -563,7 +563,7 @@ export default function PlanningEditorModal({
             <Slider label="📈 ETF S&P 500 %" value={sp_pct} min={0.00} max={0.60} step={0.01} onChange={setSpPct} fmtFn={pp} color={cOrange} />
             {renderAlert(s2)}
           </div>
-          <div style={{ display: activePhaseEdit === 3 ? "block" : "none", background: "rgba(251,146,60,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${s3 > 1.0001 ? cRose : s3 > saveCapPct + 0.0001 ? cYellow : cOrange}40` }}>
+          <div style={{ display: activePhaseEdit === 3 ? "block" : "none", background: "rgba(251,146,60,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${withAlpha(s3 > 1.0001 ? cRose : s3 > saveCapPct + 0.0001 ? cYellow : cOrange, 25)}` }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
               <span style={{ fontSize: 10, fontWeight: 800, color: cOrange }}>FASE 3 · Foco Carro & Casa</span>
               <span style={{ fontSize: 10, fontWeight: 800, color: s3 > 1.0001 ? cRose : s3 > saveCapPct + 0.0001 ? cYellow : cText }}>Soma: {pp(s3)}</span>
@@ -576,7 +576,7 @@ export default function PlanningEditorModal({
             <Slider label="Subsídio → Casa %" value={casa_sub_f3} min={0.00} max={1.00} step={0.05} onChange={setCasaSubF3} fmtFn={pp} color={cOrange} />
             {renderAlert(s3)}
           </div>
-          <div style={{ display: activePhaseEdit === 4 ? "block" : "none", background: "rgba(244,63,94,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${s4 > 1.0001 ? cRose : s4 > saveCapPct + 0.0001 ? cYellow : cRose}40` }}>
+          <div style={{ display: activePhaseEdit === 4 ? "block" : "none", background: "rgba(244,63,94,0.04)", padding: 14, borderRadius: 10, border: `1px solid ${withAlpha(s4 > 1.0001 ? cRose : s4 > saveCapPct + 0.0001 ? cYellow : cRose, 25)}` }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
               <span style={{ fontSize: 10, fontWeight: 800, color: cRose }}>FASE 4 · Entrada Imóvel</span>
               <span style={{ fontSize: 10, fontWeight: 800, color: s4 > 1.0001 ? cRose : s4 > saveCapPct + 0.0001 ? cYellow : cText }}>Soma: {pp(s4)}</span>

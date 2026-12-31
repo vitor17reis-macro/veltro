@@ -392,7 +392,7 @@ export default function OnboardingTour() {
     <div className="veltro-modal-backdrop" style={{
       position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)",
       display: "flex", alignItems: "center", justifyContent: "center",
-      zIndex: 5500, backdropFilter: "blur(8px)", padding: 20,
+      zIndex: 5500, padding: 20,
     }}>
       <div role="dialog" aria-modal="true" aria-label="Criador de Plano Personalizado" className="veltro-modal-panel" style={{
         background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: T.radiusLg || 24,

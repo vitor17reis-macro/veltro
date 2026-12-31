@@ -1,4 +1,5 @@
 import React, { useState, useRef } from "react";
+import { withAlpha } from "../theme";
 import { EmptyState, VeltroModal } from "../components/ui";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
@@ -62,7 +63,7 @@ export function ModalConfirmar({ ativo, onConfirm, onClose }) {
       </div>
       <div style={{ display: "flex", gap: 10 }}>
         <button type="button" onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: T.textSub, border: `1px solid ${T.border}`, borderRadius: T.radiusSm || 10, cursor: "pointer" }}>Cancelar</button>
-        <button type="button" onClick={onConfirm} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: `${T.rose}18`, color: T.rose, border: `1px solid ${T.rose}45`, borderRadius: T.radiusSm || 10, cursor: "pointer" }}>Remover</button>
+        <button type="button" onClick={onConfirm} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: `${withAlpha(T.rose, 9)}`, color: T.rose, border: `1px solid ${withAlpha(T.rose, 27)}`, borderRadius: T.radiusSm || 10, cursor: "pointer" }}>Remover</button>
       </div>
     </VeltroModal>
   );
@@ -225,7 +226,7 @@ export function ModalForm({ ativo, prefil, onSave, onClose }) {
             </div>
           </div>
         )}
-        {erro && <div role="alert" style={{ marginTop: 16, padding: "10px 16px", background: `${T.rose}14`, border: `1px solid ${T.rose}40`, borderRadius: T.radiusSm || 8, fontSize: 11, color: T.rose }}>{erro}</div>}
+        {erro && <div role="alert" style={{ marginTop: 16, padding: "10px 16px", background: `${withAlpha(T.rose, 8)}`, border: `1px solid ${withAlpha(T.rose, 25)}`, borderRadius: T.radiusSm || 8, fontSize: 11, color: T.rose }}>{erro}</div>}
         <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
           <button type="button" onClick={onClose} style={{ flex: 1, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: T.textSub, border: `1px solid ${T.border}`, borderRadius: T.radiusSm || 10, cursor: "pointer" }}>Cancelar</button>
           <button type="button" onClick={handleSave} disabled={saving} style={{ flex: 2, padding: "12px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: saving ? T.bgElevated : T.text, color: saving ? T.textMuted : T.bg, border: "none", borderRadius: T.radiusSm || 10, cursor: saving ? "default" : "pointer" }}>
@@ -528,7 +529,7 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
 
           <button type="button" onClick={handleAdd} style={{ padding: "11px", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", background: T.text, color: T.bg, border: "none", borderRadius: T.radiusSm || 8, cursor: "pointer" }}>+ Adicionar Transação</button>
         </div>
-        {erro && <div role="alert" style={{ marginBottom: 16, padding: "10px 16px", background: `${T.rose}14`, border: `1px solid ${T.rose}40`, borderRadius: T.radiusSm || 8, fontSize: 11, color: T.rose }}>{erro}</div>}
+        {erro && <div role="alert" style={{ marginBottom: 16, padding: "10px 16px", background: `${withAlpha(T.rose, 8)}`, border: `1px solid ${withAlpha(T.rose, 25)}`, borderRadius: T.radiusSm || 8, fontSize: 11, color: T.rose }}>{erro}</div>}
 
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 24 }}>
           {ordenadas.length === 0 && (
@@ -547,7 +548,7 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
               return (
                 <div key={tx.id} style={{ padding: "12px 14px", background: T.bgElevated, border: `1px solid ${T.borderHover || T.border}`, borderRadius: T.radiusSm || 8, display: "flex", flexDirection: "column", gap: 10 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontSize: 10, fontWeight: 700, color: cor, background: `${cor}15`, border: `1px solid ${cor}30`, borderRadius: 3, padding: "2px 6px", textTransform: "uppercase" }}>{tx.tipo}</span>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: cor, background: `${withAlpha(cor, 8)}`, border: `1px solid ${withAlpha(cor, 19)}`, borderRadius: 3, padding: "2px 6px", textTransform: "uppercase" }}>{tx.tipo}</span>
                     <div style={{ display: "flex", gap: 6 }}>
                       <button
                         onClick={() => {
@@ -646,7 +647,7 @@ export function ModalTransacoes({ ativo, outrosAtivos = [], onSave, onClose, ini
             return (
               <div key={tx.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, gap: 10 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", minWidth: 0 }}>
-                  <span style={{ fontSize: 10, fontWeight: 700, color: cor, background: `${cor}15`, border: `1px solid ${cor}30`, borderRadius: 3, padding: "2px 6px", textTransform: "uppercase", flexShrink: 0 }}>{tx.tipo}</span>
+                  <span style={{ fontSize: 10, fontWeight: 700, color: cor, background: `${withAlpha(cor, 8)}`, border: `1px solid ${withAlpha(cor, 19)}`, borderRadius: 3, padding: "2px 6px", textTransform: "uppercase", flexShrink: 0 }}>{tx.tipo}</span>
                   <span style={{ fontSize: 11, color: T.textSub, flexShrink: 0 }}>{fData(tx.data)}</span>
                   <span className="v-num money-blur" style={{ fontSize: 12, fontWeight: 700, color: T.text, flexShrink: 0 }}>{tx.quantidade} × €{Number(tx.preco).toLocaleString("pt-PT", { maximumFractionDigits: 4 })}</span>
                   <span className="v-num money-blur" style={{ fontSize: 11, color: T.textSub, flexShrink: 0 }}>(€{totalEur.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})</span>

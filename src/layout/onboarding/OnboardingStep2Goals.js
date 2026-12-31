@@ -1,4 +1,5 @@
 import { ff, fmt, pp } from "../../engine";
+import { withAlpha } from "../../theme";
 import { Slider } from "../../components/ui";
 import { GOAL_TEMPLATES } from "./onboardingConstants";
 
@@ -45,7 +46,7 @@ export default function OnboardingStep2Goals({
               <button
                 key={i}
                 onClick={() => handleAddNextInactiveSlot(tpl)}
-                style={{ background: `${T.cyan}14`, border: `1px solid ${T.cyan}50`, color: T.cyan, borderRadius: 8, padding: "5px 10px", fontSize: 10, fontWeight: 700, cursor: "pointer" }}
+                style={{ background: `${withAlpha(T.cyan, 8)}`, border: `1px solid ${withAlpha(T.cyan, 31)}`, color: T.cyan, borderRadius: 8, padding: "5px 10px", fontSize: 10, fontWeight: 700, cursor: "pointer" }}
               >
                 + {tpl.icon} {tpl.nome}
               </button>
@@ -130,11 +131,11 @@ export default function OnboardingStep2Goals({
               <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
                 <button
                   onClick={() => { setGoalLabels(p => ({ ...p, cas: { ...p.cas, modoDireto: false } })); if (casa_v < 50000) { setCasaV(300000); setCasaObjPct(0.13); } }}
-                  style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: !goalLabels.cas.modoDireto ? `${T.green}20` : T.bgCard, border: `1px solid ${!goalLabels.cas.modoDireto ? T.green : T.border}`, color: !goalLabels.cas.modoDireto ? T.green : T.textSub }}
+                  style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: !goalLabels.cas.modoDireto ? `${withAlpha(T.green, 13)}` : T.bgCard, border: `1px solid ${!goalLabels.cas.modoDireto ? T.green : T.border}`, color: !goalLabels.cas.modoDireto ? T.green : T.textSub }}
                 >% de Imóvel</button>
                 <button
                   onClick={() => { setGoalLabels(p => ({ ...p, cas: { ...p.cas, modoDireto: true } })); if (casa_v > 100000) setCasaV(15000); setCasaObjPct(1); }}
-                  style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: goalLabels.cas.modoDireto ? `${T.green}20` : T.bgCard, border: `1px solid ${goalLabels.cas.modoDireto ? T.green : T.border}`, color: goalLabels.cas.modoDireto ? T.green : T.textSub }}
+                  style={{ flex: 1, padding: "4px 6px", fontSize: 10, fontWeight: 700, borderRadius: 6, cursor: "pointer", background: goalLabels.cas.modoDireto ? `${withAlpha(T.green, 13)}` : T.bgCard, border: `1px solid ${goalLabels.cas.modoDireto ? T.green : T.border}`, color: goalLabels.cas.modoDireto ? T.green : T.textSub }}
                 >Valor Direto (€)</button>
               </div>
               {goalLabels.cas.modoDireto ? (
@@ -153,7 +154,7 @@ export default function OnboardingStep2Goals({
       </div>
 
       {/* OBJETIVOS EXTRA ILIMITADOS (4º, 5º, 6º...) */}
-      <div style={{ background: T.bgInput, border: `1px dashed ${T.cyan}50`, borderRadius: 14, padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ background: T.bgInput, border: `1px dashed ${withAlpha(T.cyan, 31)}`, borderRadius: 14, padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <div>
             <div style={{ fontSize: 11, fontWeight: 800, color: T.cyan }}>

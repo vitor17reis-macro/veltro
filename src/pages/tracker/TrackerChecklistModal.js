@@ -1,4 +1,5 @@
 import React from "react";
+import { withAlpha } from "../../theme";
 import { ff, mLabel } from "../../engine";
 
 function TrackerChecklistModal({
@@ -14,7 +15,7 @@ function TrackerChecklistModal({
   onToggleConfirm,
 }) {
   return (
-    <div style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
+    <div className="veltro-modal-backdrop" style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000 }} onClick={onClose}>
       <div {...dialogProps} aria-label={`Checklist de Fim de Mês (${mLabel(viewM)})`} style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 18, padding: 24, width: "min(480px, 92vw)", outline: "none" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <div>
@@ -47,7 +48,7 @@ function TrackerChecklistModal({
               <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>3. Bloquear mês (LOCKED)</div>
               <div style={{ fontSize: 11, color: T.textMuted }}>{isConfirmed ? "Este mês já está fechado e protegido" : "Protege os valores reais contra alterações"}</div>
             </div>
-            <button type="button" aria-label={isConfirmed ? "Reabrir auditoria do mês" : "Fechar e bloquear auditoria do mês"} onClick={onToggleConfirm} style={{ background: isConfirmed ? `${T.green}22` : T.green, color: isConfirmed ? T.green : (T.isDark ? T.bg : T.bgCard), border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
+            <button type="button" aria-label={isConfirmed ? "Reabrir auditoria do mês" : "Fechar e bloquear auditoria do mês"} onClick={onToggleConfirm} style={{ background: isConfirmed ? `${withAlpha(T.green, 13)}` : T.green, color: isConfirmed ? T.green : (T.isDark ? T.bg : T.bgCard), border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
               {isConfirmed ? "Reabrir" : "🔒 Fechar Mês"}
             </button>
           </div>
