@@ -201,7 +201,13 @@ function guardarDados(dados) {
     anterior = lerDados();
   } catch (e) { if (e?.code !== 'ENOENT') console.warn('[Dados] Falha ao ler estado anterior:', e.message); }
 
-  if (!dados._allowEmptyPortfolio && anterior && typeof anterior === 'object') {
+  const allowEmptyPortfolio = Boolean(dados._allowEmptyPortfolio);
+  if (Object.prototype.hasOwnProperty.call(dados, '_allowEmptyPortfolio')) {
+    dados = { ...dados };
+    delete dados._allowEmptyPortfolio;
+  }
+
+  if (!allowEmptyPortfolio && anterior && typeof anterior === 'object') {
     if ((!Array.isArray(dados.portfolio_posicoes) || dados.portfolio_posicoes.length === 0) && Array.isArray(anterior.portfolio_posicoes) && anterior.portfolio_posicoes.length > 0) {
       dados = { ...dados, portfolio_posicoes: anterior.portfolio_posicoes };
     }

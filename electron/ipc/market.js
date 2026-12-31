@@ -302,7 +302,8 @@ function recortarPorTempo(data, cfg) {
 async function fetchYahooHistoryRaw(ticker, range, interval = '1d') {
   try {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?interval=${interval}&range=${range}`;
-    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }, 8000);
+    if (!res.ok) return null;
     const json = await res.json();
     const result = json?.chart?.result?.[0];
     if (!result) return null;
@@ -384,7 +385,8 @@ async function fetchBinanceHistory(symbol, cfg) {
   const limit = Math.min(cfg.binanceLimit || 90, 1000);
   try {
     const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}USDT&interval=${interval}&limit=${limit}`;
-    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }, 8000);
+    if (!res.ok) return null;
     const json = await res.json();
     if (!Array.isArray(json) || json.length === 0) return null;
     // Cada kline: [openTime, open, high, low, close, volume, closeTime, ...]
@@ -420,7 +422,8 @@ async function fetchBinanceHistory(symbol, cfg) {
 async function fetchCoinGeckoHistory(geckoId, currency = 'eur', days = 90) {
   try {
     const url = `https://api.coingecko.com/api/v3/coins/${geckoId}/market_chart?vs_currency=${currency}&days=${days}&interval=daily`;
-    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }, 8000);
+    if (!res.ok) return null;
     const json = await res.json();
     const prices = json?.prices || [];
     return prices.map(([t, price]) => ({ date: new Date(t).toISOString().slice(0, 10), price }));
@@ -545,7 +548,8 @@ async function fetchPriceHistory(ticker, range = '3mo', nome = null) {
 async function fetchInflationData() {
   try {
     const url = 'https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_aind?format=JSON&geo=PT&coicop=CP00&unit=RCH_A_AVG&sinceTimePeriod=2000';
-    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+    const res = await fetchWithTimeout(url, { headers: { 'User-Agent': 'Mozilla/5.0' } }, 10000);
+    if (!res.ok) return null;
     const json = await res.json();
     const timeIndex = json?.dimension?.time?.category?.index || {};
     const values = json?.value || {};

@@ -425,7 +425,7 @@ export default function Relatorio() {
                 <tr style={{ background: "#f8fafc" }}>
                   <td style={{ ...td, fontWeight: 700 }}>Coast FIRE (meta hoje)</td>
                   <td style={tdNum}>
-                    {ff(reformaFireResumo.coast.coastTargetNow ?? 0)} · {reformaFireResumo.coast.isCoast ? "✓ Atingido" : `Falta ${ff(Math.max(0, (reformaFireResumo.coast.coastTargetNow ?? 0) - nw))}`}
+                    <span className="money-blur">{ff(reformaFireResumo.coast.coastTargetNow ?? 0)}</span> · {reformaFireResumo.coast.isCoast ? "✓ Atingido" : <>Falta <span className="money-blur">{ff(Math.max(0, (reformaFireResumo.coast.coastTargetNow ?? 0) - nw))}</span></>}
                   </td>
                 </tr>
               )}

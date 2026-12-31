@@ -47,7 +47,7 @@ test("simularPensaoPortugal calcula antecipacao com FS, Ageing Report e esforco 
   const normal = simularPensaoPortugal({
     idadeAtual: 30,
     idadeInicioDescontos: 23,
-    idadeReforma: PT_PENSION_CONSTANTS.IDADE_NORMAL_2027_ANOS,
+    idadeReforma: PT_PENSION_CONSTANTS.IDADE_NORMAL_2028_ANOS,
     salarioBrutoMensal: 2000,
     aplicarFatorSustentabilidade: true,
     cenarioAgeingReport: false,
@@ -64,13 +64,13 @@ test("simularPensaoPortugal calcula antecipacao com FS, Ageing Report e esforco 
     aplicarFatorSustentabilidade: true,
     cenarioAgeingReport: false,
   });
-  assert.equal(antecipada.fsAplicado, PT_PENSION_CONSTANTS.FS_2026);
+  assert.equal(antecipada.fsAplicado, PT_PENSION_CONSTANTS.FS_2027);
   assert.ok(antecipada.pensaoLegalBruta14 < normal.pensaoLegalBruta14);
 
   const ageing = simularPensaoPortugal({
     idadeAtual: 30,
     idadeInicioDescontos: 23,
-    idadeReforma: PT_PENSION_CONSTANTS.IDADE_NORMAL_2027_ANOS,
+    idadeReforma: PT_PENSION_CONSTANTS.IDADE_NORMAL_2028_ANOS,
     salarioBrutoMensal: 2000,
     cenarioAgeingReport: true,
   });

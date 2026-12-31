@@ -156,17 +156,21 @@ export default function Configuracoes() {
 
   const handleResetSistema = async () => {
     try {
-      const dados = await window.electronAPI.loadData();
+      const dados = (await window.electronAPI.loadData()) || {};
       const limpos = { ...dados };
       for (const campo of CAMPOS_OPERACIONAIS) {
         delete limpos[campo];
       }
-      await window.electronAPI.saveData(limpos);
+      const res = await window.electronAPI.saveData({ ...limpos, _allowEmptyPortfolio: true });
+      if (res && res.ok === false) {
+        throw new Error(res.error || "Não foi possível guardar o reset do sistema.");
+      }
+      await appCtx?.reloadAppData?.();
       setModalReset(false);
       showToast("✓ Sistema resetado", "info");
     } catch (e) {
       console.error("Erro ao resetar sistema:", e);
-      showToast("Erro ao resetar sistema", "error");
+      showToast(e?.message || "Erro ao resetar sistema", "error");
     }
   };
 

@@ -1,6 +1,6 @@
-# HANDOFF — Veltro Pro (`v2.3.1`)
+# HANDOFF — Veltro Pro (`v2.3.2`)
 
-Última atualização: 2026-12-31 · Baseline estável **`v2.3.1`** (branch `main`, macOS *local-first*).
+Última atualização: 2026-12-31 · Baseline estável **`v2.3.2`** (branch `main`, macOS *local-first*).
 
 ## 1. Objetivo & Arquitetura Atual
 Aplicação desktop **macOS** *local-first* de gestão financeira pessoal, portfólio, planeamento FIRE e fiscalidade portuguesa (`pt-PT`).
@@ -14,17 +14,17 @@ Aplicação desktop **macOS** *local-first* de gestão financeira pessoal, portf
 ## 2. Invariantes Inegociáveis
 - **Zero novos pacotes npm desnecessários**, **zero serviços cloud pagos**, **zero dados pessoais** em Git, logs ou testes (`os.tmpdir()` apenas).
 - **`src/pages/Portfolio.js` (aba `Transações`):** congelado e 100% intocado.
-- **Navegação & Privacidade:** `<VeltroTabs>` imediatamente abaixo de `<PageHeader>` em todas as páginas com sub-abas; `.money-blur` em todos os valores monetários sensíveis.
-- **Segurança Electron:** `CSP script-src 'self'` (`index.html`), `0` `sendSync`, `14/14` IPCs `cashboard-*` protegidos por `assertTrustedSender` + gate de unlock, rate-limit/lockout persistido (`.veltro-lockout.json`, 5 tentativas → 30s) alinhado em `security-verify-pin`, `security-reconcile-encryption` e `backups-restore-sqlite`, escrita atómica `0o600` com cleanup `.tmp`.
-- **Qualidade & Regressão (baseline `v2.3.1`):**
+- **Navegação & Privacidade:** `<VeltroTabs>` imediatamente abaixo de `<PageHeader>` em todas as páginas com sub-abas; `.money-blur` em todos os valores monetários sensíveis (incl. `Coast FIRE (meta hoje)` em `Relatorio.js`).
+- **Segurança Electron:** `CSP script-src 'self'` (`index.html`), `0` `sendSync`, `14/14` IPCs `cashboard-*` protegidos por `assertTrustedSender` + `isSqliteLocked()`, rate-limit/lockout persistido (`.veltro-lockout.json`, 5 tentativas → 30s) alinhado em `security-verify-pin`, `security-enable-encryption`, `security-disable-encryption`, `security-reconcile-encryption` e `backups-restore-sqlite`, rollback atómico anti-`hybridState`, limpeza `finally` + sweep PID-aware em `os.tmpdir()` e timeouts HTTP explícitos (`fetchWithTimeout`).
+- **Qualidade & Regressão (baseline `v2.3.2`):**
   - `npm audit --omit=dev`: `found 0 vulnerabilities`
   - `npx tsc --noEmit`: `0` erros | `npm run build`: `0` erros, `0` avisos
-  - `npm test`: `165/165` pass (`0` fail) | Playwright E2E (`all-in-one` + `onboarding`): `2/2` pass, `0` `waitForSelector` / `0` `isVisible()`
+  - `npm test`: `173/173` pass (`0` fail) | Playwright E2E (`all-in-one` + `onboarding`): `2/2` pass, `0` `waitForSelector` / `0` `isVisible()`
   - Ficheiros `> 1.000` linhas: `0` | `: any` / `as any` em `src/**/*.ts`: `0`
   - `!important`: `0` em `src/index.css` (`4` linhas `@media print` em `Relatorio.js`)
   - `WebkitBackgroundClip` / `WebkitTextFillColor: "transparent"`: `0`
   - `${...}HH` fora de `src/pages/Portfolio.js`: `0` (`withAlpha()`)
-  - `hexOutsideCss <= 153` | `backdrop-filter: blur <= 2` (`.veltro-modal-backdrop`) | `React.memo >= 13` | WCAG AA `--v-*`: `10/10` (`>= 4.5:1`)
+  - `hexOutsideCss <= 153` | `backdrop-filter: blur == 2` (`.veltro-modal-backdrop`) | `React.memo >= 13` | WCAG AA `--v-*`: `10/10` (`>= 4.5:1`)
 
 ## 3. Comandos de Validação, Build & Release (macOS)
 ```zsh
@@ -36,13 +36,14 @@ rm -rf "/Applications/Veltro Pro.app" && (cp -R "dist/mac-arm64/Veltro Pro.app" 
 ```
 - Em E2E no macOS, usar `Control+h` (não `Meta+h`, intercetado pelo macOS Hide App).
 
-## 4. Resumo das Releases (`v2.0.0` → `v2.3.1`)
+## 4. Resumo das Releases (`v2.0.0` → `v2.3.2`)
 - **`v2.0.0` (`97ae8ba`):** `src/engine/` 100% TypeScript (`11/11`), parser CSV corretoras EU/PT (`DEGIRO`/`T212`/`IBKR`), `calcAnexoJResumo` (Anexo J E11), tokens `--v-*` e `React.memo` (`13`).
 - **`v2.1.0` (`dba2221`):** WCAG AA `10/10` `--v-*` (`>= 4.5:1`), `0` `any` em `.ts`, cartão Anexo J + pré-visualização CSV em `PortfolioFiscalidadeTab.js`, `src/utils/` 100% TS.
 - **`v2.2.0` (`562c2a1`):** Design System & Layout Polish (`hexOutsideCss 241 → 162`), `:focus-visible` global, scrollbars Dark/Light e blindagem `1280×800`.
 - **`v2.2.1` (`b2b8c5f`):** Hotfix visual macOS (`PageHeader` cor sólida, `PageShell` `paddingBottom: 96`, `ToastContext` no topo, `withAlpha()`, hierarquia `z-index`, backdrops adaptativos e `VeltroDatePicker` flip-up).
 - **`v2.3.0` (`1bbe144`):** Matriz E2E real 4 temas (`1280×800`), `withAlpha()` total fora de `Portfolio.js` (`0` `${...}HH`), `backdrop-filter: blur` (`25 → 2`), `hexOutsideCss: 153`, **Saúde dos Backups** + restauro assistido seguro (`backups-status`, `backups-restore-sqlite`), exportação CSV Anexo J (E11) & Mais-Valias (G/G1) e importação opt-in idempotente de corretoras.
-- **`v2.3.1`:** Rate-limit/lockout (`.veltro-lockout.json`, 5 tentativas → 30s) alinhado em `backups-restore-sqlite` (`electron/ipc/security.js`), teste comportamental `tests/v231Behavioral.test.mjs` (`165/165`) e consolidação deste `HANDOFF.md`.
+- **`v2.3.1` (`2622775`):** Rate-limit/lockout (`.veltro-lockout.json`, 5 tentativas → 30s) alinhado em `backups-restore-sqlite` (`electron/ipc/security.js`), teste comportamental `tests/v231Behavioral.test.mjs` (`165/165`) e consolidação do `HANDOFF.md`.
+- **`v2.3.2`:** Segurança fail-closed em `backups-restore-sqlite`/`security-set-pin`/`security-enable-encryption`/`security-disable-encryption` (lockout, rollback anti-`hybridState`, sync `kv_store`), guardas `cashboard-delete-tx`/`cashboard-delete-account`, `cleanupTempSqlite` `finally` + sweep PID-aware, `fetchWithTimeout` em `market.js`, rigor fiscal PT (`DEGIRO`/`T212`/`IBKR`, `ajuste`, CSV formula neutralization, `calcMaisValiasRealizadas`, `twrIndex` homogéneo, XIRR com `custos`/sem `troca`, `capCryptoPct` normalizado, `FS_2027`/`IDADE_NORMAL_2028_ANOS` + Art. 37.º DL 187/2007, bolsas separadas Anexo G), reconciliação `AppContext`/`Configuracoes`/`.money-blur` em `Relatorio.js` e `tests/v232Behavioral.test.mjs`.
 
 ## 5. Lembrete Operacional — Janeiro 2027
 - **Transição salarial (Janeiro 2027):** o motor aplica crescimento salarial anual (`+2%`) no mês de aniversário (`planStartMonth`) sobre `base_sal` (com âncora `salGrowthAnchorYm`). Após atualizar o salário em Janeiro de 2027, definir o crescimento anual dessa fase para `0%` durante 2027 caso não se pretenda acumular `+2%` no mês de aniversário.

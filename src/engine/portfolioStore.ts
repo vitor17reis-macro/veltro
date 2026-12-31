@@ -599,11 +599,18 @@ export function calcPortfolioReturns(
       for (const tx of a.transacoes || []) {
         const dt = String(tx.data || tx.date || "").slice(0, 10);
         const tipo = String(tx.tipo || tx.type || "").toLowerCase();
+        const isInternalSwap =
+          tipo === "troca" ||
+          tipo === "swap" ||
+          Boolean(tx.isTroca) ||
+          /^troca\b/i.test(String(tx.nota || tx.notas || ""));
+        if (isInternalSwap) continue;
         const q = Number(tx.quantidade) || 0;
         const pr = Number(tx.preco) || 0;
+        const custos = Math.max(0, Number(tx.custos) || 0);
         if (!dt || q <= 0 || pr <= 0) continue;
-        if (tipo === "compra" || tipo === "buy") cfs.push({ date: dt, amount: -(q * pr) });
-        else if (tipo === "venda" || tipo === "sell") cfs.push({ date: dt, amount: q * pr });
+        if (tipo === "compra" || tipo === "buy") cfs.push({ date: dt, amount: -(q * pr + custos) });
+        else if (tipo === "venda" || tipo === "sell") cfs.push({ date: dt, amount: q * pr - custos });
       }
     }
     if (cfs.length > 0) {
@@ -692,7 +699,10 @@ export function calcBandRebalance(
   const capCryptoPct = Math.max(0, Math.min(100, Number(strategy?.capCryptoPct) || 25));
   const totalPosAporte = totalCurrent + Math.max(0, Number(novoAporte) || 0);
   const capAlerts: string[] = [];
-  const cryptoValAtual = byCat["Crypto"] || 0;
+  const cryptoValAtual = Object.entries(byCat).reduce(
+    (sum, [cat, val]) => (normalizeAssetClass(cat) === "Crypto" ? sum + val : sum),
+    0,
+  );
   const cryptoPctAtual = totalCurrent > 0 ? (cryptoValAtual / totalCurrent) * 100 : 0;
   if (cryptoPctAtual > capCryptoPct) {
     capAlerts.push(`Crypto em ${round2(cryptoPctAtual)}% excede o teto de ${capCryptoPct}%.`);
@@ -711,7 +721,7 @@ export function calcBandRebalance(
   const cryptoHeadroom = Math.max(0, maxCryptoEur - cryptoValAtual);
   const effectiveNeedRows = rows.map(r => {
     let need = Math.max(0, r.deltaEur);
-    if (r.categoria === "Crypto") need = Math.min(need, cryptoHeadroom);
+    if (normalizeAssetClass(r.categoria) === "Crypto") need = Math.min(need, cryptoHeadroom);
     return { ...r, effectiveNeed: need };
   });
   const totalNeed = effectiveNeedRows.reduce((s, r) => s + r.effectiveNeed, 0);
@@ -723,7 +733,7 @@ export function calcBandRebalance(
           valor = (r.effectiveNeed / totalNeed) * aporte;
         } else if (totalNeed === 0 && r.alvoPct > 0) {
           valor = (r.alvoPct / 100) * aporte;
-          if (r.categoria === "Crypto") valor = Math.min(valor, cryptoHeadroom);
+          if (normalizeAssetClass(r.categoria) === "Crypto") valor = Math.min(valor, cryptoHeadroom);
         }
       }
       return {

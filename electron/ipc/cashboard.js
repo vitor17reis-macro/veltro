@@ -95,28 +95,44 @@ function cleanupTempSqlite() {
     syncEncryptedSqlite();
   } catch (e) {
     console.error('Erro ao sincronizar SQLite encriptado antes de limpar ficheiro temporário:', e.message);
-    return;
-  }
-  try {
-    if (unlockedSqliteTmpPath) {
-      for (const suffix of ['', '-wal', '-shm']) {
-        const p = `${unlockedSqliteTmpPath}${suffix}`;
-        if (fs.existsSync(p)) fs.unlinkSync(p);
+  } finally {
+    try {
+      if (unlockedSqliteTmpPath) {
+        for (const suffix of ['', '-wal', '-shm']) {
+          const p = `${unlockedSqliteTmpPath}${suffix}`;
+          if (fs.existsSync(p)) fs.unlinkSync(p);
+        }
+        unlockedSqliteTmpPath = null;
       }
-      unlockedSqliteTmpPath = null;
+    } catch (e) {
+      if (e?.code !== 'ENOENT') console.warn('[SQLite] Erro ao limpar temporário:', e.message);
     }
-  } catch (e) { if (e?.code !== 'ENOENT') console.warn('[SQLite] Erro ao limpar temporário:', e.message); }
+  }
 }
 
-// Limpa ficheiros temporários órfãos de sessões anteriores (ex: crash ou kill -9) de forma assíncrona
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  if (pid === process.pid) return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e?.code === 'EPERM';
+  }
+}
+
+// Limpa ficheiros temporários órfãos de sessões anteriores (ex: crash ou kill -9) sem tocar em processos ativos
+const TMP_SQLITE_PID_RE = /^veltro_cashboard_(\d+)\.db(?:-(?:wal|shm))?$/;
 fs.promises.readdir(os.tmpdir())
   .then(async (entries) => {
     for (const f of entries) {
-      if (f.startsWith('veltro_cashboard_') && (f.endsWith('.db') || f.endsWith('.db-wal') || f.endsWith('.db-shm'))) {
-        await fs.promises.unlink(path.join(os.tmpdir(), f)).catch((e) => {
-          if (e?.code !== 'ENOENT') console.warn('[SQLite] Erro ao apagar tmp órfão:', e.message);
-        });
-      }
+      const m = TMP_SQLITE_PID_RE.exec(f);
+      if (!m) continue;
+      const pid = Number(m[1]);
+      if (isPidAlive(pid)) continue;
+      await fs.promises.unlink(path.join(os.tmpdir(), f)).catch((e) => {
+        if (e?.code !== 'ENOENT') console.warn('[SQLite] Erro ao apagar tmp órfão:', e.message);
+      });
     }
   })
   .catch((e) => { if (e?.code !== 'ENOENT') console.warn('[SQLite] Erro ao listar tmpdir:', e.message); });
@@ -248,6 +264,27 @@ function sqliteQueryParams(sql, params = []) {
     }
   }
   return sqliteQueryJson(interpolateSqlParams(sql, params));
+}
+
+function sqliteQueryParamsStrict(sql, params = []) {
+  const dbFile = getActiveSqlitePath();
+  if (!dbFile) throw new Error('Base de dados bloqueada ou inexistente');
+  if (DatabaseSync) {
+    try {
+      const db = getSharedSqliteDb(dbFile);
+      const rows = db.prepare(sql).all(...params);
+      return rows.map((r) => ({ ...r }));
+    } catch (e) {
+      closeSharedSqliteDb();
+      throw e;
+    }
+  }
+  const out = execFileSync(SQLITE_BIN, ['-json', dbFile, interpolateSqlParams(sql, params)], {
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  const trimmed = (out || '').trim();
+  return trimmed ? JSON.parse(trimmed) : [];
 }
 
 function sqliteRunTx(statements) {
@@ -554,7 +591,7 @@ ipcMain.handle('cashboard-delete-tx', async (event, id) => {
         stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance + ?, 2) WHERE id = ?', params: [amt, tx.account_id] });
       }
     }
-    if (tx.to_account_id && amt !== 0) {
+    if (tx.to_account_id && amt !== 0 && tx.type !== 'income' && tx.to_account_id !== tx.account_id) {
       stmts.push({ sql: 'UPDATE accounts SET balance = ROUND(balance - ?, 2) WHERE id = ?', params: [amt, tx.to_account_id] });
     }
     stmts.push({ sql: 'DELETE FROM transactions WHERE id = ?', params: [id] });
@@ -677,11 +714,15 @@ ipcMain.handle('cashboard-delete-account', async (event, id) => {
   if (isSqliteLocked()) return { ok: false, locked: true, error: 'Sessão bloqueada — desbloqueia com o PIN primeiro' };
   try {
     if (!id) return { ok: false, error: 'ID inválido' };
-    const linked = sqliteQueryParams(
+    const linkedRows = sqliteQueryParamsStrict(
       'SELECT COUNT(*) AS cnt FROM transactions WHERE account_id = ? OR to_account_id = ?',
       [id, id]
-    )[0];
-    if (linked && Number(linked.cnt) > 0) {
+    );
+    const linked = linkedRows[0];
+    if (!linked || !Number.isFinite(Number(linked.cnt))) {
+      return { ok: false, error: 'Não foi possível verificar movimentos associados à conta.' };
+    }
+    if (Number(linked.cnt) > 0) {
       return {
         ok: false,
         error: `Não é possível apagar esta conta: existem ${linked.cnt} movimento(s) associados. Apaga ou transfere os movimentos primeiro.`,

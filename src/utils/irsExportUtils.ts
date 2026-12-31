@@ -102,7 +102,11 @@ function fmtPtNum(value: number | undefined, decimals = 2): string {
 }
 
 function escCsv(value: string | number | undefined | null): string {
-  const s = String(value ?? "");
+  if (typeof value === "number") return String(value);
+  let s = String(value ?? "");
+  if (s.length > 0 && /^[=+\-@\t\r]/.test(s) && !/^[+-]?\d+([.,]\d+)?$/.test(s.trim())) {
+    s = `'${s}`;
+  }
   if (s.includes(";") || s.includes('"') || s.includes("\n") || s.includes("\r")) {
     return `"${s.replace(/"/g, '""')}"`;
   }
@@ -287,6 +291,10 @@ function recomputePositionTotals(pos: PortfolioPosRecord): PortfolioPosRecord {
         qty = Math.max(0, qty - sold);
         cost = Math.max(0, cost - sold * avg);
       }
+    } else if (tipo === "ajuste") {
+      const signedQ = Number(t.quantidade) || 0;
+      qty = Math.max(0, qty + signedQ);
+      if (qty === 0) cost = 0;
     }
   }
   const precoMedio = qty > 0 ? Math.round((cost / qty) * 1e4) / 1e4 : pos.precoMedio || 0;

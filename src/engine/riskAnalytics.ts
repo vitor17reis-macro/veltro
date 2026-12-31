@@ -97,14 +97,21 @@ export interface MaxDrawdownResult {
   isInDrawdown: boolean;
 }
 
+function extractHomogeneousSeries(portfolio_historico: PortfolioHistoryPoint[]): number[] {
+  const allValidTwr = portfolio_historico.every(
+    (h) => Number.isFinite(Number(h.twrIndex)) && Number(h.twrIndex) > 0,
+  );
+  return allValidTwr
+    ? portfolio_historico.map((h) => Number(h.twrIndex))
+    : portfolio_historico.map((h) => Number(h.valor) || 0);
+}
+
 export function calcMaxDrawdown(
   portfolio_historico: PortfolioHistoryPoint[] | null | undefined,
 ): MaxDrawdownResult | null {
   if (!portfolio_historico?.length || portfolio_historico.length < 2) return null;
 
-  const vals = portfolio_historico.map((h) =>
-    Number.isFinite(Number(h.twrIndex)) && Number(h.twrIndex) > 0 ? Number(h.twrIndex) : Number(h.valor) || 0,
-  );
+  const vals = extractHomogeneousSeries(portfolio_historico);
   let maxDD = 0;
   let peak = vals[0];
   let peakIdx = 0;
@@ -169,9 +176,7 @@ export function calcVaR(
 ): VaRResult | null {
   if (!portfolio_historico?.length || portfolio_historico.length < 5) return null;
 
-  const vals = portfolio_historico.map((h) =>
-    Number.isFinite(Number(h.twrIndex)) && Number(h.twrIndex) > 0 ? Number(h.twrIndex) : Number(h.valor) || 0,
-  );
+  const vals = extractHomogeneousSeries(portfolio_historico);
   const returns: number[] = [];
   for (let i = 1; i < vals.length; i++) {
     if (vals[i - 1] > 0) returns.push((vals[i] - vals[i - 1]) / vals[i - 1]);
@@ -487,6 +492,8 @@ export function calcMaisValiasRealizadas(
         custoTotal = Math.max(0, custoTotal - custoMedio * q);
       } else if (t.tipo === "ajuste") {
         qtd = Math.max(0, qtd + q);
+      } else if (t.tipo === "dividendo" || t.tipo === "dividend") {
+        // Dividendos são rendimentos Cat. E e não alteram quantidade nem custo de aquisição.
       } else {
         qtd += q;
         custoTotal += q * p;
@@ -698,9 +705,7 @@ export function calcEfficientFrontier(
   const outroVol = 0.12;
   let cryptoVol = 0.65;
   if (total > 0 && cryptoVal / total >= 0.7 && portfolio_historico && portfolio_historico.length > 5) {
-    const vals = portfolio_historico.map((h) =>
-      Number.isFinite(Number(h.twrIndex)) && Number(h.twrIndex) > 0 ? Number(h.twrIndex) : Number(h.valor) || 0,
-    );
+    const vals = extractHomogeneousSeries(portfolio_historico);
     const returns: number[] = [];
     for (let i = 1; i < vals.length; i++) if (vals[i - 1] > 0) returns.push((vals[i] - vals[i - 1]) / vals[i - 1]);
     if (returns.length > 0) {

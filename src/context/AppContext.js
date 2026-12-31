@@ -57,7 +57,10 @@ async function loadPersistedData() {
 
 async function persistData(merged) {
   if (window.electronAPI && typeof window.electronAPI.saveData === "function") {
-    await window.electronAPI.saveData(merged);
+    const res = await window.electronAPI.saveData(merged);
+    if (res && res.ok === false) {
+      throw new Error(res.error || "Falha ao guardar dados.");
+    }
   } else {
     try {
       window.localStorage?.setItem(WEB_STORAGE_KEY, JSON.stringify(merged));
@@ -351,11 +354,15 @@ export const AppProvider = ({ children }) => {
             const mo = Number(ym.slice(5, 7)) || 1;
             const PT_M = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
             const accs = cashboardSummary?.accounts || [];
-            const ordemBal = Math.round(accs.filter(a => /ordem|cartão sa|cartao sa/i.test(a.name || "")).reduce((s, a) => s + (Number(a.balance) || 0), 0));
+            const ordemBal = Math.round(
+              accs
+                .filter((a) => (a.type ? (a.type === "checking" || a.type === "cash") : /ordem|cartão sa|cartao sa/i.test(a.name || "")))
+                .reduce((s, a) => s + (Number(a.balance) || 0), 0),
+            );
             const fmBal = Math.round(accs.filter(a => /maneio/i.test(a.name || "")).reduce((s, a) => s + (Number(a.balance) || 0), 0));
             const carBal = Math.round(accs.filter(a => /carro|ve[ií]culo/i.test(a.name || "")).reduce((s, a) => s + (Number(a.balance) || 0), 0));
             const casBal = Math.round(accs.filter(a => /casa|im[oó]vel/i.test(a.name || "")).reduce((s, a) => s + (Number(a.balance) || 0), 0));
-            const tradVal = Math.round(sp500MarketValue || 0);
+            const tradVal = Math.round((sp500MarketValue || 0) + (tradExtraMarketValue || 0));
             const cryptoVal = Math.round(cryptoEffectiveMarket || 0);
             window.electronAPI.cashboardSaveNetWorthSnapshot({
               ym,

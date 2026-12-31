@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { writeKvStateToDb } = require('../sqlite');
 
 const fsp = fs.promises;
 
@@ -148,12 +149,14 @@ ipcMain.handle('security-set-pin', async (event, pin) => {
     const prevSalt = getCachedSalt();
     const novoEncKeySalt = crypto.randomBytes(16).toString('hex');
     const novaKey = deriveKey(pin, novoEncKeySalt);
+    let prevEncBuf = null;
     if (await fileExistsAsync(CASHBOARD_ENC_PATH)) {
       const activeTmp = getActiveSqlitePath();
       if (!activeTmp || !(await fileExistsAsync(activeTmp))) {
         return { ok: false, error: 'Base de dados SQLite encriptada inacessível para re-encriptação' };
       }
       try {
+        prevEncBuf = await fsp.readFile(CASHBOARD_ENC_PATH);
         if (DatabaseSync) {
           let db;
           try {
@@ -186,16 +189,29 @@ ipcMain.handle('security-set-pin', async (event, pin) => {
     try {
       setCachedKey(novaKey);
       setCachedSalt(novoEncKeySalt);
-      guardarDados(dados);
+      const saved = guardarDados(dados);
+      if (saved === false) {
+        throw new Error('guardarDados devolveu false');
+      }
     } catch (e) {
       setCachedKey(prevKey);
       setCachedSalt(prevSalt);
+      if (prevEncBuf) {
+        try {
+          await writeFileAtomicAsync(CASHBOARD_ENC_PATH, prevEncBuf);
+        } catch (rbErr) {
+          console.error('Erro ao restaurar cashboard.db.enc após falha em security-set-pin:', rbErr.message);
+        }
+      }
       console.error('Erro ao gravar dados com o novo PIN:', e.message);
       return { ok: false, error: 'Falha ao gravar dados com o novo PIN' };
     }
     return { ok: true };
   }
-  guardarDados(dados);
+  const savedPlain = guardarDados(dados);
+  if (savedPlain === false) {
+    return { ok: false, error: 'Falha ao gravar novo PIN' };
+  }
   return { ok: true };
 });
 
@@ -232,8 +248,36 @@ const _initLockout = loadPinLockoutState();
 let pinFailedAttempts = _initLockout.attempts;
 let pinLockUntil = _initLockout.lockUntil;
 
+function getPinLockoutResponse() {
+  if (Date.now() < pinLockUntil) {
+    return {
+      ok: false,
+      locked: true,
+      retryAfterMs: pinLockUntil - Date.now(),
+      error: 'Demasiadas tentativas. Aguarda um momento.',
+    };
+  }
+  return null;
+}
+
+async function registerPinFailure() {
+  pinFailedAttempts++;
+  if (pinFailedAttempts >= 5) {
+    pinLockUntil = Date.now() + 30000;
+  }
+  await savePinLockoutState(pinFailedAttempts, pinLockUntil);
+}
+
+async function resetPinLockout() {
+  pinFailedAttempts = 0;
+  pinLockUntil = 0;
+  await savePinLockoutState(0, 0);
+}
+
 ipcMain.handle('security-enable-encryption', async (event, pin) => {
   assertTrustedSender(event);
+  const lockedRes = getPinLockoutResponse();
+  if (lockedRes) return lockedRes;
   if (ficheiroPrincipalEstaEncriptado()) return { ok: false, error: 'Já está encriptado' };
   const dados = lerDados();
   const seg = dados.seguranca || {};
@@ -241,7 +285,17 @@ ipcMain.handle('security-enable-encryption', async (event, pin) => {
   const attempt = hashPin(String(pin || ''), seg.salt);
   let match = false;
   try { match = crypto.timingSafeEqual(Buffer.from(attempt, 'hex'), Buffer.from(seg.pinHash, 'hex')); } catch {}
-  if (!match) return { ok: false, error: 'PIN incorreto' };
+  if (!match) {
+    await registerPinFailure();
+    return { ok: false, error: 'PIN incorreto' };
+  }
+  await resetPinLockout();
+
+  const prevKey = getCachedKey();
+  const prevSalt = getCachedSalt();
+  const hadDataFile = await fileExistsAsync(DATA_PATH);
+  const prevDataBuf = hadDataFile ? await fsp.readFile(DATA_PATH) : null;
+  const hadEncBefore = await fileExistsAsync(CASHBOARD_ENC_PATH);
 
   const encKeySalt = crypto.randomBytes(16).toString('hex');
   setCachedKey(deriveKey(pin, encKeySalt));
@@ -282,6 +336,21 @@ ipcMain.handle('security-enable-encryption', async (event, pin) => {
       }
     } catch (e) {
       console.error('Erro ao encriptar SQLite:', e.message);
+      // Rollback completo para nunca deixar dados.json cifrado em hybridState
+      try {
+        if (prevDataBuf !== null) {
+          await writeFileAtomicAsync(DATA_PATH, prevDataBuf);
+        } else {
+          await unlinkIfExistsAsync(DATA_PATH);
+        }
+        if (!hadEncBefore) {
+          await unlinkIfExistsAsync(CASHBOARD_ENC_PATH);
+        }
+      } catch (rbErr) {
+        console.error('Erro ao fazer rollback após falha ao encriptar SQLite:', rbErr.message);
+      }
+      setCachedKey(prevKey);
+      setCachedSalt(prevSalt);
       return { ok: false, error: 'Falha ao encriptar a base de dados SQLite' };
     }
   }
@@ -504,6 +573,8 @@ ipcMain.handle('security-reconcile-encryption', async (event, pin) => {
 
 ipcMain.handle('security-disable-encryption', async (event, pin) => {
   assertTrustedSender(event);
+  const lockedRes = getPinLockoutResponse();
+  if (lockedRes) return lockedRes;
   if (!ficheiroPrincipalEstaEncriptado()) return { ok: false, error: 'Não está encriptado' };
   if (!getCachedKey()) return { ok: false, error: 'Desbloqueia a app antes' };
 
@@ -512,7 +583,11 @@ ipcMain.handle('security-disable-encryption', async (event, pin) => {
   const attempt = hashPin(String(pin || ''), parsed.authPinSalt);
   let match = false;
   try { match = crypto.timingSafeEqual(Buffer.from(attempt, 'hex'), Buffer.from(parsed.authPinHash, 'hex')); } catch {}
-  if (!match) return { ok: false, error: 'PIN incorreto' };
+  if (!match) {
+    await registerPinFailure();
+    return { ok: false, error: 'PIN incorreto' };
+  }
+  await resetPinLockout();
 
   const dados = decryptJSON(parsed, getCachedKey());
 
@@ -537,6 +612,18 @@ ipcMain.handle('security-disable-encryption', async (event, pin) => {
   }
 
   await writeFileAtomicAsync(DATA_PATH, JSON.stringify(dados, null, 2));
+  // Sincronizar kv_store (app_state) no cashboard.db restaurado para lerDados() não ler estado obsoleto
+  if (DatabaseSync && (await fileExistsAsync(CASHBOARD_DB_PATH))) {
+    let db;
+    try {
+      db = openSqliteDb(CASHBOARD_DB_PATH);
+      writeKvStateToDb(db, dados, 'app_state');
+    } catch (e) {
+      console.warn('[Security] Aviso ao sincronizar kv_store após desativar encriptação:', e.message);
+    } finally {
+      try { db?.close(); } catch {}
+    }
+  }
   setCachedKey(null);
   setCachedSalt(null);
   return { ok: true };
@@ -745,32 +832,31 @@ ipcMain.handle('backups-restore-sqlite', async (event, payload) => {
       return { ok: false, error: 'Formato de backup encriptado inválido' };
     }
 
-    // Validar PIN (fail-closed)
+    // Validar PIN (fail-closed real: exige authPinHash + authPinSalt do backup ou de dados.json)
+    let mainParsed = null;
+    try {
+      mainParsed = JSON.parse(await fsp.readFile(DATA_PATH, 'utf8'));
+    } catch {}
     let expectedHash = encPayload.authPinHash;
     let expectedSalt = encPayload.authPinSalt;
     if (!expectedHash || !expectedSalt) {
-      try {
-        const mainParsed = JSON.parse(await fsp.readFile(DATA_PATH, 'utf8'));
-        expectedHash = mainParsed?.authPinHash;
-        expectedSalt = mainParsed?.authPinSalt;
-      } catch {}
+      expectedHash = mainParsed?.authPinHash;
+      expectedSalt = mainParsed?.authPinSalt;
     }
-    if (expectedHash && expectedSalt) {
-      const attempt = hashPin(String(pin), expectedSalt);
-      let match = false;
-      try {
-        match = crypto.timingSafeEqual(Buffer.from(attempt, 'hex'), Buffer.from(expectedHash, 'hex'));
-      } catch {
-        match = false;
-      }
-      if (!match) {
-        pinFailedAttempts++;
-        if (pinFailedAttempts >= 5) {
-          pinLockUntil = Date.now() + 30000;
-        }
-        await savePinLockoutState(pinFailedAttempts, pinLockUntil);
-        return { ok: false, error: 'PIN incorreto' };
-      }
+    if (!expectedHash || !expectedSalt) {
+      await registerPinFailure();
+      return { ok: false, error: 'Metadados de autenticação do PIN ausentes no backup encriptado' };
+    }
+    const attempt = hashPin(String(pin), expectedSalt);
+    let match = false;
+    try {
+      match = crypto.timingSafeEqual(Buffer.from(attempt, 'hex'), Buffer.from(expectedHash, 'hex'));
+    } catch {
+      match = false;
+    }
+    if (!match) {
+      await registerPinFailure();
+      return { ok: false, error: 'PIN incorreto' };
     }
 
     // Validar integridade AES-256-GCM antes de tocar no ficheiro vivo
@@ -781,15 +867,57 @@ ipcMain.handle('backups-restore-sqlite', async (event, payload) => {
       decipher.setAuthTag(Buffer.from(encPayload.authTag, 'hex'));
       plainCheckBuf = Buffer.concat([decipher.update(Buffer.from(encPayload.data, 'base64')), decipher.final()]);
     } catch {
+      await registerPinFailure();
       return { ok: false, error: 'Falha na validação criptográfica do backup (PIN incorreto ou ficheiro adulterado)' };
     }
     if (!plainCheckBuf || plainCheckBuf.length < 16 || plainCheckBuf.subarray(0, 16).toString('utf8') !== 'SQLite format 3\0') {
       return { ok: false, error: 'Conteúdo decifrado não é uma base de dados SQLite válida' };
     }
 
-    pinFailedAttempts = 0;
-    pinLockUntil = 0;
-    await savePinLockoutState(0, 0);
+    // Garantir compatibilidade de chave/salt com dados.json encriptado (nunca substituir cachedKey/cachedSalt por chave incompatível)
+    let targetKey = key;
+    let targetSalt = encPayload.salt;
+    let mustReencrypt = false;
+    let targetAuthPinHash = encPayload.authPinHash || expectedHash;
+    let targetAuthPinSalt = encPayload.authPinSalt || expectedSalt;
+
+    if (appEncrypted) {
+      const sessionKey = getCachedKey();
+      const sessionSalt = getCachedSalt();
+      if (sessionKey && sessionSalt) {
+        targetKey = sessionKey;
+        targetSalt = sessionSalt;
+        targetAuthPinHash = mainParsed?.authPinHash || expectedHash;
+        targetAuthPinSalt = mainParsed?.authPinSalt || expectedSalt;
+        if (encPayload.salt !== sessionSalt || !key.equals(sessionKey)) {
+          mustReencrypt = true;
+        }
+      } else if (mainParsed?.salt) {
+        const mainKey = deriveKey(String(pin), mainParsed.salt);
+        try {
+          decryptJSON(mainParsed, mainKey);
+        } catch {
+          return {
+            ok: false,
+            error: 'A chave do backup não é compatível com dados.json encriptado; desbloqueia a app com o PIN atual antes de restaurar.',
+          };
+        }
+        targetKey = mainKey;
+        targetSalt = mainParsed.salt;
+        targetAuthPinHash = mainParsed.authPinHash || expectedHash;
+        targetAuthPinSalt = mainParsed.authPinSalt || expectedSalt;
+        if (encPayload.salt !== mainParsed.salt || !key.equals(mainKey)) {
+          mustReencrypt = true;
+        }
+      } else {
+        return {
+          ok: false,
+          error: 'Não foi possível verificar a chave ativa de dados.json encriptado.',
+        };
+      }
+    }
+
+    await resetPinLockout();
 
     closeSharedSqliteDb();
     let preRestoreCreated = false;
@@ -804,15 +932,31 @@ ipcMain.handle('backups-restore-sqlite', async (event, payload) => {
     }
 
     await fsp.mkdir(path.dirname(CASHBOARD_ENC_PATH), { recursive: true });
-    const rawEncBuf = await fsp.readFile(backupPath);
-    await writeFileAtomicAsync(CASHBOARD_ENC_PATH, rawEncBuf);
+    if (mustReencrypt) {
+      const newIv = crypto.randomBytes(12);
+      const reCipher = crypto.createCipheriv('aes-256-gcm', targetKey, newIv);
+      const reEncBuf = Buffer.concat([reCipher.update(plainCheckBuf), reCipher.final()]);
+      await writeFileAtomicAsync(CASHBOARD_ENC_PATH, JSON.stringify({
+        __encrypted: true,
+        format: 'sqlite-aes-256-gcm',
+        salt: targetSalt,
+        iv: newIv.toString('hex'),
+        authTag: reCipher.getAuthTag().toString('hex'),
+        data: reEncBuf.toString('base64'),
+        authPinHash: targetAuthPinHash,
+        authPinSalt: targetAuthPinSalt,
+      }));
+    } else {
+      const rawEncBuf = await fsp.readFile(backupPath);
+      await writeFileAtomicAsync(CASHBOARD_ENC_PATH, rawEncBuf);
+    }
     for (const suffix of ['', '-wal', '-shm']) {
       await unlinkIfExistsAsync(`${CASHBOARD_DB_PATH}${suffix}`);
     }
     if (typeof resetUnlockedSqliteState === 'function') resetUnlockedSqliteState();
-    setCachedKey(key);
-    setCachedSalt(encPayload.salt);
-    return { ok: true, restored: fileName, encrypted: true, preRestoreCreated };
+    setCachedKey(targetKey);
+    setCachedSalt(targetSalt);
+    return { ok: true, restored: fileName, encrypted: true, preRestoreCreated, reencrypted: mustReencrypt };
   }
 
   // Backup em texto simples (.db)

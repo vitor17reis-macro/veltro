@@ -54,6 +54,10 @@ function PortfolioFiscalidadeTab({
         const disposalsAno = (storeV2.realizedDisposals || []).filter(d => d.anoFiscal === anoFiscal && !d.deferred);
         const linhasAnexoG = disposalsAno.filter(d => d.anexo === "G");
         const linhasAnexoG1 = disposalsAno.filter(d => d.anexo === "G1");
+        const linhasAnexoGCrypto = linhasAnexoG.filter(d => d.classe === "Crypto");
+        const linhasAnexoGMob = linhasAnexoG.filter(d => d.classe !== "Crypto");
+        const saldoRealizadoGCrypto = linhasAnexoGCrypto.reduce((s, l) => s + l.ganho, 0);
+        const saldoRealizadoGMob = linhasAnexoGMob.reduce((s, l) => s + l.ganho, 0);
         const saldoRealizadoG = linhasAnexoG.reduce((s, l) => s + l.ganho, 0);
         const saldoRealizadoG1 = linhasAnexoG1.reduce((s, l) => s + l.ganho, 0);
         const saldoRealizado = saldoRealizadoG;
@@ -123,7 +127,10 @@ function PortfolioFiscalidadeTab({
             }
             if (window.electronAPI?.loadData && window.electronAPI?.saveData) {
               const current = (await window.electronAPI.loadData()) || {};
-              await window.electronAPI.saveData({ ...current, portfolio_posicoes: nextPositions });
+              const saveRes = await window.electronAPI.saveData({ ...current, portfolio_posicoes: nextPositions });
+              if (saveRes && saveRes.ok === false) {
+                throw new Error(saveRes.error || "Não foi possível gravar os movimentos importados.");
+              }
             }
             onPortfolioUpdate?.(nextPositions);
             setConfirmImportOpen(false);
@@ -284,7 +291,12 @@ function PortfolioFiscalidadeTab({
             {/* Executive 4-KPI Tax Strip */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 14 }}>
               {[
-                { label: `Saldo Tributável Anexo G (${anoFiscal})`, value: `${saldoRealizado >= 0 ? "+" : ""}${formatEur(saldoRealizado)}`, color: saldoRealizado >= 0 ? T.green : T.rose, sub: `${linhasAnexoG.length} Anexo G · ${linhasAnexoG1.length} Anexo G1 (isento)` },
+                {
+                  label: `Saldo Tributável Anexo G (${anoFiscal})`,
+                  value: `${saldoRealizado >= 0 ? "+" : ""}${formatEur(saldoRealizado)}`,
+                  color: saldoRealizado >= 0 ? T.green : T.rose,
+                  sub: `Mobiliário: ${saldoRealizadoGMob >= 0 ? "+" : ""}${formatEur(saldoRealizadoGMob)} · Crypto <365d: ${saldoRealizadoGCrypto >= 0 ? "+" : ""}${formatEur(saldoRealizadoGCrypto)} · ${linhasAnexoG1.length} G1`,
+                },
                 { label: "Imposto Latente (FIFO)", value: formatEur(impostoLatenteTotal), color: T.amber, sub: `${storeV2.taxLots.length} lotes abertos avaliados` },
                 { label: "Crypto Isento (0% ≥365d)", value: formatEur(ganhoIsentoCrypto), color: T.green, sub: `${lotesIsentosCrypto.length} lotes elegíveis` },
                 { label: "Poupança Tax-Loss Harvesting", value: formatEur(taxOpps.totalPotentialTaxOffset || 0), color: T.cyan, sub: `${taxOpps.harvesting.length} posições em menos-valia` },
@@ -483,8 +495,27 @@ function PortfolioFiscalidadeTab({
             {/* Vendas Realizadas no Ano — Anexo G (Tributável FIFO) */}
             <div style={{ ...cardSurfaceStyle, padding: "20px 24px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-                <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.text }}>
-                  Alienações Tributáveis em {anoFiscal} — Anexo G (FIFO · Art. 43.º CIRS)
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.text }}>
+                    Alienações Tributáveis em {anoFiscal} — Anexo G (FIFO · Art. 43.º CIRS)
+                  </div>
+                  {linhasAnexoG.length > 0 && (
+                    <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 11, color: T.textSub, marginTop: 4 }}>
+                      <span>
+                        Mobiliário ({linhasAnexoGMob.length}):{" "}
+                        <strong className="v-num money-blur" style={{ color: saldoRealizadoGMob >= 0 ? T.green : T.rose }}>
+                          {saldoRealizadoGMob >= 0 ? "+" : ""}{formatEur(saldoRealizadoGMob)}
+                        </strong>
+                      </span>
+                      <span>
+                        Crypto &lt;365d ({linhasAnexoGCrypto.length}):{" "}
+                        <strong className="v-num money-blur" style={{ color: saldoRealizadoGCrypto >= 0 ? T.green : T.rose }}>
+                          {saldoRealizadoGCrypto >= 0 ? "+" : ""}{formatEur(saldoRealizadoGCrypto)}
+                        </strong>
+                      </span>
+                      <span style={{ color: T.textMuted }}>Bolsas separadas (Art. 55.º n.º 1 al. d) CIRS)</span>
+                    </div>
+                  )}
                 </div>
                 {disposalsAno.length > 0 && (
                   <button

@@ -301,7 +301,7 @@ export function simularPensaoPortugal(params: SimularPensaoParams = {}): Simular
     swrAnual = 0.04,
     taxaSubstituicaoAlvoLiquida = 0.85,
     aplicarFatorSustentabilidade = true,
-    fatorSustentabilidade = PT_PENSION_CONSTANTS.FS_2026,
+    fatorSustentabilidade,
     cenarioAgeingReport = false,
     compressaoAgeingFator =
       PT_PENSION_CONSTANTS.AGEING_REPORT_2050_REPLACEMENT / PT_PENSION_CONSTANTS.AGEING_REPORT_BASELINE_REPLACEMENT,
@@ -309,7 +309,26 @@ export function simularPensaoPortugal(params: SimularPensaoParams = {}): Simular
     ias = PT_PENSION_CONSTANTS.IAS_2026,
   } = params;
 
-  const idadeNormal = PT_PENSION_CONSTANTS.IDADE_NORMAL_2027_ANOS;
+  const anoAtual = new Date().getFullYear();
+  const anoReforma = anoAtual + Math.max(0, Math.round(idadeReforma - idadeAtual));
+  const hasIdadeOverride =
+    PT_PENSION_CONSTANTS.IDADE_NORMAL_2027_ANOS !== DEFAULT_PT_PENSION_CONSTANTS.IDADE_NORMAL_2027_ANOS;
+  const idadeNormal = hasIdadeOverride
+    ? PT_PENSION_CONSTANTS.IDADE_NORMAL_2027_ANOS
+    : anoReforma >= 2028
+      ? PT_PENSION_CONSTANTS.IDADE_NORMAL_2028_ANOS
+      : anoReforma === 2027
+        ? PT_PENSION_CONSTANTS.IDADE_NORMAL_2027_ANOS
+        : PT_PENSION_CONSTANTS.IDADE_NORMAL_2026_ANOS;
+  const hasFsOverride = PT_PENSION_CONSTANTS.FS_2026 !== DEFAULT_PT_PENSION_CONSTANTS.FS_2026;
+  const fsEfetivo =
+    fatorSustentabilidade != null
+      ? fatorSustentabilidade
+      : hasFsOverride
+        ? PT_PENSION_CONSTANTS.FS_2026
+        : anoReforma >= 2027
+          ? PT_PENSION_CONSTANTS.FS_2027
+          : PT_PENSION_CONSTANTS.FS_2026;
   const carreira = simularCarreiraReal({
     idadeAtual,
     idadeInicioDescontos,
@@ -345,10 +364,11 @@ export function simularPensaoPortugal(params: SimularPensaoParams = {}): Simular
     mesesAntecipacao = Math.abs(diffMeses);
     fatorAjusteIdade = Math.max(0.2, 1 - 0.005 * mesesAntecipacao);
     if (aplicarFatorSustentabilidade && !elegivelFlexibilizacao) {
-      fsAplicado = fatorSustentabilidade;
+      fsAplicado = fsEfetivo;
     }
   } else if (diffMeses > 0) {
-    const idadeBaseBonif = Math.min(idadePessoal, idadeNormal);
+    // Art. 37.º DL n.º 187/2007: bonificação por adiamento conta apenas após a idade normal de acesso
+    const idadeBaseBonif = idadeNormal;
     const idadeTetoBonif = Math.min(idadeReforma, 70);
     mesesAdiamento = Math.max(0, Math.round((idadeTetoBonif - idadeBaseBonif) * 12));
     const taxaBonif = getBonificacaoMensal(carreira.anosTotais);
@@ -456,16 +476,18 @@ export function simularPensaoPortugal(params: SimularPensaoParams = {}): Simular
     const dM = Math.round((age - idadePessoal) * 12);
     let fAge = 1;
     let fsA = 1;
-    const idadeBaseBonifAge = Math.min(idadePessoal, idadeNormal);
+    const idadeBaseBonifAge = idadeNormal;
+    let mesesBonifAge = 0;
     if (!bAge.elegivel) fAge = 0;
     else if (dM < 0) {
       fAge = Math.max(0.2, 1 - 0.005 * Math.abs(dM));
-      if (aplicarFatorSustentabilidade && !elegivelFlexibilizacao) fsA = fatorSustentabilidade;
+      if (aplicarFatorSustentabilidade && !elegivelFlexibilizacao) fsA = fsEfetivo;
     } else if (dM > 0) {
-      fAge = 1 + getBonificacaoMensal(cAge.anosTotais) * Math.max(0, Math.round((Math.min(age, 70) - idadeBaseBonifAge) * 12));
+      mesesBonifAge = Math.max(0, Math.round((Math.min(age, 70) - idadeBaseBonifAge) * 12));
+      fAge = 1 + getBonificacaoMensal(cAge.anosTotais) * mesesBonifAge;
     }
     let pLegal = bAge.pensaoBaseMensal * fAge * fsA;
-    if (dM > 0 && cAge.rrMensal > 0) pLegal = Math.min(pLegal, cAge.rrMensal * 0.92);
+    if (mesesBonifAge > 0 && cAge.rrMensal > 0) pLegal = Math.min(pLegal, cAge.rrMensal * 0.92);
     const pAgeing = pLegal * compressaoAgeingFator;
     const mesesAteAge = Math.max(0, Math.round((age - idadeAtual) * 12));
     const capAge = mesesAteAge > 0

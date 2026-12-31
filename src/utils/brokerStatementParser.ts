@@ -309,6 +309,20 @@ function parseDegiro(rows: string[][], fxMap: Record<string, number>): { txs: Br
   const idxDesc = findCol(headers, ["descricao", "description"]);
 
   const txs: BrokerNormalizedTransaction[] = [];
+  const pendingDivTaxes: Array<{
+    rowIdx: number;
+    data: string;
+    isin: string;
+    ticker: string;
+    nome: string;
+    moeda: string;
+    moedaOriginal: string;
+    taxAmt: number;
+    taxAmtEur: number;
+    paisOrigem: string;
+    rawFx: number;
+    notas: string;
+  }> = [];
   let ignored = 0;
 
   for (let i = 1; i < rows.length; i++) {
@@ -333,14 +347,39 @@ function parseDegiro(rows: string[][], fxMap: Record<string, number>): { txs: Br
 
     let tipo: NormalizedTxType | null = null;
     let quantidade = Math.abs(rawQty);
-    let retencaoFonte = 0;
+    const ticker = (isin || nome.split(/\s+/)[0] || "ATIVO").toUpperCase();
+    const paisOrigem = inferCountryFromIsin(isin) || "XX";
+    const orderId = idxOrderId >= 0 ? (r[idxOrderId] || "").trim() : "";
+    const { moeda, moedaOriginal, preco } = normalizeCurrencyAndScale(rawCurrency, Math.abs(rawPrice));
 
     if (descLower.includes("dividendo") || descLower.includes("dividend")) {
+      const isDivTax = descLower.includes("imposto") || descLower.includes("tax");
+      if (isDivTax) {
+        const taxAmt = round2(Math.abs(rawTotal || rawPrice));
+        const taxAmtEur = toEur(taxAmt, moeda, fxMap, rawFx > 0 ? rawFx : undefined);
+        const notas = [desc || "DEGIRO imposto dividendo", orderId ? `Ref: ${orderId}` : ""].filter(Boolean).join(" · ");
+        if (taxAmt > 0) {
+          pendingDivTaxes.push({
+            rowIdx: i,
+            data,
+            isin,
+            ticker,
+            nome: nome || ticker,
+            moeda,
+            moedaOriginal,
+            taxAmt,
+            taxAmtEur,
+            paisOrigem,
+            rawFx,
+            notas,
+          });
+        } else {
+          ignored++;
+        }
+        continue;
+      }
       tipo = "dividendo";
       quantidade = 0;
-      if (descLower.includes("imposto") || descLower.includes("tax")) {
-        retencaoFonte = Math.abs(rawTotal || rawPrice);
-      }
     } else if (rawQty > 0) {
       tipo = "compra";
     } else if (rawQty < 0) {
@@ -350,15 +389,10 @@ function parseDegiro(rows: string[][], fxMap: Record<string, number>): { txs: Br
       continue;
     }
 
-    const { moeda, moedaOriginal, preco } = normalizeCurrencyAndScale(rawCurrency, Math.abs(rawPrice));
     const valorBruto = tipo === "dividendo"
       ? round2(Math.abs(rawTotal || rawPrice))
       : round2(quantidade * preco);
     const valorBrutoEur = toEur(valorBruto, moeda, fxMap, rawFx > 0 ? rawFx : undefined);
-    const retencaoFonteEur = toEur(retencaoFonte, moeda, fxMap, rawFx > 0 ? rawFx : undefined);
-    const ticker = (isin || nome.split(/\s+/)[0] || "ATIVO").toUpperCase();
-    const paisOrigem = inferCountryFromIsin(isin) || "XX";
-    const orderId = idxOrderId >= 0 ? (r[idxOrderId] || "").trim() : "";
     const notas = [desc || `DEGIRO ${tipo}`, orderId ? `Ref: ${orderId}` : ""].filter(Boolean).join(" · ");
 
     const dedupeKey = buildBrokerDedupeKey({
@@ -389,13 +423,60 @@ function parseDegiro(rows: string[][], fxMap: Record<string, number>): { txs: Br
       moedaOriginal,
       valorBruto,
       valorBrutoEur,
-      retencaoFonte: round2(retencaoFonte),
-      retencaoFonteEur,
+      retencaoFonte: 0,
+      retencaoFonteEur: 0,
       paisOrigem,
       taxaCambio: rawFx > 0 ? rawFx : undefined,
       notas,
       nota: notas,
     });
+  }
+
+  for (const tax of pendingDivTaxes) {
+    const match = txs.find(
+      (t) =>
+        t.tipo === "dividendo" &&
+        t.data === tax.data &&
+        ((tax.isin && t.isin === tax.isin) || t.ticker === tax.ticker),
+    );
+    if (match) {
+      match.retencaoFonte = round2(match.retencaoFonte + tax.taxAmt);
+      match.retencaoFonteEur = round2(match.retencaoFonteEur + tax.taxAmtEur);
+    } else {
+      txs.push({
+        id: `degiro_tax_${tax.data}_${tax.rowIdx}_${tax.ticker}`,
+        dedupeKey: buildBrokerDedupeKey({
+          corretora: "degiro",
+          data: tax.data,
+          tipo: "dividendo",
+          ticker: tax.ticker,
+          isin: tax.isin,
+          quantidade: 0,
+          preco: 0,
+          valorBruto: 0,
+        }) + `|tax:${tax.taxAmt.toFixed(2)}`,
+        corretora: "degiro",
+        tipo: "dividendo",
+        data: tax.data,
+        ticker: tax.ticker,
+        isin: tax.isin,
+        nome: tax.nome,
+        quantidade: 0,
+        preco: 0,
+        comissao: 0,
+        custos: 0,
+        moeda: tax.moeda,
+        moedaOriginal: tax.moedaOriginal,
+        valorBruto: 0,
+        valorBrutoEur: 0,
+        retencaoFonte: tax.taxAmt,
+        retencaoFonteEur: tax.taxAmtEur,
+        paisOrigem: tax.paisOrigem,
+        taxaCambio: tax.rawFx > 0 ? tax.rawFx : undefined,
+        notas: tax.notas,
+        nota: tax.notas,
+      });
+    }
   }
   return { txs, ignored };
 }
@@ -454,8 +535,15 @@ function parseTrading212(rows: string[][], fxMap: Record<string, number>): { txs
     const { moeda, moedaOriginal, preco } = normalizeCurrencyAndScale(rawCur, rawPrice);
     const quantidade = tipo === "dividendo" ? round6(rawQty) : round6(rawQty);
 
-    const retencaoFonte = round2(rawWithholding);
-    const retencaoFonteEur = toEur(rawWithholding, normalizeCurrencyAndScale(whCur, 1).moeda, fxMap, rawFx > 0 ? rawFx : undefined);
+    const whNorm = normalizeCurrencyAndScale(whCur, rawWithholding);
+    const retencaoFonte = round2(whNorm.preco);
+    const sameWhCurrency = whNorm.moedaOriginal === moedaOriginal;
+    const retencaoFonteEur = toEur(
+      whNorm.preco,
+      whNorm.moeda,
+      fxMap,
+      sameWhCurrency && rawFx > 0 ? rawFx : undefined,
+    );
 
     // Em Trading 212, Total (EUR) nos dividendos já vem líquido de withholding tax -> bruto = líquido + retido
     const valorBruto = tipo === "dividendo"
@@ -607,6 +695,7 @@ function parseIbkr(rows: string[][], fxMap: Record<string, number>): { txs: Brok
   // Activity Statement multi-secção IBKR
   let tradesHeaders: string[] = [];
   let divHeaders: string[] = [];
+  let whHeaders: string[] = [];
   const whByKey = new Map<string, number>();
   const pendingDivs: BrokerNormalizedTransaction[] = [];
 
@@ -620,6 +709,10 @@ function parseIbkr(rows: string[][], fxMap: Record<string, number>): { txs: Brok
     }
     if (section === "dividends" && kind === "header") {
       divHeaders = r;
+      continue;
+    }
+    if (section === "withholding tax" && kind === "header") {
+      whHeaders = r;
       continue;
     }
 
@@ -716,20 +809,25 @@ function parseIbkr(rows: string[][], fxMap: Record<string, number>): { txs: Brok
         nota: desc,
       });
     } else if (section === "withholding tax" && kind === "data") {
-      const data = normalizeBrokerDate(r[3]);
-      const desc = (r[4] || "").trim();
-      const amt = Math.abs(parseLocalizedNumber(r[5]));
+      const idxWhDate = whHeaders.length > 0 ? findCol(whHeaders, ["date"]) : 3;
+      const idxWhDesc = whHeaders.length > 0 ? findCol(whHeaders, ["description"]) : 4;
+      const idxWhAmt = whHeaders.length > 0 ? findCol(whHeaders, ["amount"]) : 5;
+      const data = normalizeBrokerDate(r[idxWhDate >= 0 ? idxWhDate : 3]);
+      const desc = (r[idxWhDesc >= 0 ? idxWhDesc : 4] || "").trim();
+      const rawAmt = parseLocalizedNumber(r[idxWhAmt >= 0 ? idxWhAmt : 5]);
+      // Em IBKR, retenções na fonte são negativas (-4.50) e estornos/reembolsos são positivos (+1.50).
+      const taxDelta = -rawAmt;
       const symMatch = /^([A-Z0-9._-]+)\s*\(([A-Z]{2}[A-Z0-9]{10})\)/.exec(desc);
       const ticker = symMatch ? symMatch[1] : (desc.split(/\s+/)[0] || "").toUpperCase();
-      if (data && ticker && amt > 0) {
+      if (data && ticker && taxDelta !== 0) {
         const k = `${data}|${ticker}`;
-        whByKey.set(k, round2((whByKey.get(k) || 0) + amt));
+        whByKey.set(k, round2((whByKey.get(k) || 0) + taxDelta));
       }
     }
   }
 
   for (const d of pendingDivs) {
-    const wh = whByKey.get(`${d.data}|${d.ticker}`) || 0;
+    const wh = Math.max(0, round2(whByKey.get(`${d.data}|${d.ticker}`) || 0));
     if (wh > 0) {
       d.retencaoFonte = wh;
       d.retencaoFonteEur = toEur(wh, d.moeda, fxMap);
