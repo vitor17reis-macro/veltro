@@ -3,7 +3,7 @@ import DarkDropdown from "../../components/DarkDropdown";
 import { Card, ProgressBar } from "../../components/ui";
 import { ff2 as ff } from "../../engine";
 
-export default function MovimentosContasTab({
+function MovimentosContasTab({
   T,
   dbState,
   accForm,
@@ -330,3 +330,5 @@ export default function MovimentosContasTab({
         </div>
   );
 }
+
+export default React.memo(MovimentosContasTab);

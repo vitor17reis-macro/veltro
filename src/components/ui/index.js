@@ -392,8 +392,9 @@ export function Badge({ children, color, filled = false, size = "md" }) {
   return (
     <span style={{
       fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em",
-      color: c, border: `1px solid ${c}${filled ? "35" : "45"}`,
-      background: filled ? `${c}18` : "transparent",
+      color: c,
+      border: `1px solid ${String(c).startsWith("var(") ? `color-mix(in srgb, ${c} ${filled ? "22%" : "28%"}, transparent)` : `${c}${filled ? "35" : "45"}`}`,
+      background: filled ? (String(c).startsWith("var(") ? `color-mix(in srgb, ${c} 10%, transparent)` : `${c}18`) : "transparent",
       display: "inline-flex", alignItems: "center", gap: 4,
       ...sizes[size],
     }}>{children}</span>

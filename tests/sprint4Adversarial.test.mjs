@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { DatabaseSync } from "node:sqlite";
 
 import { loadElectronHarness } from "./helpers/loadElectronMock.mjs";
-import * as engine from "../src/engine/index.js";
+import * as engine from "../src/engine/index.ts";
 import { parseCsvStatement } from "../src/utils/statementParser.js";
 
 const require = createRequire(import.meta.url);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runPlan } from "../src/engine/index.js";
+import { runPlan } from "../src/engine/index.ts";
 
 const BASE_MOCK_CFG = {
   sal: 1500,

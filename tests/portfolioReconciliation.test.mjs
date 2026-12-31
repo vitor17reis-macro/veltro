@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calcPosicaoFromTransacoes } from "../src/engine/index.js";
+import { calcPosicaoFromTransacoes } from "../src/engine/index.ts";
 
 test("calcPosicaoFromTransacoes calcula compras sucessivas mantendo preco medio ponderado", () => {
   const txs = [

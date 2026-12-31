@@ -2,7 +2,7 @@ import React from "react";
 import { Card, Badge, ProgressBar } from "../../components/ui";
 import { ff2 as ff } from "../../engine";
 
-export default function MovimentosOrcamentosTab({
+function MovimentosOrcamentosTab({
   T,
   activeYm,
   expenseCategoriesWithSpent,
@@ -84,3 +84,5 @@ export default function MovimentosOrcamentosTab({
         </Card>
   );
 }
+
+export default React.memo(MovimentosOrcamentosTab);

@@ -7,7 +7,7 @@ import {
   calcMonteCarloFIRE,
   calcEfficientFrontier,
   calcSequenceRisk,
-} from "../src/engine/index.js";
+} from "../src/engine/index.ts";
 
 const BASE_CFG = {
   sal: 1600,

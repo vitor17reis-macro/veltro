@@ -772,3 +772,140 @@ export function calcTaxOpportunitiesPT(
     avisoEnglobamento: "Ring-fencing (Art. 55.º, n.º 1, al. d) CIRS): menos-valias de criptoativos só abatem mais-valias de criptoativos (<365d). O reporte de perdas remanescentes nos 5 anos seguintes exige opção pelo englobamento obrigatório.",
   };
 }
+
+// ── ANEXO J (IRS PT — Quadro 8: Rendimentos de Capitais Obtidos no Estrangeiro) ──
+export interface AnexoJDividendInput {
+  tipo?: string; type?: string; data?: string; date?: string;
+  ticker?: string; isin?: string; nome?: string; paisOrigem?: string; moeda?: string;
+  valorBrutoEur?: number; valorBruto?: number; preco?: number; quantidade?: number;
+  retencaoFonteEur?: number; retencaoFonte?: number; taxaCambio?: number;
+}
+export interface AnexoJTickerResumo {
+  ticker: string; isin: string; paisCodigo: string; paisNome: string; codigoPaisAT: string;
+  numPagamentos: number; rendimentoBrutoEur: number; impostoRetidoEur: number;
+  rendimentoLiquidoEur: number; taxaRetencaoEfetivaPct: number;
+}
+export interface AnexoJPaisResumo {
+  paisCodigo: string; paisNome: string; codigoPaisAT: string; codigoRendimentoAT: string;
+  numPagamentos: number; rendimentoBrutoEur: number; impostoRetidoEur: number;
+  rendimentoLiquidoEur: number; taxaRetencaoEfetivaPct: number; tickers: AnexoJTickerResumo[];
+}
+export interface AnexoJResumoResult {
+  ano: number; codigoRendimentoAT: string; totalPagamentos: number;
+  totalBrutoEur: number; totalRetidoEur: number; totalLiquidoEur: number;
+  taxaRetencaoMediaPct: number; excluidosDomesticosPT: number;
+  porPais: AnexoJPaisResumo[]; porTicker: AnexoJTickerResumo[];
+}
+
+const AT_COUNTRY_META: Readonly<Record<string, { nome: string; codigoAT: string }>> = {
+  US: { nome: "Estados Unidos", codigoAT: "840" }, IE: { nome: "Irlanda", codigoAT: "372" },
+  DE: { nome: "Alemanha", codigoAT: "276" },       FR: { nome: "França", codigoAT: "250" },
+  NL: { nome: "Países Baixos", codigoAT: "528" },  GB: { nome: "Reino Unido", codigoAT: "826" },
+  CH: { nome: "Suíça", codigoAT: "756" },          ES: { nome: "Espanha", codigoAT: "724" },
+  LU: { nome: "Luxemburgo", codigoAT: "442" },     CA: { nome: "Canadá", codigoAT: "124" },
+  JP: { nome: "Japão", codigoAT: "392" },          DK: { nome: "Dinamarca", codigoAT: "208" },
+  SE: { nome: "Suécia", codigoAT: "752" },         BE: { nome: "Bélgica", codigoAT: "056" },
+  IT: { nome: "Itália", codigoAT: "380" },         AU: { nome: "Austrália", codigoAT: "036" },
+};
+
+const roundCents = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100;
+
+function inferCountryCode(tx: AnexoJDividendInput): string {
+  const explicit = String(tx.paisOrigem || "").trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(explicit)) return explicit;
+  const isin = String(tx.isin || "").trim().toUpperCase();
+  return /^[A-Z]{2}[A-Z0-9]{10}$/.test(isin) ? isin.slice(0, 2) : "XX";
+}
+
+/**
+ * Agrupa dividendos estrangeiros por país da fonte e por ticker para o Quadro 8 do Anexo J (IRS PT — Código E11).
+ * Precisão ao cêntimo via acumulação inteira.
+ */
+export function calcAnexoJResumo(
+  transacoes: ReadonlyArray<AnexoJDividendInput> | null | undefined,
+  ano: number | string,
+): AnexoJResumoResult {
+  const targetYear = Number(ano);
+  const targetYearStr = String(targetYear);
+  const CODIGO_RENDIMENTO_AT = "E11";
+  const byTickerKey = new Map<string, { ticker: string; isin: string; paisCodigo: string; numPagamentos: number; brutoCents: number; retidoCents: number }>();
+  let excluidosDomesticosPT = 0;
+
+  for (const tx of transacoes || []) {
+    const tipo = String(tx.tipo || tx.type || "").trim().toLowerCase();
+    if (tipo !== "dividendo" && tipo !== "dividend") continue;
+    const data = String(tx.data || tx.date || "").slice(0, 10);
+    if (!data || data.slice(0, 4) !== targetYearStr) continue;
+    const paisCodigo = inferCountryCode(tx);
+    if (paisCodigo === "PT") { excluidosDomesticosPT++; continue; }
+
+    const brutoEur =
+      tx.valorBrutoEur != null && Number.isFinite(Number(tx.valorBrutoEur)) ? Math.max(0, Number(tx.valorBrutoEur))
+      : tx.valorBruto != null && Number.isFinite(Number(tx.valorBruto)) ? Math.max(0, Number(tx.valorBruto))
+      : Math.max(0, (Number(tx.preco) || 0) * (Number(tx.quantidade) || 1));
+    const retidoEur =
+      tx.retencaoFonteEur != null && Number.isFinite(Number(tx.retencaoFonteEur)) ? Math.max(0, Number(tx.retencaoFonteEur))
+      : Math.max(0, Number(tx.retencaoFonte) || 0);
+    if (brutoEur <= 0 && retidoEur <= 0) continue;
+
+    const ticker = String(tx.ticker || tx.isin || tx.nome || "OUTRO").trim().toUpperCase();
+    const isin = String(tx.isin || "").trim().toUpperCase();
+    const key = `${paisCodigo}|${ticker}`;
+    const prev = byTickerKey.get(key) || { ticker, isin, paisCodigo, numPagamentos: 0, brutoCents: 0, retidoCents: 0 };
+    prev.numPagamentos += 1;
+    prev.brutoCents += Math.round(brutoEur * 100);
+    prev.retidoCents += Math.round(retidoEur * 100);
+    if (!prev.isin && isin) prev.isin = isin;
+    byTickerKey.set(key, prev);
+  }
+
+  const porTicker: AnexoJTickerResumo[] = [...byTickerKey.values()]
+    .map((acc) => {
+      const meta = AT_COUNTRY_META[acc.paisCodigo] || { nome: acc.paisCodigo, codigoAT: "999" };
+      return {
+        ticker: acc.ticker, isin: acc.isin, paisCodigo: acc.paisCodigo, paisNome: meta.nome, codigoPaisAT: meta.codigoAT,
+        numPagamentos: acc.numPagamentos,
+        rendimentoBrutoEur: roundCents(acc.brutoCents / 100),
+        impostoRetidoEur: roundCents(acc.retidoCents / 100),
+        rendimentoLiquidoEur: roundCents((acc.brutoCents - acc.retidoCents) / 100),
+        taxaRetencaoEfetivaPct: acc.brutoCents > 0 ? roundCents((acc.retidoCents / acc.brutoCents) * 100) : 0,
+      };
+    })
+    .sort((a, b) => b.rendimentoBrutoEur - a.rendimentoBrutoEur || a.ticker.localeCompare(b.ticker));
+
+  const byPaisMap = new Map<string, { brutoCents: number; retidoCents: number; numPagamentos: number; tickers: AnexoJTickerResumo[] }>();
+  for (const t of porTicker) {
+    const cur = byPaisMap.get(t.paisCodigo) || { brutoCents: 0, retidoCents: 0, numPagamentos: 0, tickers: [] };
+    cur.brutoCents += Math.round(t.rendimentoBrutoEur * 100);
+    cur.retidoCents += Math.round(t.impostoRetidoEur * 100);
+    cur.numPagamentos += t.numPagamentos;
+    cur.tickers.push(t);
+    byPaisMap.set(t.paisCodigo, cur);
+  }
+
+  let totalBrutoCents = 0, totalRetidoCents = 0, totalPagamentos = 0;
+  const porPais: AnexoJPaisResumo[] = [...byPaisMap.entries()]
+    .map(([paisCodigo, agg]) => {
+      const meta = AT_COUNTRY_META[paisCodigo] || { nome: paisCodigo, codigoAT: "999" };
+      totalBrutoCents += agg.brutoCents; totalRetidoCents += agg.retidoCents; totalPagamentos += agg.numPagamentos;
+      return {
+        paisCodigo, paisNome: meta.nome, codigoPaisAT: meta.codigoAT, codigoRendimentoAT: CODIGO_RENDIMENTO_AT,
+        numPagamentos: agg.numPagamentos,
+        rendimentoBrutoEur: roundCents(agg.brutoCents / 100),
+        impostoRetidoEur: roundCents(agg.retidoCents / 100),
+        rendimentoLiquidoEur: roundCents((agg.brutoCents - agg.retidoCents) / 100),
+        taxaRetencaoEfetivaPct: agg.brutoCents > 0 ? roundCents((agg.retidoCents / agg.brutoCents) * 100) : 0,
+        tickers: agg.tickers,
+      };
+    })
+    .sort((a, b) => b.rendimentoBrutoEur - a.rendimentoBrutoEur || a.paisCodigo.localeCompare(b.paisCodigo));
+
+  return {
+    ano: targetYear, codigoRendimentoAT: CODIGO_RENDIMENTO_AT, totalPagamentos,
+    totalBrutoEur: roundCents(totalBrutoCents / 100),
+    totalRetidoEur: roundCents(totalRetidoCents / 100),
+    totalLiquidoEur: roundCents((totalBrutoCents - totalRetidoCents) / 100),
+    taxaRetencaoMediaPct: totalBrutoCents > 0 ? roundCents((totalRetidoCents / totalBrutoCents) * 100) : 0,
+    excluidosDomesticosPT, porPais, porTicker,
+  };
+}

@@ -1,7 +1,7 @@
 import { normalizePT } from "../semanticEngine.js";
 import { getPL } from "../../pages/portfolioHelpers.js";
-import { ff, ff2, calcRebalanceamento, mLabel } from "../../engine/index.js";
-import { simularPensaoPortugal } from "../../engine/pensoesPT.js";
+import { ff, ff2, calcRebalanceamento, mLabel } from "../../engine/index";
+import { simularPensaoPortugal } from "../../engine/pensoesPT";
 import { fuzzyMatchText, filterTxsByPeriod, findSP500OrAsset } from "./executorHelpers.js";
 
 export function handleAnalyticsIntents(ctx) {

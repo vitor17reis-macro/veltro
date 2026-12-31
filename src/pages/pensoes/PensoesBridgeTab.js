@@ -1,3 +1,4 @@
+import React from "react";
 import {
   Card, KpiCard, Slider, InfoTip,
 } from "../../components/ui";
@@ -15,7 +16,7 @@ import {
   PillGroup, SectionTitle,
 } from "./pensoesHelpers";
 
-export default function PensoesBridgeTab({
+function PensoesBridgeTab({
   T,
   fireBridge,
   bridgeIdadeFire,
@@ -152,3 +153,5 @@ export default function PensoesBridgeTab({
     </div>
   );
 }
+
+export default React.memo(PensoesBridgeTab);

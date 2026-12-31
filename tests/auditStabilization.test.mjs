@@ -24,7 +24,7 @@ import {
   calcVaR,
   calcEfficientFrontier,
   runPlan,
-} from "../src/engine/index.js";
+} from "../src/engine/index.ts";
 import { parseCsvStatement, dedupeTransactions } from "../src/utils/statementParser.js";
 import { getAlerta } from "../src/pages/portfolioHelpers.js";
 import { createRequire } from "node:module";

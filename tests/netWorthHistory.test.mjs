@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calcNetWorthMonthlyHistory } from "../src/engine/netWorthHistory.js";
+import { calcNetWorthMonthlyHistory } from "../src/engine/netWorthHistory.ts";
 
 test("FM, Carro e Casa que comecam em Abril ficam a 0 em Jan-Mar e batem no saldo atual em Nov", () => {
   const accounts = [

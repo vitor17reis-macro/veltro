@@ -2,7 +2,7 @@ import React from "react";
 import { Badge, TableHeader, TableRow } from "../../components/ui";
 import DarkDropdown from "../../components/DarkDropdown";
 
-export default function PortfolioFiscalidadeTab({
+function PortfolioFiscalidadeTab({
   T,
   cardSurfaceStyle,
   formatEur,
@@ -275,3 +275,5 @@ export default function PortfolioFiscalidadeTab({
           </div>
         );
 }
+
+export default React.memo(PortfolioFiscalidadeTab);

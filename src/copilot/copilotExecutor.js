@@ -1,6 +1,6 @@
 import { parseCopilotCommand, normalizePT } from "./semanticEngine.js";
 import { getPL } from "../pages/portfolioHelpers.js";
-import { ff, ff2, calcRebalanceamento, mLabel } from "../engine/index.js";
+import { ff, ff2, calcRebalanceamento, mLabel } from "../engine/index";
 import { getDefaultCheckingAccount, findSP500OrAsset } from "./executor/executorHelpers.js";
 import { handleCashboardIntents } from "./executor/cashboardIntents.js";
 import { handleAnalyticsIntents } from "./executor/analyticsIntents.js";

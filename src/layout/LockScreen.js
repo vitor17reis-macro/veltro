@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 
 const COLORS = {
-  bg: "var(--v-bg, #0a0b0d)",
-  card: "var(--v-bg-card, #131417)",
-  border: "var(--v-border, #26282e)",
-  text: "var(--v-text, #ffffff)",
-  textSub: "var(--v-text-sub, #a1a8b3)",
-  textMuted: "var(--v-text-muted, #868d99)",
-  accent: "var(--v-accent, #22d3ee)",
-  danger: "var(--v-rose, #fb7185)",
+  bg: "var(--v-bg)",
+  card: "var(--v-bg-card)",
+  border: "var(--v-border)",
+  text: "var(--v-text)",
+  textSub: "var(--v-text-sub)",
+  textMuted: "var(--v-text-muted)",
+  accent: "var(--v-accent)",
+  danger: "var(--v-rose)",
 };
 
 export default function LockScreen({ onUnlock, canTouchID }) {
@@ -59,7 +59,7 @@ export default function LockScreen({ onUnlock, canTouchID }) {
       {canTouchID && (
         <button type="button" onClick={tentarTouchID} disabled={tentandoTouchID} style={{
           padding: "12px 28px", fontSize: 12, fontWeight: 700, textTransform: "uppercase",
-          background: COLORS.accent, color: "var(--v-on-accent, #001014)", border: "none", borderRadius: 10,
+          background: COLORS.accent, color: "var(--v-on-accent)", border: "none", borderRadius: 10,
           cursor: tentandoTouchID ? "default" : "pointer", opacity: tentandoTouchID ? 0.6 : 1,
         }}>{tentandoTouchID ? "A verificar..." : "Desbloquear com Touch ID"}</button>
       )}

@@ -1,4 +1,40 @@
-Última atualização: 2026-12-30 (Release `v1.9.0` — Supply Chain `0` Vulns Runtime, Teste Disaster Recovery `.db.enc`, Acessibilidade `a11y`, `React.memo` & Tokens de Cor)
+Última atualização: 2026-12-30 (Release `v2.0.0` — Motor Financeiro & Fiscal PT 100% TypeScript, Parser Multi-Corretora EU/PT, Anexo J IRS PT, Tokens CSS & `React.memo`)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v2.0.0`, base `1e9263a`)
+
+## 1. FASE 1 — MOTOR FINANCEIRO & FISCAL PT 100% TYPESCRIPT (`src/engine/`)
+- Migrados os `7` ficheiros `.js` restantes de `src/engine/` para TypeScript estrito (`formatters.ts`, `netWorthHistory.ts`, `riskAnalytics.ts`, `planEngine.ts`, `pensoesPT.ts`, `fireMetrics.ts`, `index.ts`) com interfaces explícitas em `src/engine/engineTypes.ts` e modularização de `src/engine/monteCarlo.ts` (`0` ficheiros `> 1.000` linhas, `0` erros `tsc --noEmit`, `0` novos `: any`).
+- `src/engine/`: **`11/11` ficheiros `.ts` (`100%`)**; `src/` global: **`13/102` `.ts` (`12,7%`)**.
+- Adicionado hook ESM nativo de resolução `.ts` (`tests/helpers/tsResolveHook.mjs` + `tsResolveLoader.mjs`) integrado em `package.json` (`--import ./tests/helpers/tsResolveHook.mjs`) para compatibilidade simultânea sem novas dependências entre `tsc 4.9`, `Vite 8` e `Node 22 --test`.
+
+## 2. FASE 2 — CORRETORAS EU/PT & ANEXO J (IRS PT)
+- **`src/utils/brokerStatementParser.ts`:** módulo puro tipado (zero novos pacotes npm) para importação CSV de **DEGIRO**, **Trading 212** e **Interactive Brokers** (`,`/`;`, BOM UTF-8, decimais PT/EN, `EUR`/`USD`/`GBP`/`GBX ÷ 100`, comissões, retenção na fonte, inferência de país via ISIN e deduplicação idempotente compatível com `portfolioStore.ts`). `Portfolio.js` (`Transações`) mantido 100% intacto.
+- **`src/engine/marketAnalytics.ts` (`calcAnexoJResumo`):** nova função pura tipada que agrupa dividendos estrangeiros ao cêntimo por país da fonte (com código AT + código `E11`) e por ticker para preenchimento do **Quadro 8 do Anexo J (IRS PT)**, excluindo dividendos domésticos `PT` e anos fora do alvo.
+
+## 3. FASE 3 — TOKENS CSS, `React.memo` & VERSÃO
+- **Tokens CSS (`283 → 241` hexes fora de `.css` em `src/`, meta `<= 255`):** adicionados tokens semânticos `--v-cyan`, `--v-teal`, `--v-emerald`, `--v-amber`, `--v-amber-strong`, `--v-orange`, `--v-rose`, `--v-blue`, `--v-violet`, `--v-purple` e `--v-on-accent` em `src/index.css` (`:root` dark + `body.theme-light` com contraste WCAG AA), suporte `color-mix()` em `Badge` (`src/components/ui/index.js`), e limpeza de hexes em `fireMetrics.ts`, `planEngine.ts`, `riskAnalytics.ts`, `LockScreen.js` e `ToastContext.js`.
+- **`React.memo` (`6 → 13`, meta `>= 12`):** aplicado em `MovimentosAnaliseTab`, `MovimentosContasTab`, `MovimentosOrcamentosTab`, `MovimentosRecorrentesTab`, `PensoesSegSocialTab`, `PensoesBridgeTab` e `PortfolioFiscalidadeTab` (sem alterar `Portfolio.js` nem quebrar tema/`.money-blur`).
+- **`package.json`:** versão atualizada para `2.0.0`.
+
+## 4. FASE 4 — TESTES COMPORTAMENTAIS (`tests/v200Behavioral.test.mjs`)
+- 4 novos testes 100% comportamentais (zero `.includes()` em código-fonte):
+  1. `parseBrokerStatement` (DEGIRO — BOM UTF-8, `;`, decimais PT, compra/venda e comissões).
+  2. `parseBrokerStatement` (Trading 212 — compras, vendas e dividendos com retenção na fonte e conversão EUR).
+  3. `parseBrokerStatement` (Interactive Brokers — `GBX ÷ 100 → GBP`, Activity Statement multi-secção com withholding tax e deduplicação idempotente).
+  4. `calcAnexoJResumo` (agregação ao cêntimo por país/ticker/ano no Quadro 8 Anexo J IRS PT e exclusão de dividendos `PT`).
+
+## 5. MÉTRICAS ANTES / DEPOIS (`v1.9.0 1e9263a` → `v2.0.0`)
+| Métrica | `v1.9.0` (`1e9263a`) | `v2.0.0` |
+|---|---|---|
+| TypeScript em `src/engine/` | `2/9` (`22,2%`) | **`11/11` (`100%`)** |
+| TypeScript em `src/` | `2/97` (`2,1%`) | **`13/102` (`12,7%`)** |
+| `: any` em `src/*.ts` | `1` | **`1`** (`0` novos) |
+| Hexes fora de `.css` em `src/` | `283` | **`241`** (`<= 255`) |
+| `React.memo` em `src/` | `6` | **`13`** (`>= 12`) |
+| Ficheiros `> 1.000` linhas (`src/` + `electron*`) | `0` | **`0`** |
+| `npm audit --omit=dev` | `0 vulnerabilities` | **`0 vulnerabilities`** |
+
+---
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v1.9.0`, base `44a584a`)
 

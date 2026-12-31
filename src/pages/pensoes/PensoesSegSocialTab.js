@@ -1,3 +1,4 @@
+import React from "react";
 import {
   Card, KpiCard, Slider, TableHeader, TableRow,
 } from "../../components/ui";
@@ -13,7 +14,7 @@ import {
 } from "../../components/charts/chartTheme";
 import { safeNum, FUTURE_SCENARIOS, PillGroup, SectionTitle } from "./pensoesHelpers";
 
-export default function PensoesSegSocialTab({
+function PensoesSegSocialTab({
   T,
   iasAtivo,
   fsAtivo,
@@ -251,3 +252,5 @@ export default function PensoesSegSocialTab({
     </div>
   );
 }
+
+export default React.memo(PensoesSegSocialTab);

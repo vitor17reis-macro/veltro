@@ -3,7 +3,7 @@ import DarkDropdown from "../../components/DarkDropdown";
 import { Card, Badge } from "../../components/ui";
 import { ff2 as ff, fData } from "../../engine";
 
-export default function MovimentosRecorrentesTab({
+function MovimentosRecorrentesTab({
   T,
   activeYm,
   dbState,
@@ -183,3 +183,5 @@ export default function MovimentosRecorrentesTab({
         </div>
   );
 }
+
+export default React.memo(MovimentosRecorrentesTab);

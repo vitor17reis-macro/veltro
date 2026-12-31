@@ -2,45 +2,129 @@
 // Cobre as 6 contas reais: Conta à Ordem (+ Cartão SA), Fundo de Maneio, Poupança Carro,
 // Poupança Casa, Investimentos Tradicional (ETFs/Ações) e Investimentos Crypto.
 
-/**
- * @typedef {Object} NetWorthMonthlyPoint
- * @property {string} label - Abreviatura do mês (ex: "Jan")
- * @property {string} ym - Ano-mês ISO (ex: "2026-01")
- * @property {number} Ordem
- * @property {number} FM
- * @property {number} Carro
- * @property {number} Casa
- * @property {number} Tradicional
- * @property {number} Crypto
- * @property {number} Total
- */
+export interface NetWorthMonthlyPoint {
+  label: string;
+  ym: string;
+  Ordem: number;
+  FM: number;
+  Carro: number;
+  Casa: number;
+  Tradicional: number;
+  Crypto: number;
+  Total: number;
+}
 
-/**
- * @typedef {Object} PortfolioPosition
- * @property {string} ticker
- * @property {string} [nome]
- * @property {string} categoria - "Crypto" | "ETF" | "Ações" | "Outro"
- * @property {number} quantidade
- * @property {number} [precoMedio]
- * @property {number} [precoActual]
- * @property {Array<{ data?: string, date?: string, tipo?: string, type?: string, quantidade?: number, qty?: number }>} [transacoes]
- */
+export interface NetWorthPositionTx {
+  data?: string;
+  date?: string;
+  tipo?: string;
+  type?: string;
+  quantidade?: number | string;
+  qty?: number | string;
+  preco?: number | string;
+  price?: number | string;
+}
 
-const MONTH_NAMES_PT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+export interface PortfolioPosition {
+  ticker: string;
+  nome?: string;
+  categoria: string;
+  quantidade: number;
+  precoMedio?: number;
+  precoActual?: number;
+  transacoes?: NetWorthPositionTx[];
+}
 
-const OUTFLOW_TYPES = new Set(["expense", "savings", "saving", "investment", "transfer"]);
+export interface SqlAccountRecord {
+  id: string | number;
+  name?: string;
+  type?: string;
+  current_balance?: number | string | null;
+  balance?: number | string | null;
+  initial_balance?: number | string | null;
+}
 
-function lastDayISO(ym) {
+export interface SqlTransactionRecord {
+  date?: string;
+  type?: string;
+  amount?: number | string | null;
+  account_id?: string | number | null;
+  to_account_id?: string | number | null;
+  category?: string;
+  description?: string;
+}
+
+export interface YearMonthBuckets {
+  fm?: number | string | null;
+  car?: number | string | null;
+  cas?: number | string | null;
+  sp?: number | string | null;
+  crypto?: number | string | null;
+  livre?: number | string | null;
+  [key: string]: number | string | null | undefined;
+}
+
+export interface AccountFallbackBalances {
+  liq?: number;
+  fm?: number;
+  car?: number;
+  cas?: number;
+}
+
+export interface PriceHistoryPoint {
+  date?: string;
+  data?: string;
+  price?: number | string | null;
+  close?: number | string | null;
+  valor?: number | string | null;
+}
+
+export interface BuildSqlAccountMonthlySeriesParams {
+  months: string[];
+  curYm: string;
+  accounts?: SqlAccountRecord[];
+  transactions?: SqlTransactionRecord[];
+  byYearMonth?: Record<string, YearMonthBuckets>;
+  realByYm?: Record<string, YearMonthBuckets>;
+  accFallback?: AccountFallbackBalances;
+}
+
+export interface SqlAccountMonthlySeriesResult {
+  Ordem: Record<string, number>;
+  FM: Record<string, number>;
+  Carro: Record<string, number>;
+  Casa: Record<string, number>;
+}
+
+export interface CalcNetWorthMonthlyHistoryParams {
+  year?: number;
+  currentMonth?: number;
+  accounts?: SqlAccountRecord[];
+  transactions?: SqlTransactionRecord[];
+  byYearMonth?: Record<string, YearMonthBuckets>;
+  realByYm?: Record<string, YearMonthBuckets>;
+  accFallback?: AccountFallbackBalances;
+  portfolioPosicoes?: PortfolioPosition[];
+  priceHistoryByTicker?: Record<string, PriceHistoryPoint[]>;
+}
+
+const MONTH_NAMES_PT: readonly string[] = [
+  "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez",
+];
+
+const OUTFLOW_TYPES = new Set<string>(["expense", "savings", "saving", "investment", "transfer"]);
+
+function lastDayISO(ym: string): string {
   const [y, m] = ym.split("-").map(Number);
   const lastDay = new Date(y, m, 0).getDate();
   return `${ym}-${String(lastDay).padStart(2, "0")}`;
 }
 
-function getTxDeltaForGroup(tx, groupIds) {
+function getTxDeltaForGroup(tx: SqlTransactionRecord, groupIds: Array<string | number>): number {
   const amt = Number(tx.amount) || 0;
   if (amt === 0) return 0;
-  const fromIn = Boolean(tx.account_id) && groupIds.includes(tx.account_id);
-  const toIn = Boolean(tx.to_account_id) && groupIds.includes(tx.to_account_id);
+  const fromIn = tx.account_id != null && tx.account_id !== "" && groupIds.includes(tx.account_id);
+  const toIn = tx.to_account_id != null && tx.to_account_id !== "" && groupIds.includes(tx.to_account_id);
 
   // Transferência interna dentro do mesmo grupo (ex: Cartão SA -> Conta à Ordem) não altera o total do grupo
   if (fromIn && toIn) return 0;
@@ -48,7 +132,7 @@ function getTxDeltaForGroup(tx, groupIds) {
   let delta = 0;
   if (fromIn) {
     if (tx.type === "income") delta += amt;
-    else if (OUTFLOW_TYPES.has(tx.type)) delta -= amt;
+    else if (tx.type && OUTFLOW_TYPES.has(tx.type)) delta -= amt;
   }
   if (toIn) {
     delta += amt;
@@ -64,34 +148,37 @@ export function buildSqlAccountMonthlySeries({
   byYearMonth = {},
   realByYm = {},
   accFallback = {},
-}) {
+}: BuildSqlAccountMonthlySeriesParams): SqlAccountMonthlySeriesResult {
   const accList = Array.isArray(accounts) ? accounts : [];
   const txList = Array.isArray(transactions) ? transactions : [];
 
-  const getIds = (rx, typeFilter) =>
+  const getIds = (rx: RegExp, typeFilter?: (a: SqlAccountRecord) => boolean): Array<string | number> =>
     accList
-      .filter(a => rx.test(a.name || "") || (typeFilter && typeFilter(a)))
-      .map(a => a.id);
+      .filter((a) => rx.test(a.name || "") || (typeFilter ? typeFilter(a) : false))
+      .map((a) => a.id);
 
-  const ordemIds = getIds(/ordem|cart[aã]o\s*sa|\bsa\b/i, a => a.type === "checking" || a.type === "cash");
+  const ordemIds = getIds(/ordem|cart[aã]o\s*sa|\bsa\b/i, (a) => a.type === "checking" || a.type === "cash");
   const fmIds = getIds(/maneio|emerg[eê]ncia|reserva/i);
   const carroIds = getIds(/carro|ve[ií]culo/i);
   const casaIds = getIds(/casa|im[oó]vel|habita/i);
 
-  const getGroupBalance = (ids, fallbackVal) => {
+  const getGroupBalance = (ids: Array<string | number>, fallbackVal?: number): number => {
     if (!ids.length) return Number(fallbackVal) || 0;
     const sum = accList
-      .filter(a => ids.includes(a.id))
+      .filter((a) => ids.includes(a.id))
       .reduce((s, a) => s + (Number(a.current_balance ?? a.balance ?? a.initial_balance) || 0), 0);
-    return sum > 0 || accList.some(a => ids.includes(a.id)) ? sum : (Number(fallbackVal) || 0);
+    return sum > 0 || accList.some((a) => ids.includes(a.id)) ? sum : (Number(fallbackVal) || 0);
   };
 
   // Acumulação direta a partir de Janeiro (forward accumulation):
   // - Se a conta tiver movimentos próprios no SQLite (account_id / to_account_id), acumula-os mês a mês desde Jan.
   // - Caso contrário (ex: metas sem to_account_id), acumula os fluxos mensais de byYearMonth[ym][bucketKey].
-  // - Assim, meses anteriores ao início (Jan-Mar para FM/Carro/Casa) ficam a €0 e Jan da Ordem reflete o fluxo livre real.
-  const buildSeries = (ids, currentBal, bucketKey = null) => {
-    const flowByYm = {};
+  const buildSeries = (
+    ids: Array<string | number>,
+    currentBal: number,
+    bucketKey: string | null = null,
+  ): Record<string, number> => {
+    const flowByYm: Record<string, number> = {};
     let matchedTxCount = 0;
 
     for (const t of txList) {
@@ -111,11 +198,11 @@ export function buildSqlAccountMonthlySeries({
       }
     }
 
-    const res = {};
+    const res: Record<string, number> = {};
     let running = 0;
     for (let i = 0; i < months.length; i++) {
       const ym = months[i];
-      running += (flowByYm[ym] || 0);
+      running += flowByYm[ym] || 0;
       res[ym] = Math.round(running * 100) / 100;
     }
     // Se não houve nenhum fluxo registado mas existe realByYm (accumRealData), usa-o diretamente
@@ -127,7 +214,13 @@ export function buildSqlAccountMonthlySeries({
       }
     }
     // Se ainda não houve nenhum fluxo registado mas existe saldo atual, mantém o saldo apenas no mês atual
-    if (matchedTxCount === 0 && Object.keys(flowByYm).length === 0 && currentBal > 0 && months.length > 0 && res[months[months.length - 1]] === 0) {
+    if (
+      matchedTxCount === 0 &&
+      Object.keys(flowByYm).length === 0 &&
+      currentBal > 0 &&
+      months.length > 0 &&
+      res[months[months.length - 1]] === 0
+    ) {
       res[months[months.length - 1]] = Math.max(0, Math.round(currentBal * 100) / 100);
     }
     return res;
@@ -135,8 +228,8 @@ export function buildSqlAccountMonthlySeries({
 
   // Conta à Ordem (+ SA): retro-cálculo exato a partir do saldo atual real (revertendo transações futuras ym > curYm),
   // garantindo que o mês atual bate 100% com o banco e que meses anteriores preservam o saldo inicial real.
-  const buildOrdemRetroSeries = (ids, currentBal) => {
-    const flowByYm = {};
+  const buildOrdemRetroSeries = (ids: Array<string | number>, currentBal: number): Record<string, number> => {
+    const flowByYm: Record<string, number> = {};
     let futureDelta = 0;
 
     for (const t of txList) {
@@ -148,12 +241,12 @@ export function buildSqlAccountMonthlySeries({
       else flowByYm[ym] = (flowByYm[ym] || 0) + delta;
     }
 
-    const res = {};
+    const res: Record<string, number> = {};
     let running = currentBal - futureDelta;
     for (let i = months.length - 1; i >= 0; i--) {
       const ym = months[i];
       res[ym] = Math.round(running * 100) / 100;
-      running -= (flowByYm[ym] || 0);
+      running -= flowByYm[ym] || 0;
     }
     return res;
   };
@@ -166,22 +259,24 @@ export function buildSqlAccountMonthlySeries({
   };
 }
 
-export function calcPositionQtyAtMonthEnd(pos, ym, year, has2026CryptoSqlBuys = false) {
+export function calcPositionQtyAtMonthEnd(
+  pos: PortfolioPosition | null | undefined,
+  ym: string,
+  year: number,
+  has2026CryptoSqlBuys = false,
+): number {
   const curQty = Math.max(0, Number(pos?.quantidade) || 0);
   if (curQty === 0) return 0;
 
   const isCrypto = pos?.categoria === "Crypto";
-  const txs = Array.isArray(pos?.transacoes) ? pos.transacoes : [];
+  const txs = pos && Array.isArray(pos.transacoes) ? pos.transacoes : [];
   const cutoff = lastDayISO(ym);
   const yearStart = `${year}-01-01`;
 
   if (txs.length === 0) {
-    // Sem histórico de transações detalhado: posições antigas Crypto entram desde Janeiro;
-    // outras posições também assumem existência se não há registo de data posterior.
     return curQty;
   }
 
-  // Soma líquida de todas as transações registadas dentro do ano atual (>= YYYY-01-01)
   let netYearTotal = 0;
   let netYearUntilCutoff = 0;
   let preYearTxsNet = 0;
@@ -203,30 +298,32 @@ export function calcPositionQtyAtMonthEnd(pos, ym, year, has2026CryptoSqlBuys = 
     }
   }
 
-  // Caso especial aprovado pelo utilizador:
-  // Posição Crypto antiga cuja data foi introduzida em 2026 mas sem compras reais no SQLite em 2026
-  // -> considera-se existente desde Janeiro.
+  // Posição Crypto antiga cuja data foi introduzida no ano sem compras reais no SQLite
   if (isCrypto && !hasPreYearTx && !has2026CryptoSqlBuys) {
     return curQty;
   }
 
-  // Quantidade que já existia antes de YYYY-01-01 (conciliada com curQty)
   const inferredPreYear = Math.max(0, curQty - netYearTotal);
   const baseJanQty = hasPreYearTx ? Math.max(preYearTxsNet, inferredPreYear) : (isCrypto ? inferredPreYear : 0);
 
   return Math.max(0, baseJanQty + netYearUntilCutoff);
 }
 
-export function getMonthEndPrice(pos, ym, isCurrent, priceHistoryByTicker = {}) {
+export function getMonthEndPrice(
+  pos: PortfolioPosition | null | undefined,
+  ym: string,
+  isCurrent: boolean,
+  priceHistoryByTicker: Record<string, PriceHistoryPoint[]> = {},
+): number {
   const curPrice = Number(pos?.precoActual) || Number(pos?.precoMedio) || 0;
   if (isCurrent) return curPrice;
 
-  const hist = priceHistoryByTicker?.[pos?.ticker];
+  const ticker = pos?.ticker || "";
+  const hist = ticker ? priceHistoryByTicker?.[ticker] : undefined;
   const cutoff = lastDayISO(ym);
 
   if (Array.isArray(hist) && hist.length > 0) {
-    // Procura o último ponto com data <= cutoff
-    let best = null;
+    let best: { date: string; price: number } | null = null;
     for (const pt of hist) {
       const d = (pt.date || pt.data || "").slice(0, 10);
       const p = Number(pt.price ?? pt.close ?? pt.valor);
@@ -236,14 +333,12 @@ export function getMonthEndPrice(pos, ym, isCurrent, priceHistoryByTicker = {}) 
       }
     }
     if (best) return best.price;
-    // Se a série histórica começar logo após cutoff (ex: início de Jan), usa o 1.º ponto disponível
-    const firstValid = hist.find(pt => Number(pt.price ?? pt.close) > 0);
+    const firstValid = hist.find((pt) => Number(pt.price ?? pt.close) > 0);
     if (firstValid) return Number(firstValid.price ?? firstValid.close);
   }
 
-  // Fallback seguro: último preço de transação até cutoff, ou precoMedio
-  const txs = Array.isArray(pos?.transacoes) ? pos.transacoes : [];
-  let txPrice = null;
+  const txs = pos && Array.isArray(pos.transacoes) ? pos.transacoes : [];
+  let txPrice: number | null = null;
   let txDate = "";
   for (const t of txs) {
     const d = (t.data || t.date || "").slice(0, 10);
@@ -266,7 +361,7 @@ export function calcNetWorthMonthlyHistory({
   accFallback = {},
   portfolioPosicoes = [],
   priceHistoryByTicker = {},
-} = {}) {
+}: CalcNetWorthMonthlyHistoryParams = {}): NetWorthMonthlyPoint[] {
   const curM = Math.max(1, Math.min(12, Number(currentMonth) || 1));
   const months = Array.from({ length: curM }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
   const curYm = months[months.length - 1];
@@ -281,22 +376,23 @@ export function calcNetWorthMonthlyHistory({
     accFallback,
   });
 
-  // Verifica se houve compras de Crypto registadas no SQLite em `year`
   const has2026CryptoSqlBuys = Object.entries(byYearMonth || {}).some(
-    ([ym, b]) => ym.startsWith(`${year}-`) && (Number(b?.crypto) || 0) > 0
+    ([ym, b]) => ym.startsWith(`${year}-`) && (Number(b?.crypto) || 0) > 0,
   );
 
-  // Acumulado de aportes em Inv. Tradicional no Veltro Operacional (SQLite), caso o Portfólio tenha datas editadas
   const tradAccIds = (accounts || [])
-    .filter(a => /tradicional|etf|a[cç][oõ]es/i.test(a.name || ""))
-    .map(a => a.id);
-  const tradSqlAccumByYm = {};
+    .filter((a) => /tradicional|etf|a[cç][oõ]es/i.test(a.name || ""))
+    .map((a) => a.id);
+  const tradSqlAccumByYm: Record<string, number> = {};
   let tradSqlRun = 0;
   for (const ym of months) {
     let mFlow = 0;
-    for (const t of (transactions || [])) {
+    for (const t of transactions || []) {
       if ((t.date || "").slice(0, 7) !== ym) continue;
-      if (tradAccIds.includes(t.to_account_id) || (t.type === "investment" && /tradicional|sp\s*500|sxr8|etf/i.test(`${t.category || ""} ${t.description || ""}`))) {
+      if (
+        (t.to_account_id != null && tradAccIds.includes(t.to_account_id)) ||
+        (t.type === "investment" && /tradicional|sp\s*500|sxr8|etf/i.test(`${t.category || ""} ${t.description || ""}`))
+      ) {
         mFlow += Number(t.amount) || 0;
       }
     }

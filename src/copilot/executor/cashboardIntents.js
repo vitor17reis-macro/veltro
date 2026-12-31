@@ -1,5 +1,5 @@
 import { normalizePT } from "../semanticEngine.js";
-import { ff, ff2, mLabel } from "../../engine/index.js";
+import { ff, ff2, mLabel } from "../../engine/index";
 import { findMatchingTx } from "./executorHelpers.js";
 
 export function handleCashboardIntents(ctx) {

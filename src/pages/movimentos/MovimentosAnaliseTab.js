@@ -6,7 +6,7 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell,
 } from "recharts";
 
-export default function MovimentosAnaliseTab({
+function MovimentosAnaliseTab({
   T,
   activeYm,
   dbState,
@@ -116,3 +116,5 @@ export default function MovimentosAnaliseTab({
         </div>
   );
 }
+
+export default React.memo(MovimentosAnaliseTab);

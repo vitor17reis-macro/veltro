@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calcMaisValiasRealizadas } from "../src/engine/index.js";
+import { calcMaisValiasRealizadas } from "../src/engine/index.ts";
 
 test("calcMaisValiasRealizadas apura ganho por custo medio ponderado apenas no ano pedido", () => {
   const posicoes = [{

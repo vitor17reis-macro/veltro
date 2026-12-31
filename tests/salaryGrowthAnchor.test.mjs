@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runPlan, runPlanWithRegimes } from '../src/engine/index.js';
+import { runPlan, runPlanWithRegimes } from '../src/engine/index.ts';
 
 const baseCfg = {
   sal: 2000,

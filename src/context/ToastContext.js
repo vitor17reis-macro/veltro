@@ -35,11 +35,11 @@ export const ToastProvider = ({ children }) => {
 function ToastContainer({ toasts, onDismiss }) {
   const { T } = useApp();
   const COLORS = {
-    success: T.green || "#34d399",
-    error: T.rose || "#fb7185",
-    danger: T.rose || "#fb7185",
-    warning: T.amber || "#fbbf24",
-    info: T.cyan || "#22d3ee",
+    success: T.green || "var(--v-emerald)",
+    error: T.rose || "var(--v-rose)",
+    danger: T.rose || "var(--v-rose)",
+    warning: T.amber || "var(--v-amber)",
+    info: T.cyan || "var(--v-cyan)",
   };
   const ICONS = { success: "✓", error: "✕", danger: "✕", warning: "⚠", info: "ℹ" };
 
@@ -60,7 +60,7 @@ function ToastContainer({ toasts, onDismiss }) {
             style={{
               pointerEvents: "auto", cursor: "pointer",
               display: "flex", alignItems: "center", gap: 10,
-              background: T.bgCard || "#131417", border: `1px solid ${c}40`,
+              background: T.bgCard || "var(--v-bg-card)", border: `1px solid ${String(c).startsWith("var(") ? `color-mix(in srgb, ${c} 25%, transparent)` : `${c}40`}`,
               borderRadius: 10, padding: "12px 16px", minWidth: 220, maxWidth: 360,
               boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
               animation: "toast-in 0.2s ease-out",
@@ -71,7 +71,7 @@ function ToastContainer({ toasts, onDismiss }) {
               background: `${c}20`, color: c, fontSize: 10, fontWeight: 800,
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>{ICONS[t.type] || ICONS.success}</span>
-            <span style={{ fontSize: 12, color: T.text || "#fff", lineHeight: 1.4, flex: 1 }}>{t.message}</span>
+            <span style={{ fontSize: 12, color: T.text || "var(--v-text)", lineHeight: 1.4, flex: 1 }}>{t.message}</span>
             {t.action?.label && typeof t.action?.onClick === "function" && (
               <button
                 type="button"

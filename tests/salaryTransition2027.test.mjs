@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runPlan } from "../src/engine/index.js";
+import { runPlan } from "../src/engine/index.ts";
 
 test("Transição salarial Janeiro 2027 aplica sal_novo sem duplicar aumento em Abril 2027 e cresce em Janeiro 2028", () => {
   const plan = runPlan({

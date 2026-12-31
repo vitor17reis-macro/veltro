@@ -9,8 +9,8 @@ import {
   calcFireBridgeSimulation,
   estimarTaxaEfetivaIRS,
   buildUnifiedFireAssumptions,
-} from "../src/engine/pensoesPT.js";
-import { runPlan, calcMonteCarloFIRE, calcSequenceRisk } from "../src/engine/index.js";
+} from "../src/engine/pensoesPT.ts";
+import { runPlan, calcMonteCarloFIRE, calcSequenceRisk } from "../src/engine/index.ts";
 
 test("calcIdadePessoalReforma reduz 4 meses por ano acima de 40 com minimo de 60", () => {
   const normal = PT_PENSION_CONSTANTS.IDADE_NORMAL_2027_ANOS;
