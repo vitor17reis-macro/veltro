@@ -724,6 +724,14 @@ ipcMain.handle('backups-restore-sqlite', async (event, payload) => {
   const appEncrypted = ficheiroPrincipalEstaEncriptado();
 
   if (isEncryptedBackup) {
+    if (Date.now() < pinLockUntil) {
+      return {
+        ok: false,
+        locked: true,
+        retryAfterMs: pinLockUntil - Date.now(),
+        error: 'Demasiadas tentativas. Aguarda um momento.',
+      };
+    }
     if (!pin || String(pin).length < 4) {
       return { ok: false, error: 'PIN obrigatório para restaurar backup encriptado' };
     }
@@ -755,7 +763,14 @@ ipcMain.handle('backups-restore-sqlite', async (event, payload) => {
       } catch {
         match = false;
       }
-      if (!match) return { ok: false, error: 'PIN incorreto' };
+      if (!match) {
+        pinFailedAttempts++;
+        if (pinFailedAttempts >= 5) {
+          pinLockUntil = Date.now() + 30000;
+        }
+        await savePinLockoutState(pinFailedAttempts, pinLockUntil);
+        return { ok: false, error: 'PIN incorreto' };
+      }
     }
 
     // Validar integridade AES-256-GCM antes de tocar no ficheiro vivo
@@ -771,6 +786,10 @@ ipcMain.handle('backups-restore-sqlite', async (event, payload) => {
     if (!plainCheckBuf || plainCheckBuf.length < 16 || plainCheckBuf.subarray(0, 16).toString('utf8') !== 'SQLite format 3\0') {
       return { ok: false, error: 'Conteúdo decifrado não é uma base de dados SQLite válida' };
     }
+
+    pinFailedAttempts = 0;
+    pinLockUntil = 0;
+    await savePinLockoutState(0, 0);
 
     closeSharedSqliteDb();
     let preRestoreCreated = false;
