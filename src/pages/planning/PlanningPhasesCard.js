@@ -2,7 +2,7 @@ import React from "react";
 import { Card } from "../../components/ui";
 import { ff, pp } from "../../engine";
 
-export default function PlanningPhasesCard({
+function PlanningPhasesCard({
   cSub,
   cText,
   phasesTimeline,
@@ -22,12 +22,16 @@ export default function PlanningPhasesCard({
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button
+          type="button"
+          aria-label="Abrir assistente passo-a-passo de idade e plano"
           className="tab-btn purple on"
           onClick={() => window.dispatchEvent(new CustomEvent("show-onboarding"))}
         >
           🧙 Assistente Passo-a-Passo (Idade & Plano)
         </button>
         <button
+          type="button"
+          aria-label={showSliders ? "Fechar editor de parâmetros do plano" : "Abrir editor de parâmetros do plano"}
           className={`tab-btn cyan ${showSliders ? "on" : ""}`}
           onClick={() => setShowSliders(s => !s)}
         >
@@ -106,3 +110,5 @@ export default function PlanningPhasesCard({
   </Card>
   );
 }
+
+export default React.memo(PlanningPhasesCard);

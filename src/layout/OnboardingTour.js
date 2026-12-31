@@ -580,6 +580,8 @@ export default function OnboardingTour() {
           <div style={{ display: "flex", gap: 10 }}>
             {step > 0 && (
               <button
+                type="button"
+                aria-label="Voltar ao passo anterior"
                 onClick={() => setStep(s => s - 1)}
                 style={{ padding: "10px 20px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", background: "transparent", color: T.textSub, border: `1px solid ${T.border}`, borderRadius: 10, cursor: "pointer" }}
               >
@@ -588,6 +590,8 @@ export default function OnboardingTour() {
             )}
             {step < 3 ? (
               <button
+                type="button"
+                aria-label="Avançar para o passo seguinte"
                 onClick={() => setStep(s => s + 1)}
                 style={{ padding: "10px 24px", fontSize: 11, fontWeight: 800, textTransform: "uppercase", background: T.text, color: T.bg, border: "none", borderRadius: 10, cursor: "pointer" }}
               >
@@ -595,6 +599,8 @@ export default function OnboardingTour() {
               </button>
             ) : (
               <button
+                type="button"
+                aria-label="Guardar e concluir configuração do plano"
                 onClick={handleSaveAll}
                 disabled={saving}
                 style={{ padding: "10px 26px", fontSize: 12, fontWeight: 900, textTransform: "uppercase", background: T.cyan, color: "#000", border: "none", borderRadius: 10, cursor: "pointer" }}

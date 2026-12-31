@@ -26,13 +26,13 @@ export default class ErrorBoundary extends React.Component {
         alignItems: "center",
         justifyContent: "center",
         padding: 32,
-        background: "#090b10",
-        color: "#f8fafc",
+        background: "var(--v-bg)",
+        color: "var(--v-text)",
       }}>
         <div style={{
           maxWidth: 480,
           width: "100%",
-          background: "#11141c",
+          background: "var(--v-bg-card)",
           border: "1px solid rgba(244,63,94,0.4)",
           borderRadius: 18,
           padding: 28,
@@ -41,7 +41,7 @@ export default class ErrorBoundary extends React.Component {
           gap: 14,
           boxShadow: "0 20px 50px rgba(0,0,0,0.5)",
         }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: "#fb7185", textTransform: "uppercase", letterSpacing: "0.1em" }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: "rgba(251, 113, 133, 1)", textTransform: "uppercase", letterSpacing: "0.1em" }}>
             ⚠ Proteção Anti-Crash Veltro PRO
           </div>
           <div style={{ fontSize: 18, fontWeight: 800 }}>
@@ -49,8 +49,8 @@ export default class ErrorBoundary extends React.Component {
           </div>
           <div style={{
             fontSize: 12,
-            color: "#94a3b8",
-            background: "#090b10",
+            color: "var(--v-text-sub)",
+            background: "var(--v-bg)",
             border: "1px solid rgba(255,255,255,0.08)",
             borderRadius: 10,
             padding: "10px 12px",
@@ -71,8 +71,8 @@ export default class ErrorBoundary extends React.Component {
                 padding: "10px 14px",
                 borderRadius: 10,
                 border: "none",
-                background: "#22d3ee",
-                color: "#04131c",
+                background: "var(--v-accent)",
+                color: "var(--v-bg)",
                 fontWeight: 800,
                 fontSize: 12,
                 cursor: "pointer",
@@ -88,7 +88,7 @@ export default class ErrorBoundary extends React.Component {
                 borderRadius: 10,
                 border: "1px solid rgba(255,255,255,0.14)",
                 background: "transparent",
-                color: "#e2e8f0",
+                color: "var(--v-text)",
                 fontWeight: 700,
                 fontSize: 12,
                 cursor: "pointer",

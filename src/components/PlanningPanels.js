@@ -227,6 +227,7 @@ export function DecisionJournalCard({ decisionLog, savePlanConfig, currentParams
                     <button
                       type="button"
                       title="Restaurar os parâmetros anteriores a esta alteração"
+                  aria-label="Restaurar os parâmetros anteriores a esta alteração"
                       onClick={() => {
                         const prev = item.prevSnapshot;
                         const currSnap = currentParams ? {

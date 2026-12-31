@@ -482,6 +482,8 @@ export default function Movimentos() {
           </button>
 
           <button
+            type="button"
+            aria-label={`Enviar movimentos de ${activeYm} para Auditoria Mensal`}
             onClick={handleSendMonthToTracker}
             style={{
               padding: "10px 16px", borderRadius: 10, cursor: "pointer", fontSize: 12, fontWeight: 800,
@@ -641,8 +643,10 @@ export default function Movimentos() {
                       </div>
                       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
                         <button
+                          type="button"
                           onClick={() => handleEditTx(tx)}
                           title="Editar movimento"
+                          aria-label={`Editar movimento ${tx.description || ""}`}
                           style={{ background: "transparent", border: "none", color: T.cyan, cursor: "pointer", fontSize: 12 }}
                         >
                           ✎
@@ -669,7 +673,9 @@ export default function Movimentos() {
                   {filteredTxs.length > txLimit && (
                     <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 10, padding: "12px 0" }}>
                       <button
-                        onClick={() => setTxLimit(l => l + 150)}
+                        type="button"
+              aria-label="Carregar mais movimentos"
+              onClick={() => setTxLimit(l => l + 150)}
                         style={{ padding: "7px 14px", borderRadius: 8, border: `1px solid ${T.cyan}40`, background: `${T.cyan}12`, color: T.cyan, fontSize: 11, fontWeight: 700, cursor: "pointer" }}
                       >
                         Carregar mais (+{Math.min(150, filteredTxs.length - txLimit)} de {filteredTxs.length - txLimit} restantes)

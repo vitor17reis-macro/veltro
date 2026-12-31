@@ -307,6 +307,7 @@ function TrackerContent({ context }) {
             </Badge>
             <button
               type="button"
+              aria-label={isConfirmed ? "Reabrir auditoria do mês" : "Fechar e bloquear auditoria do mês"}
               onClick={toggleConfirm}
               style={{
                 padding: "9px 15px", borderRadius: T.radiusSm || 8, cursor: "pointer", fontSize: 11, fontWeight: 800,
@@ -333,6 +334,7 @@ function TrackerContent({ context }) {
             <button
               type="button"
               disabled={isSyncing}
+              aria-label="Sincronizar este mês a partir do CashBoard SQLite"
               onClick={() => handleSyncFromCashboard(false)}
               title="Preenche automaticamente salários, despesas e aportes deste mês a partir do CashBoard SQLite"
               style={{
@@ -351,6 +353,7 @@ function TrackerContent({ context }) {
             </button>
             <button
               type="button"
+              aria-label="Abrir checklist de fim de mês"
               onClick={() => setShowChecklist(true)}
               style={{
                 padding: "7px 12px", borderRadius: T.radiusSm || 8, cursor: "pointer", fontSize: 11, fontWeight: 700,
@@ -361,6 +364,7 @@ function TrackerContent({ context }) {
             </button>
             <button
               type="button"
+              aria-label="Alternar modo de comparação de meses"
               onClick={() => { setCompareMode(m => !m); setCompareSelection([]); setBatchMode(false); setBatchSelection([]); }}
               style={{
                 padding: "7px 11px", borderRadius: T.radiusSm || 8, cursor: "pointer", fontSize: 11, fontWeight: 700,
@@ -371,6 +375,7 @@ function TrackerContent({ context }) {
             >{compareMode ? "✕ Cancelar" : "⇄ Comparar"}</button>
             <button
               type="button"
+              aria-label="Alternar seleção de meses em lote"
               onClick={() => { setBatchMode(m => !m); setBatchSelection([]); setCompareMode(false); setCompareSelection([]); }}
               style={{
                 padding: "7px 11px", borderRadius: T.radiusSm || 8, cursor: "pointer", fontSize: 11, fontWeight: 700,
@@ -382,6 +387,7 @@ function TrackerContent({ context }) {
             <button
               type="button"
               disabled={isSyncing}
+              aria-label="Sincronizar todos os meses em aberto"
               onClick={() => handleSyncFromCashboard(true)}
               title="Sincroniza apenas meses em aberto (rascunho). Meses já auditados/fechados (LOCKED) nunca são alterados."
               style={{

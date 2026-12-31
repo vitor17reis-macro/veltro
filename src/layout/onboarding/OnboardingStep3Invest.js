@@ -1,7 +1,8 @@
+import React from "react";
 import { ff, pp, mLabel } from "../../engine";
 import { Slider } from "../../components/ui";
 
-export default function OnboardingStep3Invest({
+function OnboardingStep3Invest({
   T,
   sal,
   planStartYear,
@@ -34,12 +35,16 @@ export default function OnboardingStep3Invest({
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             <button
+              type="button"
+              aria-label="Ativar investimento em ETF"
               onClick={() => { setInvestEtf(true); if (sp_pct <= 0) setSpPct(0.10); }}
-              style={{ flex: 1, padding: "8px 10px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800, background: investEtf ? T.cyan : T.bgInput, color: investEtf ? "#000" : T.textSub, border: `1px solid ${investEtf ? T.cyan : T.border}` }}
+              style={{ flex: 1, padding: "8px 10px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800, background: investEtf ? T.cyan : T.bgInput, color: investEtf ? T.bg : T.textSub, border: `1px solid ${investEtf ? T.cyan : T.border}` }}
             >✓ Sim, quero ETF</button>
             <button
+              type="button"
+              aria-label="Não investir em ETF"
               onClick={() => { setInvestEtf(false); setSpPct(0); }}
-              style={{ flex: 1, padding: "8px 10px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800, background: !investEtf ? T.rose : T.bgInput, color: !investEtf ? "#fff" : T.textSub, border: `1px solid ${!investEtf ? T.rose : T.border}` }}
+              style={{ flex: 1, padding: "8px 10px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800, background: !investEtf ? T.rose : T.bgInput, color: !investEtf ? (T.isDark ? T.text : T.bgCard) : T.textSub, border: `1px solid ${!investEtf ? T.rose : T.border}` }}
             >✕ Não</button>
           </div>
         </div>
@@ -56,8 +61,8 @@ export default function OnboardingStep3Invest({
       </div>
 
       {/* CARTÃO CRIPTO */}
-      <div style={{ background: T.bgInput, border: `1px solid ${investCrypto ? "#ff550060" : T.border}`, borderRadius: 14, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
-        <div style={{ fontSize: 11, fontWeight: 800, color: "#ff5500", textTransform: "uppercase" }}>
+      <div style={{ background: T.bgInput, border: `1px solid ${investCrypto ? `${T.orange}60` : T.border}`, borderRadius: 14, padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+        <div style={{ fontSize: 11, fontWeight: 800, color: T.orange, textTransform: "uppercase" }}>
           ₿ Criptoativos
         </div>
         <div style={{ background: T.bgCard, borderRadius: 10, padding: 12, border: `1px solid ${T.border}` }}>
@@ -66,18 +71,22 @@ export default function OnboardingStep3Invest({
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             <button
+              type="button"
+              aria-label="Ativar investimento em Criptoativos"
               onClick={() => { setInvestCrypto(true); if (crypto_m <= 0) setCryptoM(250); if (crypto_until_m <= 0) setCryptoUntilM(12); }}
-              style={{ flex: 1, padding: "8px 10px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800, background: investCrypto ? "#ff5500" : T.bgInput, color: investCrypto ? "#fff" : T.textSub, border: `1px solid ${investCrypto ? "#ff5500" : T.border}` }}
+              style={{ flex: 1, padding: "8px 10px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800, background: investCrypto ? T.orange : T.bgInput, color: investCrypto ? (T.isDark ? T.text : T.bgCard) : T.textSub, border: `1px solid ${investCrypto ? T.orange : T.border}` }}
             >✓ Sim, quero Cripto</button>
             <button
+              type="button"
+              aria-label="Não investir em Criptoativos"
               onClick={() => { setInvestCrypto(false); setCryptoM(0); setCryptoUntilM(0); }}
-              style={{ flex: 1, padding: "8px 10px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800, background: !investCrypto ? T.rose : T.bgInput, color: !investCrypto ? "#fff" : T.textSub, border: `1px solid ${!investCrypto ? T.rose : T.border}` }}
+              style={{ flex: 1, padding: "8px 10px", borderRadius: 8, cursor: "pointer", fontSize: 11, fontWeight: 800, background: !investCrypto ? T.rose : T.bgInput, color: !investCrypto ? (T.isDark ? T.text : T.bgCard) : T.textSub, border: `1px solid ${!investCrypto ? T.rose : T.border}` }}
             >✕ Não</button>
           </div>
         </div>
         {investCrypto ? (
           <>
-            <Slider label="Aporte Mensal Fixo em Cripto (€)" value={crypto_m} min={25} max={1000} step={25} onChange={setCryptoM} fmtFn={ff} color="#ff5500" />
+            <Slider label="Aporte Mensal Fixo em Cripto (€)" value={crypto_m} min={25} max={1000} step={25} onChange={setCryptoM} fmtFn={ff} color={T.orange} />
             <Slider
               label="Até quando queres aportar em Cripto?"
               value={crypto_until_m}
@@ -86,9 +95,9 @@ export default function OnboardingStep3Invest({
               step={1}
               onChange={setCryptoUntilM}
               fmtFn={v => `Até Mês #${v} (${mLabel(v, planStartYear, planStartMonth)})`}
-              color="#ff5500"
+              color={T.orange}
             />
-            <Slider label="Crescimento Anual Esperado Cripto" value={crypto_ret} min={0} max={0.20} step={0.01} onChange={setCryptoRet} fmtFn={pp} color="#ff5500" />
+            <Slider label="Crescimento Anual Esperado Cripto" value={crypto_ret} min={0} max={0.20} step={0.01} onChange={setCryptoRet} fmtFn={pp} color={T.orange} />
           </>
         ) : (
           <div style={{ fontSize: 11, color: T.textMuted, padding: "18px 12px", textAlign: "center", background: T.bgCard, borderRadius: 10 }}>
@@ -99,3 +108,5 @@ export default function OnboardingStep3Invest({
     </div>
   );
 }
+
+export default React.memo(OnboardingStep3Invest);

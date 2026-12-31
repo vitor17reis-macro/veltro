@@ -267,12 +267,12 @@ export default function CopilotDrawer({ open, onClose }) {
               width: 32,
               height: 32,
               borderRadius: 10,
-              background: "linear-gradient(135deg, #22d3ee 0%, #0284c7 100%)",
+              background: `linear-gradient(135deg, ${T.cyan} 0%, ${T.accent} 100%)`,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               fontSize: 15,
-              color: "#04131c",
+              color: T.isDark ? T.bg : T.bgCard,
               fontWeight: 900,
               boxShadow: "0 4px 14px rgba(34,211,238,0.3)",
             }}>
@@ -436,6 +436,8 @@ export default function CopilotDrawer({ open, onClose }) {
 
               <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
                 <button
+                  type="button"
+                  aria-label="Confirmar ação do Copiloto"
                   onClick={handleConfirmAction}
                   disabled={executing}
                   style={{
@@ -444,7 +446,7 @@ export default function CopilotDrawer({ open, onClose }) {
                     borderRadius: 8,
                     border: "none",
                     background: pendingAction.danger ? T.rose : T.green,
-                    color: T.isDark ? "#000" : "#ffffff",
+                    color: T.isDark ? T.bg : T.bgCard,
                     fontWeight: 800,
                     fontSize: 12,
                     cursor: "pointer",
@@ -549,6 +551,7 @@ export default function CopilotDrawer({ open, onClose }) {
           <button
             type="button"
             aria-expanded={showFlows}
+            aria-label="Mostrar ou ocultar fluxos guiados"
             onClick={() => setShowFlows(v => !v)}
             style={{
               fontSize: 11,
@@ -558,7 +561,7 @@ export default function CopilotDrawer({ open, onClose }) {
               whiteSpace: "nowrap",
               background: showFlows ? T.cyan : `${T.cyan}20`,
               border: `1px solid ${T.cyan}66`,
-              color: showFlows ? (T.isDark ? "#04131c" : "#ffffff") : T.cyan,
+              color: showFlows ? (T.isDark ? T.bg : T.bgCard) : T.cyan,
               cursor: "pointer",
               flexShrink: 0,
             }}
@@ -611,12 +614,13 @@ export default function CopilotDrawer({ open, onClose }) {
           />
           <button
             type="submit"
+            aria-label="Enviar mensagem ao Copiloto"
             style={{
               padding: "10px 16px",
               borderRadius: 10,
               border: "none",
               background: T.cyan,
-              color: T.isDark ? "#000" : "#ffffff",
+              color: T.isDark ? T.bg : T.bgCard,
               fontWeight: 800,
               fontSize: 12,
               cursor: "pointer",

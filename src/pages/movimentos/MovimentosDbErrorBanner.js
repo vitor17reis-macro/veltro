@@ -1,7 +1,8 @@
-export default function MovimentosDbErrorBanner({ T, dbError, onRetry, onOpenSecurity }) {
+import React from "react";
+function MovimentosDbErrorBanner({ T, dbError, onRetry, onOpenSecurity }) {
   if (!dbError) return null;
 
-  const accent = dbError.locked ? T.amber : (T.rose || T.red || "#fb7185");
+  const accent = dbError.locked ? T.amber : (T.rose || T.red);
   return (
     <div
       role="alert"
@@ -67,3 +68,5 @@ export default function MovimentosDbErrorBanner({ T, dbError, onRetry, onOpenSec
     </div>
   );
 }
+
+export default React.memo(MovimentosDbErrorBanner);

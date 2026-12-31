@@ -372,6 +372,7 @@ export default function Configuracoes() {
                   key={a.id}
                   type="button"
                   title={a.label}
+                  aria-label={`Cor de destaque ${a.label}`}
                   onClick={() => handlePref("accentColor", a.id)}
                   style={{
                     width: 26,

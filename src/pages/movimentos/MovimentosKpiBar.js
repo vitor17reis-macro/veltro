@@ -2,7 +2,7 @@ import React from "react";
 import { Card, KpiCard, Badge, ProgressBar } from "../../components/ui";
 import { ff2 as ff } from "../../engine";
 
-export default function MovimentosKpiBar({
+function MovimentosKpiBar({
   T,
   subTab,
   monthStats,
@@ -132,3 +132,5 @@ export default function MovimentosKpiBar({
     </>
   );
 }
+
+export default React.memo(MovimentosKpiBar);

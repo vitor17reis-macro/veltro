@@ -329,6 +329,7 @@ export default function Sidebar() {
                       <button
                         type="button"
                         title="Dispensar"
+                        aria-label="Dispensar alerta"
                         onClick={(e) => { e.stopPropagation(); dismissAlert(a.msg); }}
                         style={{ background: "transparent", border: "none", color: T.textFaint, fontSize: 10, cursor: "pointer", padding: 0 }}
                       >✕</button>

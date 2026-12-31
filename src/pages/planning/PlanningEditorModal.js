@@ -145,7 +145,7 @@ export default function PlanningEditorModal({
         />
       </div>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <button className="tab-btn" onClick={() => setShowSliders(false)}>✕ Fechar</button>
+        <button type="button" aria-label="Fechar editor do plano" className="tab-btn" onClick={() => setShowSliders(false)}>✕ Fechar</button>
       </div>
     </div>
     <div style={{ flex: 1, overflowY: "auto", paddingRight: 6 }}>
@@ -345,6 +345,8 @@ export default function PlanningEditorModal({
                   style={{ flex: 1, minWidth: 0, background: "rgba(255,255,255,0.05)", border: "none", borderRadius: 6, padding: "4px 8px", color: cText, fontSize: 11, fontWeight: 700 }}
                 />
                 <button
+                  type="button"
+                  aria-label={`Remover objetivo extra ${g.nome || ""}`}
                   onClick={() => setExtraGoals(prev => prev.filter(x => x.id !== g.id))}
                   style={{ background: "transparent", border: `1px solid ${cRose}`, color: cRose, borderRadius: 6, padding: "2px 6px", fontSize: 10, fontWeight: 800, cursor: "pointer" }}
                 >✕</button>

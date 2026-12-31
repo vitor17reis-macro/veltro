@@ -1,7 +1,7 @@
 import React from "react";
 import { ff, mLabel } from "../../engine";
 
-export default function TrackerChecklistModal({
+function TrackerChecklistModal({
   T,
   viewM,
   dialogProps,
@@ -29,7 +29,7 @@ export default function TrackerChecklistModal({
               <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>1. Sincronizar Movimentos SQLite</div>
               <div style={{ fontSize: 11, color: T.textMuted }}>{pendingSync ? `${pendingSync.txCount} movimento(s) por sincronizar` : "Sincronizado ou pronto a puxar"}</div>
             </div>
-            <button disabled={isConfirmed} onClick={onSync} style={{ background: T.cyan, color: T.isDark ? "#05070a" : "#ffffff", border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 800, cursor: isConfirmed ? "not-allowed" : "pointer", opacity: isConfirmed ? 0.5 : 1 }}>
+            <button type="button" aria-label="Sincronizar movimentos SQLite deste mês" disabled={isConfirmed} onClick={onSync} style={{ background: T.cyan, color: T.isDark ? T.bg : T.bgCard, border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 800, cursor: isConfirmed ? "not-allowed" : "pointer", opacity: isConfirmed ? 0.5 : 1 }}>
               ⚡ Sincronizar
             </button>
           </div>
@@ -38,7 +38,7 @@ export default function TrackerChecklistModal({
               <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>2. Confirmar aportes no Portfólio</div>
               <div style={{ fontSize: 11, color: T.textMuted }}>ETFs: <span className="money-blur">{ff(rv.sp || 0)}</span> · Cripto: <span className="money-blur">{ff(rv.crypto || 0)}</span></div>
             </div>
-            <button onClick={onOpenPortfolio} style={{ background: T.bgElevated, color: T.cyan, border: `1px solid ${T.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
+            <button type="button" aria-label="Abrir Portfólio para confirmar aportes" onClick={onOpenPortfolio} style={{ background: T.bgElevated, color: T.cyan, border: `1px solid ${T.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
               Abrir Portfólio →
             </button>
           </div>
@@ -47,7 +47,7 @@ export default function TrackerChecklistModal({
               <div style={{ fontSize: 12, fontWeight: 800, color: T.text }}>3. Bloquear mês (LOCKED)</div>
               <div style={{ fontSize: 11, color: T.textMuted }}>{isConfirmed ? "Este mês já está fechado e protegido" : "Protege os valores reais contra alterações"}</div>
             </div>
-            <button onClick={onToggleConfirm} style={{ background: isConfirmed ? `${T.green}22` : T.green, color: isConfirmed ? T.green : (T.isDark ? "#05070a" : "#ffffff"), border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
+            <button type="button" aria-label={isConfirmed ? "Reabrir auditoria do mês" : "Fechar e bloquear auditoria do mês"} onClick={onToggleConfirm} style={{ background: isConfirmed ? `${T.green}22` : T.green, color: isConfirmed ? T.green : (T.isDark ? T.bg : T.bgCard), border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>
               {isConfirmed ? "Reabrir" : "🔒 Fechar Mês"}
             </button>
           </div>
@@ -56,3 +56,5 @@ export default function TrackerChecklistModal({
     </div>
   );
 }
+
+export default React.memo(TrackerChecklistModal);

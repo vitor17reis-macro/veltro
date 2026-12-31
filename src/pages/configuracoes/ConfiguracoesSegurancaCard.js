@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useApp } from "../../context/AppContext";
 import { useToast } from "../../context/ToastContext";
 import { Card, Btn, Slicer } from "../../components/ui";
@@ -90,7 +90,7 @@ function ModalConfirmarPin({ titulo, aviso, onConfirm, onClose }) {
   );
 }
 
-export default function ConfiguracoesSegurancaCard() {
+function ConfiguracoesSegurancaCard() {
   const { T } = useApp();
   const { showToast } = useToast();
   const [secStatus, setSecStatus] = useState(null);
@@ -299,3 +299,5 @@ export default function ConfiguracoesSegurancaCard() {
     </>
   );
 }
+
+export default React.memo(ConfiguracoesSegurancaCard);

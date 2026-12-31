@@ -1,4 +1,34 @@
-Última atualização: 2026-12-30 (Release `v1.8.0` — Reconciliação Direta `hybridState` em 1 Passo, `Configuracoes.js` `< 700` Linhas & Auditoria `npm audit --omit=dev`)
+Última atualização: 2026-12-30 (Release `v1.9.0` — Supply Chain `0` Vulns Runtime, Teste Disaster Recovery `.db.enc`, Acessibilidade `a11y`, `React.memo` & Tokens de Cor)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v1.9.0`, base `44a584a`)
+
+## 1. FASE 1 — SUPPLY CHAIN (`npm audit --omit=dev`: `3 high → 0`)
+- **`package-lock.json`:** aplicado `npm audit fix` (sem `--force`, zero novos pacotes e zero upgrades *major*), atualizando `lodash`, `react-router` e `react-router-dom` dentro dos intervalos semver compatíveis. `npm audit --omit=dev` passou para **`found 0 vulnerabilities`**.
+
+## 2. FASE 2 — ACESSIBILIDADE SEMÂNTICA (`aria-label` em `pt-PT`)
+- Adicionados `+29` atributos `aria-label` descritivos em `pt-PT` nos botões de ação/ícone de `Movimentos.js`, `Tracker.js`, `TrackerChecklistModal.js`, `PlanningPhasesCard.js`, `PlanningEditorModal.js`, `PlanningPanels.js`, `Sidebar.js`, `OnboardingTour.js`, `OnboardingStep3Invest.js`, `CopilotDrawer.js` e `Configuracoes.js`, preservando intactos `Portfolio.js`, `title=` e seletores E2E (`44 → 73` `aria-label`, meta `>= 65`).
+
+## 3. FASE 3 — PERFORMANCE REACT (`React.memo`) & MIGRAÇÃO DE HEXES
+- **`React.memo` (`0 → 6`):** aplicado de forma cirúrgica em 6 sub-componentes puros/pesados (`MovimentosKpiBar`, `MovimentosDbErrorBanner`, `ConfiguracoesSegurancaCard`, `TrackerChecklistModal`, `PlanningPhasesCard`, `OnboardingStep3Invest`), preservando atualizações de tema e privacidade `.money-blur`.
+- **Tokens de Cor (`317 → 283` hexes fora de `.css`, meta `<= 295`):** migrados todos os hexes hardcoded de `OnboardingStep3Invest.js` (`11 → 0`), `ErrorBoundary.js` (`9 → 0`, via CSS vars `--v-*`), `CopilotDrawer.js` (`9 → 0`), `TrackerChecklistModal.js` (`4 → 0`) e `MovimentosDbErrorBanner.js` (`1 → 0`) para tokens `T.*` / variáveis CSS.
+- **`package.json`:** versão atualizada para `1.9.0`.
+
+## 4. FASE 4 — TESTES COMPORTAMENTAIS DE DISASTER RECOVERY (`tests/v190Behavioral.test.mjs`)
+- 2 novos testes 100% comportamentais em `os.tmpdir()`:
+  1. **Roundtrip completo de restauro `.db.enc`:** cifra `cashboard.db` com contas/transações, verifica backup diário `backups/cashboard_YYYY-MM-DD.db.enc` (`0o600`), apaga o ficheiro vivo `cashboard.db.enc`, restaura a partir do backup diário, desbloqueia com PIN e valida contas e transações via `cashboard-load` ao cêntimo.
+  2. **Fail-closed em backup adulterado:** corrompe 1 byte no `authTag` do backup `.db.enc` e confirma falha limpa da decifragem GCM sem devolver dados nem materializar `.db` em texto simples.
+
+## 5. MÉTRICAS ANTES / DEPOIS (`v1.8.0 44a584a` → `v1.9.0`)
+| Métrica | `v1.8.0` (`44a584a`) | `v1.9.0` |
+|---|---|---|
+| `npm audit --omit=dev` | `3 high` | **`0 vulnerabilities`** |
+| `aria-label` em `src/` | `44` | **`73`** (`>= 65`) |
+| `React.memo` em `src/` | `0` | **`6`** (`>= 5`) |
+| Hexes fora de `.css` em `src/` | `317` | **`283`** (`<= 295`) |
+| Teste comportamental DR (`.db.enc` roundtrip) | Não | **Sim** (`tests/v190Behavioral.test.mjs`) |
+| Ficheiros `> 1.000` linhas / `*Sync(` / `catch {}` | `0` / `48` / `13-20` | **`0` / `48` / `13-20`** |
+
+---
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-30 — Release `v1.8.0`, base `291898a`)
 
