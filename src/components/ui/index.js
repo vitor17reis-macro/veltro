@@ -2,6 +2,7 @@ import { useApp } from "../../context/AppContext";
 import useModalA11y from "../../hooks/useModalA11y";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { withAlpha } from "../../utils/colorUtils";
 
 export { fireConfetti, exportChartAsPng, useCountUp } from "./uiEffects";
 export { VeltroModal } from "./VeltroModal";
@@ -24,8 +25,6 @@ export function Card({ children, style = {}, onClick, variant = "default" }) {
   const borderCol = hover ? T.borderHover : (isSubtle ? (T.borderSubtle || T.border) : surf.borderColor);
   const radius = isSubtle ? (T.radiusTile || 12) : (T.radiusCard || T.radius);
   const pad = isHero ? `${T.sp(24)}px ${T.sp(28)}px` : `${T.sp(24)}px`;
-  const blur = !isSubtle && surf.backdropFilter && surf.backdropFilter !== "none" ? surf.backdropFilter : undefined;
-
   return (
     <div
       onClick={onClick}
@@ -42,8 +41,6 @@ export function Card({ children, style = {}, onClick, variant = "default" }) {
         cursor: onClick ? "pointer" : "default",
         transform: pressed ? "translateY(0)" : hover ? "translateY(-2px)" : "translateY(0)",
         boxShadow: isSubtle ? "none" : (hover ? surf.hoverBoxShadow : surf.boxShadow),
-        backdropFilter: blur,
-        WebkitBackdropFilter: blur,
         transition: "transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease",
         ...style,
       }}
@@ -59,8 +56,6 @@ export function FocusableCard({ children, style = {}, title }) {
   const { dialogProps: expandDialogProps } = useModalA11y(focused, () => setFocused(false), { autoFocus: false });
   const [hover, setHover] = useState(false);
   const surf = T.cardSurface || { background: T.bgCard, borderColor: T.border, boxShadow: T.shadow, backdropFilter: "none" };
-  const blur = surf.backdropFilter && surf.backdropFilter !== "none" ? surf.backdropFilter : undefined;
-
   return (
     <>
       <div
@@ -73,8 +68,6 @@ export function FocusableCard({ children, style = {}, title }) {
           borderRadius: T.radiusCard || T.radius,
           padding: `${T.sp(24)}px`,
           boxShadow: surf.boxShadow,
-          backdropFilter: blur,
-          WebkitBackdropFilter: blur,
           transition: "border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease",
           ...style,
         }}
@@ -98,7 +91,7 @@ export function FocusableCard({ children, style = {}, title }) {
         <div
           className="veltro-modal-backdrop"
           onClick={() => setFocused(false)}
-          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.78)", zIndex: 4000, display: "flex", alignItems: "center", justifyContent: "center", padding: 40 }}
+          style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", zIndex: 4000, display: "flex", alignItems: "center", justifyContent: "center", padding: 40 }}
         >
           <div
             {...expandDialogProps}
@@ -163,7 +156,7 @@ export function MetricTile({ label, value, sub, color, accentDot = false, badge,
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 6, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
           {accentDot && (
-            <span style={{ width: 6, height: 6, borderRadius: "50%", background: accentCol, boxShadow: `0 0 8px ${accentCol}70`, flexShrink: 0, marginTop: 1 }} />
+            <span style={{ width: 6, height: 6, borderRadius: "50%", background: accentCol, boxShadow: `0 0 8px ${withAlpha(accentCol, 44)}`, flexShrink: 0, marginTop: 1 }} />
           )}
           <span
             style={{
@@ -214,7 +207,6 @@ export function MetricTile({ label, value, sub, color, accentDot = false, badge,
 export function HeroCard({ eyebrow, badge, rightTop, value, valueBadge, meta, rightContent, children, accentColor, style = {} }) {
   const { T } = useApp();
   const surf = T.cardSurface || { background: T.bgCard, borderColor: T.border, boxShadow: T.shadow, backdropFilter: "none" };
-  const blur = surf.backdropFilter && surf.backdropFilter !== "none" ? surf.backdropFilter : undefined;
   const glow = accentColor || T.accent || T.cyan;
 
   return (
@@ -227,8 +219,6 @@ export function HeroCard({ eyebrow, badge, rightTop, value, valueBadge, meta, ri
         borderRadius: T.radiusCard || T.radius,
         padding: `${T.sp(24)}px ${T.sp(28)}px`,
         boxShadow: surf.boxShadow,
-        backdropFilter: blur,
-        WebkitBackdropFilter: blur,
         transition: "border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease",
         ...style,
       }}
@@ -242,7 +232,7 @@ export function HeroCard({ eyebrow, badge, rightTop, value, valueBadge, meta, ri
           right: -40,
           width: 240,
           height: 160,
-          background: `radial-gradient(ellipse at center, ${glow}${T.isDark ? "14" : "10"} 0%, transparent 72%)`,
+          background: `radial-gradient(ellipse at center, ${withAlpha(glow, T.isDark ? 8 : 6)} 0%, transparent 72%)`,
           pointerEvents: "none",
         }}
       />
@@ -303,7 +293,6 @@ export function KpiCard({ label, value, sub, color, trend, onClick }) {
   const [hover, setHover] = useState(false);
   const accentCol = color || T.accent || T.cyan;
   const surf = T.cardSurface || { background: T.bgCard, borderColor: T.border, boxShadow: T.shadow, hoverBoxShadow: T.shadowHover, backdropFilter: "none" };
-  const blur = surf.backdropFilter && surf.backdropFilter !== "none" ? surf.backdropFilter : undefined;
   const trendPositive = typeof trend === "number" ? trend >= 0 : typeof trend === "string" ? !trend.trim().startsWith("-") : null;
 
   return (
@@ -325,15 +314,13 @@ export function KpiCard({ label, value, sub, color, trend, onClick }) {
         cursor: onClick ? "pointer" : "default",
         transform: hover ? "translateY(-2px)" : "translateY(0)",
         boxShadow: hover ? surf.hoverBoxShadow : surf.boxShadow,
-        backdropFilter: blur,
-        WebkitBackdropFilter: blur,
         transition: "transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease",
       }}
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
           {color && (
-            <span style={{ width: 6, height: 6, borderRadius: "50%", background: accentCol, boxShadow: `0 0 8px ${accentCol}80`, flexShrink: 0 }} />
+            <span style={{ width: 6, height: 6, borderRadius: "50%", background: accentCol, boxShadow: `0 0 8px ${withAlpha(accentCol, 50)}`, flexShrink: 0 }} />
           )}
           <span style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {label}
@@ -347,7 +334,7 @@ export function KpiCard({ label, value, sub, color, trend, onClick }) {
               fontWeight: 700,
               padding: "2px 7px",
               borderRadius: 999,
-              background: trendPositive === null ? T.semantic?.neutralBadgeBg : trendPositive ? `${T.green}18` : `${T.rose}18`,
+              background: trendPositive === null ? T.semantic?.neutralBadgeBg : trendPositive ? withAlpha(T.green, 10) : withAlpha(T.rose, 10),
               color: trendPositive === null ? T.textSub : trendPositive ? T.green : T.rose,
               flexShrink: 0,
             }}
@@ -371,7 +358,7 @@ export function Ring({ pct, color, size = 64, stroke = 3 }) {
     <div style={{ position: "relative", width: size, height: size }}>
       <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
         <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={T.trackBg || "rgba(255,255,255,0.08)"} strokeWidth={stroke} />
-        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeDasharray={circ} strokeDashoffset={offset} strokeLinecap="round" style={{ filter: `drop-shadow(0 0 8px ${color}80)`, transition: "stroke-dashoffset 0.35s ease" }} />
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeDasharray={circ} strokeDashoffset={offset} strokeLinecap="round" style={{ filter: `drop-shadow(0 0 8px ${withAlpha(color, 50)})`, transition: "stroke-dashoffset 0.35s ease" }} />
       </svg>
       <div className="font-syne tabular-nums" style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800, color }}>{Math.round(pct * 100)}%</div>
     </div>
@@ -382,7 +369,7 @@ export function ProgressBar({ pct, color, height = 3 }) {
   const { T } = useApp();
   return (
     <div style={{ height, background: T.trackBg || "rgba(255,255,255,0.08)", overflow: "hidden", width: "100%", borderRadius: 999 }}>
-      <div style={{ height: "100%", width: `${Math.min(Math.max(pct * 100, 0), 100)}%`, background: color, boxShadow: `0 0 10px ${color}80`, borderRadius: 999, transition: "width 0.35s ease" }} />
+      <div style={{ height: "100%", width: `${Math.min(Math.max(pct * 100, 0), 100)}%`, background: color, boxShadow: `0 0 10px ${withAlpha(color, 50)}`, borderRadius: 999, transition: "width 0.35s ease" }} />
     </div>
   );
 }
@@ -399,8 +386,8 @@ export function Badge({ children, color, filled = false, size = "md" }) {
       fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em",
       lineHeight: 1.2, whiteSpace: "nowrap",
       color: c,
-      border: `1px solid ${String(c).startsWith("var(") ? `color-mix(in srgb, ${c} ${filled ? "22%" : "28%"}, transparent)` : `${c}${filled ? "35" : "45"}`}`,
-      background: filled ? (String(c).startsWith("var(") ? `color-mix(in srgb, ${c} 10%, transparent)` : `${c}18`) : "transparent",
+      border: `1px solid ${withAlpha(c, filled ? 22 : 28)}`,
+      background: filled ? withAlpha(c, 10) : "transparent",
       display: "inline-flex", alignItems: "center", gap: 4,
       ...sizes[size],
     }}>{children}</span>
@@ -427,7 +414,7 @@ export function Btn({ children, onClick, variant = "default", disabled = false, 
   const variants = {
     primary: { border: `1px solid ${T.text}`, background: T.text, color: T.bg, hoverBg: T.text, hoverBorder: T.text },
     accent:  { border: `1px solid ${T.accent}`, background: T.accent, color: T.onAccent || "var(--v-on-accent)", hoverBg: T.accent, hoverBorder: T.accent },
-    danger:  { border: `1px solid ${T.status.danger}`, background: "transparent", color: T.status.danger, hoverBg: `${T.status.danger}18`, hoverBorder: T.status.danger },
+    danger:  { border: `1px solid ${T.status.danger}`, background: "transparent", color: T.status.danger, hoverBg: withAlpha(T.status.danger, 10), hoverBorder: T.status.danger },
     ghost:   { border: "1px solid transparent", background: "transparent", color: T.textSub, hoverBg: T.bgHover, hoverBorder: T.borderSubtle || T.border },
     default: { border: `1px solid ${T.border}`, background: "transparent", color: T.text, hoverBg: T.bgHover, hoverBorder: T.borderHover },
   };
@@ -511,7 +498,7 @@ export function InfoTip({ text, color }) {
         onMouseLeave={() => setOpen(false)}
         onClick={() => (open ? setOpen(false) : abrir())}
         style={{
-          width: 14, height: 14, borderRadius: "50%", border: `1px solid ${c}80`, color: c,
+          width: 14, height: 14, borderRadius: "50%", border: `1px solid ${withAlpha(c, 50)}`, color: c,
           fontSize: 10, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center",
           cursor: "pointer", lineHeight: 1, userSelect: "none",
         }}
@@ -523,7 +510,7 @@ export function InfoTip({ text, color }) {
           background: T.glassBg || T.bgElevated,
           backdropFilter: "blur(10px)",
           WebkitBackdropFilter: "blur(10px)",
-          border: `1px solid ${c}44`,
+          border: `1px solid ${withAlpha(c, 27)}`,
           borderRadius: T.radiusSm || 10,
           padding: "10px 12px",
           fontSize: 11,
@@ -552,7 +539,7 @@ export function PageShell({ children, maxWidth = 1440, gap = 20, style = {} }) {
       style={{
         maxWidth,
         margin: "0 auto",
-        padding: `${T.sp(24)}px ${T.sp(32)}px ${T.sp(40)}px`,
+        padding: `${T.sp(24)}px ${T.sp(32)}px ${T.sp(96)}px`,
         display: "flex",
         flexDirection: "column",
         gap: T.sp(gap),
@@ -567,13 +554,11 @@ export function PageShell({ children, maxWidth = 1440, gap = 20, style = {} }) {
 export function PageHeader({ eyebrow, title, subtitle, actions, size = 34, style = {} }) {
   const { T } = useApp();
   const resolvedSize = Math.min(size, 36);
-  const gradStart = T.text;
-  const gradEnd = T.isDark ? T.textSub : T.text;
   const content = (
     <div style={{ minWidth: 0 }}>
       {eyebrow && (
         <div style={{ display: "inline-flex", alignItems: "center", gap: 7, marginBottom: 5 }}>
-          <span style={{ width: 6, height: 6, borderRadius: "50%", background: T.accent || T.cyan, boxShadow: `0 0 8px ${(T.accent || T.cyan)}80`, flexShrink: 0 }} />
+          <span style={{ width: 6, height: 6, borderRadius: "50%", background: T.accent || T.cyan, boxShadow: `0 0 8px ${withAlpha(T.accent || T.cyan, 50)}`, flexShrink: 0 }} />
           <span style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", letterSpacing: "0.16em", fontWeight: 600, lineHeight: 1.2 }}>{eyebrow}</span>
         </div>
       )}
@@ -584,9 +569,7 @@ export function PageHeader({ eyebrow, title, subtitle, actions, size = 34, style
           fontWeight: 800,
           lineHeight: 1.08,
           letterSpacing: "-0.03em",
-          background: `linear-gradient(180deg, ${gradStart} 0%, ${gradEnd} 100%)`,
-          WebkitBackgroundClip: "text",
-          WebkitTextFillColor: "transparent",
+          color: T.text,
         }}
       >{title}</div>
       {subtitle && (

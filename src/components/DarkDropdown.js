@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useId } from "react";
+import { withAlpha } from "../theme";
 import { useApp } from "../context/AppContext";
 
 export default function DarkDropdown({
@@ -146,7 +147,7 @@ export default function DarkDropdown({
                     fontSize: 11,
                     fontWeight: active ? 700 : 500,
                     color: active ? T.cyan : T.text,
-                    background: active ? `${T.cyan}18` : "transparent",
+                    background: active ? withAlpha(T.cyan, 10) : "transparent",
                     border: "none",
                     borderRadius: 6,
                     cursor: "pointer",

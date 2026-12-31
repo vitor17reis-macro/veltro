@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { withAlpha } from "../theme";
 
 const MONTHS_PT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
@@ -57,7 +58,7 @@ export default function PeriodSelector({ value, onChange, activeYm, ymOptions = 
     fontSize: 11,
     fontWeight: 700,
     border: `1px solid ${active ? T.cyan : T.border}`,
-    background: active ? `${T.cyan}1f` : T.bgCard,
+    background: active ? withAlpha(T.cyan, 12) : T.bgCard,
     color: active ? T.cyan : T.textSub,
     transition: "all 0.15s ease",
   });
@@ -90,7 +91,7 @@ export default function PeriodSelector({ value, onChange, activeYm, ymOptions = 
           alignItems: "center",
           borderRadius: 9,
           border: `1px solid ${isMonth ? T.cyan : T.border}`,
-          background: isMonth ? `${T.cyan}14` : T.bgCard,
+          background: isMonth ? withAlpha(T.cyan, 8) : T.bgCard,
           padding: "1px 2px",
         }}
       >
@@ -170,7 +171,7 @@ export default function PeriodSelector({ value, onChange, activeYm, ymOptions = 
                     borderRadius: 8,
                     cursor: "pointer",
                     border: `1px solid ${selected ? T.cyan : count > 0 ? T.border : "transparent"}`,
-                    background: selected ? `${T.cyan}24` : count > 0 ? T.bgInput : "transparent",
+                    background: selected ? withAlpha(T.cyan, 14) : count > 0 ? T.bgInput : "transparent",
                     color: selected ? T.cyan : count > 0 ? T.text : T.textMuted,
                     fontSize: 11,
                     fontWeight: selected ? 800 : 600,

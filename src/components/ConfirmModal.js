@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { withAlpha } from "../theme";
 import { useApp } from "../context/AppContext";
 import useModalA11y from "../hooks/useModalA11y";
 
@@ -39,8 +40,8 @@ export default function ConfirmModal({
       style={{
         position: "fixed",
         inset: 0,
-        zIndex: 1400,
-        background: T.isDark ? "rgba(0,0,0,0.68)" : "rgba(15,23,42,0.45)",
+        zIndex: 4500,
+        background: T.backdrop || "var(--v-backdrop)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -71,8 +72,8 @@ export default function ConfirmModal({
               width: 36,
               height: 36,
               borderRadius: T.radiusSm,
-              background: `${accentColor}1a`,
-              border: `1px solid ${accentColor}44`,
+              background: withAlpha(accentColor, 10),
+              border: `1px solid ${withAlpha(accentColor, 27)}`,
               color: accentColor,
               display: "flex",
               alignItems: "center",

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { withAlpha } from "../theme";
 import { useApp } from "../context/AppContext";
 import { runPlan } from "../engine";
 import { STEP_TITLES } from "./onboarding/onboardingConstants";
@@ -408,7 +409,7 @@ export default function OnboardingTour() {
               {STEP_TITLES[step]}
             </div>
           </div>
-          <button
+          <button type="button"
             onClick={() => { autoOpenedRef.current = true; setOpen(false); savePreferencias?.({ onboardingConcluido: true }); }}
             style={{ background: "transparent", border: `1px solid ${T.border}`, color: T.textMuted, borderRadius: 8, padding: "6px 12px", fontSize: 11, cursor: "pointer" }}
           >
@@ -419,13 +420,13 @@ export default function OnboardingTour() {
         {/* BARRA DE PROGRESSO DE PASSOS */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
           {STEP_TITLES.map((t, idx) => (
-            <button
+            <button type="button"
               key={idx}
               onClick={() => setStep(idx)}
               style={{
                 padding: "8px 10px", borderRadius: 8, cursor: "pointer", textAlign: "left",
-                background: step === idx ? `${T.cyan}18` : T.bgInput,
-                border: `1px solid ${step === idx ? T.cyan : idx < step ? `${T.green}50` : T.border}`,
+                background: step === idx ? withAlpha(T.cyan, 10) : T.bgInput,
+                border: `1px solid ${step === idx ? T.cyan : idx < step ? withAlpha(T.green, 31) : T.border}`,
                 color: step === idx ? T.cyan : idx < step ? T.green : T.textMuted,
                 fontSize: 10, fontWeight: 800,
               }}
@@ -570,7 +571,7 @@ export default function OnboardingTour() {
 
         {/* BOTÕES DE NAVEGAÇÃO DO WIZARD */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 12, borderTop: `1px solid ${T.border}` }}>
-          <button
+          <button type="button"
             onClick={() => { autoOpenedRef.current = true; setOpen(false); savePreferencias?.({ onboardingConcluido: true }); }}
             style={{ background: "transparent", border: "none", color: T.textMuted, fontSize: 11, cursor: "pointer", textTransform: "uppercase" }}
           >

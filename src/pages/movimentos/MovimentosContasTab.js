@@ -29,7 +29,7 @@ function MovimentosContasTab({
             <div style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: T.cyan, marginBottom: 16 }}>
               Contas Ativas ({dbState.accounts?.length || 0})
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 12, marginBottom: 20 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12, marginBottom: 20 }}>
               {(dbState.accounts || []).map(acc => (
                 <div
                   key={acc.id}
@@ -82,7 +82,7 @@ function MovimentosContasTab({
               <div style={{ fontSize: 11, fontWeight: 800, color: T.textSub, textTransform: "uppercase", marginBottom: 10 }}>
                 {accForm.id ? `Editar Conta: ${accForm.name}` : "+ Nova Conta"}
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr 1fr auto", gap: 10 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto", gap: 10 }}>
                 <input type="text" placeholder="Nome da conta" value={accForm.name} onChange={e => setAccForm(f => ({ ...f, name: e.target.value }))} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "9px 12px", color: T.text, fontSize: 12 }} />
                 <DarkDropdown
                   value={accForm.type}
@@ -166,7 +166,7 @@ function MovimentosContasTab({
                   }}
                   style={{ display: "flex", flexDirection: "column", gap: 10 }}
                 >
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
                     <div>
                       <input type="hidden" name="fromId" value={transferFromId || dbState.accounts[0]?.id || ""} />
                       <DarkDropdown
@@ -190,7 +190,7 @@ function MovimentosContasTab({
                       />
                     </div>
                   </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 10 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 10 }}>
                     <input name="amount" type="text" inputMode="decimal" value={transferAmount} onChange={e => setTransferAmount(e.target.value)} placeholder="Valor a transferir (€)" style={{ width: "100%", minWidth: 0, background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "9px 12px", color: T.text, fontSize: 12 }} />
                     <button type="submit" disabled={isSubmittingTransfer} style={{ padding: "9px 20px", borderRadius: 8, background: T.violet, color: T.isDark ? T.text : T.bgCard, fontWeight: 800, fontSize: 12, border: "none", cursor: isSubmittingTransfer ? "wait" : "pointer", opacity: isSubmittingTransfer ? 0.65 : 1, whiteSpace: "nowrap" }}>
                       {isSubmittingTransfer ? "A transferir…" : "⇄ Transferir"}
@@ -259,7 +259,7 @@ function MovimentosContasTab({
                 {goalForm.id ? `Editar Meta: ${goalForm.name}` : "+ Nova Meta"}
               </div>
               <input type="text" placeholder="Nome da Meta" value={goalForm.name} onChange={e => setGoalForm(f => ({ ...f, name: e.target.value }))} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 12px", color: T.text, fontSize: 12 }} />
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
                 <input type="number" placeholder="Atual (€)" value={goalForm.current_amount} onChange={e => setGoalForm(f => ({ ...f, current_amount: e.target.value }))} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 12px", color: T.text, fontSize: 12 }} />
                 <input type="number" placeholder="Alvo (€)" value={goalForm.target_amount} onChange={e => setGoalForm(f => ({ ...f, target_amount: e.target.value }))} style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "8px 12px", color: T.text, fontSize: 12 }} />
               </div>

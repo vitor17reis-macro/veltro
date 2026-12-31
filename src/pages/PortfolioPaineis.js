@@ -24,7 +24,7 @@ export function FIREContributionTable({ portfolio_posicoes, sp_ret, fire_n1 }) {
           const color = d.isHelping ? T.green : T.rose;
           const barWidth = Math.min(Math.abs(d.fireMonthsImpact) / 3 * 100, 100);
           return (
-            <div key={i} style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr 1fr 1.2fr", gap: T.sp(12), alignItems: "center", padding: `${T.sp(10)}px ${T.sp(16)}px`, background: i%2===0 ? T.bgInput : "transparent", borderRadius: 10 }}>
+            <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr)", gap: T.sp(12), alignItems: "center", padding: `${T.sp(10)}px ${T.sp(16)}px`, background: i%2===0 ? T.bgInput : "transparent", borderRadius: 10 }}>
               <div>
                 <span className="font-syne" style={{ fontSize: 12, fontWeight: 700, color: T.text }}>{d.nome}</span>
                 <span style={{ fontSize: 10, color: T.textMuted, marginLeft: 8 }}>{d.ticker}</span>
@@ -294,7 +294,7 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
     <div style={{ display: "flex", flexDirection: "column", gap: T.sp(22) }}>
       {/* ── 1. SIMULADOR DE ORDEM / DCA & IMPACTO NO PREÇO MÉDIO + PULSO DA CARTEIRA ── */}
       {portfolio_posicoes.length > 0 && (
-        <div style={{ display: "grid", gridTemplateColumns: "1.45fr 1fr", gap: 18 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.45fr) minmax(0, 1fr)", gap: 18 }}>
           <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 18, padding: 22 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
               <div>
@@ -307,7 +307,7 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
               </div>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr 1fr", gap: 12, marginBottom: 16 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr)", gap: 12, marginBottom: 16 }}>
               <div>
                 <div style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", marginBottom: 4 }}>Ativo da Carteira</div>
                 <DarkDropdown
@@ -342,7 +342,7 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
             </div>
 
             {dcaSim && (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, background: T.bgInput, borderRadius: 12, padding: 14 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 10, background: T.bgInput, borderRadius: 12, padding: 14 }}>
                 <div>
                   <div style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase" }}>Preço Médio Atual</div>
                   <div className="font-syne" style={{ fontSize: 15, fontWeight: 800, color: T.text, marginTop: 3 }}>
@@ -382,7 +382,7 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
               <div style={{ fontSize: 11, fontWeight: 800, color: T.text, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 12 }}>
                 📡 Pulso 24h da Tua Carteira (Destaques)
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
                 <div>
                   <div style={{ fontSize: 10, color: T.green, fontWeight: 800, textTransform: "uppercase", marginBottom: 6 }}>▲ Melhores 24h</div>
                   {moversCarteira.gainers.map(p => (

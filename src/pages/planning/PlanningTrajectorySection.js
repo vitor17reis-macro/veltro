@@ -27,7 +27,7 @@ export default function PlanningTrajectorySection({
   setChartView,
 }) {
   return (
-  <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 20 }}>
+  <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)", gap: 20 }}>
     <Card style={{ padding: 26 }}>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 16 }}>
         <div style={{ minWidth: 0, flex: "1 1 280px" }}>

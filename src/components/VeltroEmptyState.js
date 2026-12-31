@@ -1,4 +1,5 @@
 import React from "react";
+import { withAlpha } from "../theme";
 import { useApp } from "../context/AppContext";
 
 /**
@@ -50,14 +51,14 @@ export default function VeltroEmptyState({
         </div>
       )}
       {actionLabel && onAction && (
-        <button
+        <button type="button"
           onClick={onAction}
           style={{
             marginTop: 8,
             padding: "8px 16px",
             borderRadius: 10,
-            border: `1px solid ${T.cyan}55`,
-            background: `${T.cyan}18`,
+            border: `1px solid ${withAlpha(T.cyan, 33)}`,
+            background: withAlpha(T.cyan, 10),
             color: T.cyan,
             fontSize: 12,
             fontWeight: 700,

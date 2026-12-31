@@ -23,7 +23,6 @@ export function Tip({ active, payload, label, T }) {
       borderRadius: T.radiusMd || 12,
       padding: `${T.sp(12)}px ${T.sp(16)}px`,
       boxShadow: T.shadowLg || "0 10px 25px rgba(0,0,0,0.4)",
-      backdropFilter: "blur(14px)",
     }}>
       <div style={{ color: T.textMuted, fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 8 }}>{label}</div>
       {payload.map((p, i) => (

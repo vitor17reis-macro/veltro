@@ -449,7 +449,7 @@ export default function Movimentos() {
           title="MOVIMENTOS"
         />
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <button
+          <button type="button"
             onClick={() => setIsAmortizedMode(v => !v)}
             style={{
               padding: "10px 14px", borderRadius: 10, cursor: "pointer", fontSize: 12, fontWeight: 700,

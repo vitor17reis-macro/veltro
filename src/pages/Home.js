@@ -389,7 +389,7 @@ export default function Home() {
                 );
               })}
             </div>
-            <button
+            <button type="button"
               onClick={() => nav("/portfolio", { state: { vista: "alocacao" } })}
               style={{
                 background: `${T.amber}18`, border: `1px solid ${T.amber}60`, color: T.amber,

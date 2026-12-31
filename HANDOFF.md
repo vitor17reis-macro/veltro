@@ -1,4 +1,37 @@
-Última atualização: 2026-12-31 (Release `v2.2.0` — UI, Design System & Layout Polish: Tokens Globais, `:focus-visible`, `hexOutsideCss` `241 → 162`, Ergonomia `1280×800` & Contraste Dark/Light)
+Última atualização: 2026-12-31 (Release `v2.2.1` — Hotfix Visual & Layout macOS: Títulos `PageHeader`, Sobreposição Copiloto/Toasts, `withAlpha()` CSS Vars, Z-Index, Backdrops Dark/Light & Performance GPU)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-31 — Release `v2.2.1`, base `562c2a1`)
+
+## 1. CORREÇÃO DOS 5 BUGS CONFIRMADOS EM PRODUÇÃO (macOS)
+- **Bug #1 (`P0` — Títulos invisíveis / cortados em `PageHeader`):** `src/components/ui/index.js` removidos `linear-gradient`, `WebkitBackgroundClip: "text"` e `WebkitTextFillColor: "transparent"` do `<h1>` de `PageHeader`, substituídos por `color: T.text` sólido (corrige títulos em todas as páginas incluindo `Portfolio.js` sem tocar em `Portfolio.js`).
+- **Bug #2 (`P1` — Botão flutuante `⚡ Copiloto ⌘J` cobrindo conteúdo inferior):** `src/components/ui/index.js` (`PageShell`) `paddingBottom` aumentado de `T.sp(40)` para `T.sp(96)` para desobstruir totalmente ações e rodapés em todas as páginas.
+- **Bug #3 (`P1` — Toasts em colisão com Copiloto e controlos inferiores):** `src/context/ToastContext.js` ancoragem movida de `bottom: 76, right: 24` para `top: 44, right: 24`, animação `@keyframes toast-in` invertida para `translateY(-8px)`, sombra adaptativa `T.shadowHover || "var(--v-shadow-hover)"` e limpeza de timers no unmount.
+- **Bug #4 (`P2` — Concatenação inválida `${var(--v-...)}HH`):** criado utilitário estrito `src/utils/colorUtils.ts` (`withAlpha(color, alphaPct)`) re-exportado em `src/theme/index.js` e aplicado a `App.js`, `ui/index.js`, `ToastContext.js`, `theme/index.js`, `Sidebar.js`, `CopilotDrawer.js`, `ConfirmModal.js`, `ImportStatementModal.js`, `PeriodSelector.js`, `VeltroDatePicker.js`, `VeltroMonthPicker.js`, `VeltroEmptyState.js`, `DarkDropdown.js` e `OnboardingTour.js`.
+- **Bug #5 (`P2` — `backdrop-filter: blur` excessivo em superfícies permanentes):** removido de `.veltro-card` (`src/index.css`), `Card`/`FocusableCard`/`HeroCard`/`KpiCard` (`src/components/ui/index.js`), `cardStyle === "glass"` (`src/theme/index.js`) e popovers/tooltips opacos (`Sidebar.js`, `VeltroDatePicker.js`, `planningHelpers.js`), preservando blur apenas nos overlays de modal (`.veltro-modal-backdrop`).
+
+## 2. BUGS ADICIONAIS DETETADOS E CORRIGIDOS NA CAÇA ATIVA
+- **Hierarquia `z-index` invertida (`P1`):** `ConfirmModal.js` (`1400 → 4500`, acima de modais `3000–4000`), `ImportStatementModal.js` (`1200 → T.z?.modal || 3000`), `PortfolioModais.js` (`1000 → T.z?.modal || 3000`), `VeltroMonthPicker.js` (`4500 → 6500`, acima do `CopilotDrawer` `6000` e `OnboardingTour` `5500`).
+- **Backdrops escuros hardcoded em Light mode (`P1`):** substituídos `rgba(0,0,0,0.68..0.9)` e `rgba(6,10,18,0.72)` por `T.backdrop || "var(--v-backdrop)"` em `FocusableCard` (`ui/index.js`), `ConfirmModal.js`, `ImportStatementModal.js`, `CommandPalette.js`, `PlanningEditorModal.js`, `TrackerChecklistModal.js`, `TrackerComponents.js` e `PortfolioModais.js` (6 modais).
+- **Sincronização `--v-focus-ring` (`P1`):** `applyThemeCssVars` em `src/theme/index.js` passa a sincronizar `--v-focus-ring` com o tema/accent ativo.
+- **Grelhas `fr` sem `minmax(0, ...)` em `1280×800` (`P2`):** blindadas em `App.js` (`Suspense` fallback), `CopilotDrawer.js`, `ImportStatementModal.js`, `MovimentosKpiBar.js`, `MovimentosContasTab.js`, `MovimentosOrcamentosTab.js`, `PlanningTrajectorySection.js`, `PortfolioEstrategiaTab.js` e `PortfolioPaineis.js`.
+- **Acessibilidade e ciclos de vida (`P2`):** adicionado `type="button"` explícito em botões não-submit de `CopilotDrawer.js`, `OnboardingTour.js`, `VeltroEmptyState.js`, `Home.js` e `Movimentos.js`; adicionado `clearTimeout` no `useEffect` de foco de `CopilotDrawer.js` e limpeza de `timers.current` no unmount de `ToastContext.js`.
+- **Popover fora da viewport em `VeltroDatePicker` (`P1`):** `src/components/VeltroDatePicker.js` abria sempre para baixo (`r.bottom + 6`) sem `window.innerHeight` check; adicionado flip-up automático e clamping vertical (`Math.max(8, Math.min(..., window.innerHeight - popH - 8))`).
+- **Testes de regressão:** criado `tests/v221Behavioral.test.mjs` (`withAlpha`, `PageHeader`, `PageShell`, `ToastContext`, `z-index`, `.veltro-card` e `VeltroDatePicker` flip-up).
+- **`src/pages/Portfolio.js`:** **100% intocado** (`0` linhas alteradas).
+- **`package.json`:** versão atualizada para `2.2.1`.
+
+## 3. MÉTRICAS ANTES / DEPOIS (`v2.2.0 562c2a1` → `v2.2.1`)
+| Métrica | `v2.2.0` (`562c2a1`) | `v2.2.1` |
+|---|---|---|
+| `npm test` | `156/156` pass | **`160/160` pass (`+4` regressão `v221Behavioral`)** |
+| `PageHeader` `WebkitBackgroundClip` / `transparent` | `1` (`P0` GPU repaint macOS) | **`0`** |
+| `PageShell` `paddingBottom` | `40px` (colisão Copiloto) | **`96px`** |
+| `ToastContext` âncora | `bottom: 76` (colisão Copiloto) | **`top: 44`** |
+| `hexOutsideCss` em `src/` | `162` | **`162`** (`<= 162`) |
+| `!important` (`src/index.css` / `src/` total) | `0` / `4` | **`0` / `4`** |
+| `React.memo` em `src/` | `13` | **`13`** (`>= 13`) |
+
+---
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-31 — Release `v2.2.0`, base `dba2221`)
 

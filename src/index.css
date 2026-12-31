@@ -137,8 +137,6 @@ table, td, th, .money-blur, input[type="number"] {
   border: 1px solid var(--v-card-border);
   border-radius: var(--v-radius);
   box-shadow: var(--v-card-shadow);
-  backdrop-filter: var(--v-card-blur);
-  -webkit-backdrop-filter: var(--v-card-blur);
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
 }
 

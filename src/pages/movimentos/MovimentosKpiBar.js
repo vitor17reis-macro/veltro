@@ -19,7 +19,7 @@ function MovimentosKpiBar({
   return (
     <>
       {(subTab === "transacoes" || subTab === "analise") && (
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: T.sp(14), marginBottom: T.sp(14) }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: T.sp(14), marginBottom: T.sp(14) }}>
         <KpiCard
           label="Património Contas SQLite"
           value={<span className="money-blur">{ff(totalAccountsBalance)}</span>}
@@ -91,7 +91,7 @@ function MovimentosKpiBar({
         const ritmoDiarioRestante = Math.max(0, (tetoMensalPlano - expMes) / diasRestantes);
 
         return (
-          <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: 14, marginBottom: T.sp(20) }}>
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.4fr) minmax(0, 1fr)", gap: 14, marginBottom: T.sp(20) }}>
             <div style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 12, padding: "12px 18px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <div>
                 <div style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", color: T.cyan, letterSpacing: "0.08em" }}>

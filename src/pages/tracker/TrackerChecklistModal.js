@@ -14,7 +14,7 @@ function TrackerChecklistModal({
   onToggleConfirm,
 }) {
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.82)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
+    <div style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000, backdropFilter: "blur(6px)" }} onClick={onClose}>
       <div {...dialogProps} aria-label={`Checklist de Fim de Mês (${mLabel(viewM)})`} style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 18, padding: 24, width: "min(480px, 92vw)", outline: "none" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <div>

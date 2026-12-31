@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from "react";
+import { withAlpha } from "../theme";
 import useModalA11y from "../hooks/useModalA11y";
 import DarkDropdown from "./DarkDropdown";
 import VeltroCheckbox from "./VeltroCheckbox";
@@ -253,8 +254,8 @@ export default function ImportStatementModal({
       style={{
         position: "fixed",
         inset: 0,
-        zIndex: 1200,
-        background: "rgba(6, 10, 18, 0.72)",
+        zIndex: T.z?.modal || 3000,
+        background: T.backdrop || "var(--v-backdrop)",
         backdropFilter: "blur(6px)",
         display: "flex",
         alignItems: "center",
@@ -323,7 +324,7 @@ export default function ImportStatementModal({
             padding: "14px 20px",
             borderBottom: `1px solid ${T.border}`,
             display: "grid",
-            gridTemplateColumns: "1.3fr 1fr",
+            gridTemplateColumns: "minmax(0, 1.3fr) minmax(0, 1fr)",
             gap: 14,
             alignItems: "end",
           }}
@@ -419,8 +420,8 @@ export default function ImportStatementModal({
               style={{
                 padding: "12px 14px",
                 borderRadius: 10,
-                background: `${T.rose}18`,
-                border: `1px solid ${T.rose}55`,
+                background: withAlpha(T.rose, 10),
+                border: `1px solid ${withAlpha(T.rose, 33)}`,
                 color: T.rose,
                 fontSize: 12,
                 fontWeight: 600,
@@ -459,8 +460,8 @@ export default function ImportStatementModal({
                       alignItems: "center",
                       padding: "8px 10px",
                       borderRadius: 10,
-                      background: r.isDuplicate ? `${T.amber}0d` : T.bgInput,
-                      border: `1px solid ${r.selected ? `${T.cyan}55` : T.border}`,
+                      background: r.isDuplicate ? withAlpha(T.amber, 5) : T.bgInput,
+                      border: `1px solid ${r.selected ? withAlpha(T.cyan, 33) : T.border}`,
                       opacity: r.selected ? 1 : 0.65,
                     }}
                   >

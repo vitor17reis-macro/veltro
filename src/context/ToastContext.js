@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useCallback, useRef } from "react";
+import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from "react";
 import { useApp } from "./AppContext";
+import { withAlpha } from "../utils/colorUtils";
 
 const ToastContext = createContext();
 
@@ -8,6 +9,13 @@ let idCounter = 0;
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
   const timers = useRef({});
+
+  useEffect(() => {
+    const map = timers.current;
+    return () => {
+      Object.values(map).forEach(clearTimeout);
+    };
+  }, []);
 
   const dismiss = useCallback((id) => {
     setToasts(t => t.filter(x => x.id !== id));
@@ -47,7 +55,7 @@ function ToastContainer({ toasts, onDismiss }) {
 
   return (
     <div style={{
-      position: "fixed", bottom: 76, right: 24, zIndex: 9000,
+      position: "fixed", top: 44, right: 24, zIndex: 9000,
       display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-end",
       pointerEvents: "none",
     }}>
@@ -60,15 +68,15 @@ function ToastContainer({ toasts, onDismiss }) {
             style={{
               pointerEvents: "auto", cursor: "pointer",
               display: "flex", alignItems: "center", gap: 10,
-              background: T.bgCard || "var(--v-bg-card)", border: `1px solid ${String(c).startsWith("var(") ? `color-mix(in srgb, ${c} 25%, transparent)` : `${c}40`}`,
+              background: T.bgCard || "var(--v-bg-card)", border: `1px solid ${withAlpha(c, 28)}`,
               borderRadius: 10, padding: "12px 16px", minWidth: 220, maxWidth: 360,
-              boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
+              boxShadow: T.shadowHover || "var(--v-shadow-hover)",
               animation: "toast-in 0.2s ease-out",
             }}
           >
             <span style={{
               width: 18, height: 18, borderRadius: "50%", flexShrink: 0,
-              background: c.startsWith("var(") ? `color-mix(in srgb, ${c} 12%, transparent)` : `${c}20`, color: c, fontSize: 10, fontWeight: 800,
+              background: withAlpha(c, 13), color: c, fontSize: 10, fontWeight: 800,
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>{ICONS[t.type] || ICONS.success}</span>
             <span style={{ fontSize: 12, color: T.text || "var(--v-text)", lineHeight: 1.4, flex: 1 }}>{t.message}</span>
@@ -82,7 +90,7 @@ function ToastContainer({ toasts, onDismiss }) {
                 }}
                 style={{
                   background: "transparent",
-                  border: `1px solid ${c.startsWith("var(") ? `color-mix(in srgb, ${c} 33%, transparent)` : `${c}55`}`,
+                  border: `1px solid ${withAlpha(c, 34)}`,
                   color: c,
                   borderRadius: 6,
                   padding: "3px 8px",
@@ -100,7 +108,7 @@ function ToastContainer({ toasts, onDismiss }) {
       })}
       <style>{`
         @keyframes toast-in {
-          from { opacity: 0; transform: translateY(8px); }
+          from { opacity: 0; transform: translateY(-8px); }
           to { opacity: 1; transform: translateY(0); }
         }
       `}</style>

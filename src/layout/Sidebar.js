@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { withAlpha } from "../theme";
 import { createPortal } from "react-dom";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useApp } from "../context/AppContext";
@@ -49,7 +50,7 @@ function NavBtn({ T, expanded, onClick, active, icon, label, title, shortcut }) 
           height: 22,
           borderRadius: 999,
           background: T.accent || T.cyan,
-          boxShadow: active ? `0 0 10px ${(T.accent || T.cyan)}90` : "none",
+          boxShadow: active ? `0 0 10px ${withAlpha(T.accent || T.cyan, 56)}` : "none",
           opacity: active ? 1 : 0,
           transform: active ? "scaleY(1)" : "scaleY(0.35)",
           pointerEvents: "none",
@@ -119,8 +120,6 @@ function NavBtn({ T, expanded, onClick, active, icon, label, title, shortcut }) 
             padding: "6px 10px",
             borderRadius: Math.max(8, (T.radiusSm || 12) - 4),
             background: T.glassBg || T.bgElevated,
-            backdropFilter: "blur(10px)",
-            WebkitBackdropFilter: "blur(10px)",
             border: `1px solid ${T.borderHover || T.border}`,
             boxShadow: T.shadowHover || "0 8px 20px rgba(0,0,0,0.35)",
             fontSize: 12,
@@ -278,7 +277,7 @@ export default function Sidebar() {
                 position: "absolute", top: expanded ? 12 : 4, left: expanded ? 26 : 26,
                 background: T.rose, color: T.isDark ? T.text : T.bgCard, fontSize: 10, fontWeight: 800, borderRadius: 10,
                 minWidth: 16, height: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 4px",
-                pointerEvents: "none", boxShadow: `0 0 8px ${T.rose}80`,
+                pointerEvents: "none", boxShadow: `0 0 8px ${withAlpha(T.rose, 50)}`,
               }}>{activeCount}</span>
             )}
           </div>

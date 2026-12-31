@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { withAlpha } from "../theme";
 import { createPortal } from "react-dom";
 import { useApp } from "../context/AppContext";
 
@@ -145,7 +146,7 @@ export default function VeltroMonthPicker({
             borderRadius: T.radiusTile || 12,
             padding: 12,
             boxShadow: T.isDark ? "0 18px 42px rgba(0,0,0,0.68)" : "0 14px 34px rgba(15,23,42,0.16)",
-            zIndex: 4500,
+            zIndex: 6500,
           }}
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
@@ -194,7 +195,7 @@ export default function VeltroMonthPicker({
                   style={{
                     padding: "7px 4px",
                     borderRadius: T.radiusSm || 8,
-                    border: `1px solid ${isSelected ? T.accent : isToday ? `${T.accent}55` : "transparent"}`,
+                    border: `1px solid ${isSelected ? T.accent : isToday ? withAlpha(T.accent, 33) : "transparent"}`,
                     background: isSelected ? T.accent : T.bgInput,
                     color: isSelected ? (T.onAccent || "var(--v-on-accent)") : T.text,
                     fontSize: 11,

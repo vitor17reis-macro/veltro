@@ -52,7 +52,7 @@ export default function PortfolioEstrategiaTab({
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
                 {[
                   { label: "Diversif. (1/HHI)", value: `${Number(portfolioHealth.effectivePositions || 0).toFixed(1)} ativos` },
                   { label: "Top-1 Ativo", value: `${Number(portfolioHealth.maxWeightPct || 0).toFixed(1)}%` },
@@ -113,7 +113,7 @@ export default function PortfolioEstrategiaTab({
 
               {editingStrategy && strategyDraft ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 12, background: T.bgElevated, border: `1px solid ${T.border}`, borderRadius: 12, padding: 14 }}>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
                     <div>
                       <label style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", color: T.textMuted }}>Banda ± (%)</label>
                       <input
@@ -227,7 +227,7 @@ export default function PortfolioEstrategiaTab({
                   Impacto Estimado na Tua Carteira Atual
                 </div>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
                 {[
                   { nome: "Correção Global", desc: "Ações/ETF -20% · Crypto -30%", eq: -0.20, cr: -0.30 },
                   { nome: "Bear Market Severo", desc: "Ações/ETF -40% · Crypto -55%", eq: -0.40, cr: -0.55 },

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { HashRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AppProvider, useApp } from "./context/AppContext";
-import { applyThemeCssVars } from "./theme";
+import { applyThemeCssVars, withAlpha } from "./theme";
 import { ToastProvider } from "./context/ToastContext";
 import Sidebar from "./layout/Sidebar";
 import Home from "./pages/Home";
@@ -110,7 +110,7 @@ function AppLayout() {
             <Suspense fallback={
               <div style={{ padding: 36, display: "flex", flexDirection: "column", gap: 16 }}>
                 <VeltroSkeleton height={28} width={220} radius={T.radiusSm} />
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 16 }}>
                   <VeltroSkeleton height={96} radius={T.radius} />
                   <VeltroSkeleton height={96} radius={T.radius} />
                   <VeltroSkeleton height={96} radius={T.radius} />
@@ -146,7 +146,7 @@ function AppLayout() {
           zIndex: 900,
           padding: "10px 16px",
           borderRadius: 999,
-          border: `1px solid ${T.cyan}55`,
+          border: `1px solid ${withAlpha(T.cyan, 33)}`,
           background: T.bgCard,
           color: T.cyan,
           fontWeight: 800,

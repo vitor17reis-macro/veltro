@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { withAlpha } from "../theme";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useToast } from "../context/ToastContext";
@@ -128,7 +129,7 @@ export default function CopilotDrawer({ open, onClose }) {
   // Carrega SQLite e treina o classificador ML sempre que abre
   useEffect(() => {
     if (!open) return;
-    setTimeout(() => inputRef.current?.focus(), 60);
+    const focusTimer = setTimeout(() => inputRef.current?.focus(), 60);
     if (window.electronAPI?.cashboardLoad) {
       window.electronAPI.cashboardLoad()
         .then(data => {
@@ -147,6 +148,7 @@ export default function CopilotDrawer({ open, onClose }) {
     } else {
       setTrainedInfo(getCopilotStatus());
     }
+    return () => clearTimeout(focusTimer);
   }, [open, portfolio_posicoes]);
 
   useEffect(() => {
@@ -258,7 +260,7 @@ export default function CopilotDrawer({ open, onClose }) {
           flexShrink: 0,
           padding: "14px 18px",
           borderBottom: `1px solid ${T.border}`,
-          background: T.isDark ? "linear-gradient(135deg, rgba(34,211,238,0.08) 0%, rgba(15,23,42,0.4) 100%)" : `linear-gradient(135deg, ${T.cyan}12 0%, ${T.bgElevated} 100%)`,
+          background: T.isDark ? "linear-gradient(135deg, rgba(34,211,238,0.08) 0%, rgba(15,23,42,0.4) 100%)" : `linear-gradient(135deg, ${withAlpha(T.cyan, 7)} 0%, ${T.bgElevated} 100%)`,
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
@@ -291,7 +293,7 @@ export default function CopilotDrawer({ open, onClose }) {
                   borderRadius: 999,
                   background: "rgba(16,185,129,0.14)",
                   color: T.green,
-                  border: `1px solid ${T.green}4d`,
+                  border: `1px solid ${withAlpha(T.green, 30)}`,
                 }}>
                   100% Offline
                 </span>
@@ -338,7 +340,7 @@ export default function CopilotDrawer({ open, onClose }) {
                   Escolhe uma área abaixo ou escreve livremente em português.
                 </div>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
                 {FLOW_GROUPS.map((g, idx) => (
                   <button
                     key={g.id}
@@ -371,9 +373,9 @@ export default function CopilotDrawer({ open, onClose }) {
                   alignSelf: m.role === "user" ? "flex-end" : "flex-start",
                   maxWidth: "88%",
                   background: m.role === "user"
-                    ? (T.isDark ? "linear-gradient(135deg, rgba(34,211,238,0.18) 0%, rgba(2,132,199,0.18) 100%)" : (T.accentSoft || `${T.cyan}16`))
+                    ? (T.isDark ? "linear-gradient(135deg, rgba(34,211,238,0.18) 0%, rgba(2,132,199,0.18) 100%)" : (T.accentSoft || withAlpha(T.cyan, 9)))
                     : T.bgElevated,
-                  border: `1px solid ${m.role === "user" ? (T.accentBorder || `${T.cyan}55`) : T.border}`,
+                  border: `1px solid ${m.role === "user" ? (T.accentBorder || withAlpha(T.cyan, 33)) : T.border}`,
                   borderRadius: m.role === "user" ? "14px 14px 4px 14px" : "14px 14px 14px 4px",
                   padding: "10px 14px",
                   fontSize: 12,
@@ -391,7 +393,7 @@ export default function CopilotDrawer({ open, onClose }) {
             <div
               style={{
                 background: T.bgHover,
-                border: `1px solid ${pendingAction.danger ? T.rose : T.cyan}60`,
+                border: `1px solid ${withAlpha(pendingAction.danger ? T.rose : T.cyan, 38)}`,
                 borderRadius: 14,
                 padding: 14,
                 display: "flex",
@@ -455,7 +457,7 @@ export default function CopilotDrawer({ open, onClose }) {
                 >
                   {executing ? "A executar..." : "✓ Confirmar (Enter)"}
                 </button>
-                <button
+                <button type="button"
                   onClick={() => setPendingAction(null)}
                   style={{ padding: "9px 12px", borderRadius: 8, border: `1px solid ${T.border}`, background: "transparent", color: T.textSub, fontSize: 12, cursor: "pointer" }}
                 >
@@ -488,9 +490,9 @@ export default function CopilotDrawer({ open, onClose }) {
                       padding: "5px 10px",
                       borderRadius: 999,
                       whiteSpace: "nowrap",
-                      background: active ? `${T.cyan}24` : "transparent",
+                      background: active ? withAlpha(T.cyan, 14) : "transparent",
                       color: active ? T.cyan : T.textSub,
-                      border: `1px solid ${active ? `${T.cyan}66` : "transparent"}`,
+                      border: `1px solid ${active ? withAlpha(T.cyan, 40) : "transparent"}`,
                       cursor: "pointer",
                       transition: "all 0.15s ease",
                     }}
@@ -500,7 +502,7 @@ export default function CopilotDrawer({ open, onClose }) {
                 );
               })}
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, maxHeight: 150, overflowY: "auto" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 6, maxHeight: 150, overflowY: "auto" }}>
               {(FLOW_GROUPS.find(g => g.id === activeFlowGroup)?.items || []).map((item, idx) => (
                 <button
                   key={idx}
@@ -560,8 +562,8 @@ export default function CopilotDrawer({ open, onClose }) {
               padding: "5px 10px",
               borderRadius: 999,
               whiteSpace: "nowrap",
-              background: showFlows ? T.cyan : `${T.cyan}20`,
-              border: `1px solid ${T.cyan}66`,
+              background: showFlows ? T.cyan : withAlpha(T.cyan, 13),
+              border: `1px solid ${withAlpha(T.cyan, 40)}`,
               color: showFlows ? (T.isDark ? T.bg : T.bgCard) : T.cyan,
               cursor: "pointer",
               flexShrink: 0,
@@ -570,7 +572,7 @@ export default function CopilotDrawer({ open, onClose }) {
             ✨ Fluxos
           </button>
           {dynamicSuggestions.slice(0, 2).map((s, idx) => (
-            <button
+            <button type="button"
               key={idx}
               onClick={() => handleSend(s)}
               style={{

@@ -1,6 +1,8 @@
 // ─── Veltro Pro Design System v3 ────────────────────────────────────────────
 // Fonte única de verdade para cor, tipografia, geometria concêntrica, cards e presets.
-// Import: import { T, makeTheme, THEME_PRESETS, ACCENT_PRESETS, RADIUS_PRESETS, FONT_PRESETS, CARD_STYLE_PRESETS, applyThemeCssVars } from "../theme"
+// Import: import { T, makeTheme, THEME_PRESETS, ACCENT_PRESETS, RADIUS_PRESETS, FONT_PRESETS, CARD_STYLE_PRESETS, applyThemeCssVars, withAlpha } from "../theme"
+import { withAlpha } from "../utils/colorUtils";
+export { withAlpha };
 
 export const THEME_PRESETS = {
   obsidian: {
@@ -296,7 +298,7 @@ export function makeTheme(dark = true, compact = false, options = {}) {
             ? "inset 0 1px 0 rgba(255,255,255,0.08), 0 8px 28px rgba(0,0,0,0.28)"
             : "inset 0 1px 0 rgba(255,255,255,0.9), 0 4px 18px rgba(15,23,42,0.06)",
           hoverBoxShadow: hoverShadow,
-          backdropFilter: "blur(14px)",
+          backdropFilter: "none",
         }
       : {
           background: SURFACE.bgCard,
@@ -318,8 +320,8 @@ export function makeTheme(dark = true, compact = false, options = {}) {
     radiusXl: RAD.radiusXl,
     accent,
     accentKey,
-    accentSoft: `${accent}18`,
-    accentBorder: `${accent}44`,
+    accentSoft: withAlpha(accent, 10),
+    accentBorder: withAlpha(accent, 27),
     preset: presetObj.id,
     radiusStyle,
     slicerStyle,
@@ -381,6 +383,7 @@ export function applyThemeCssVars(theme) {
   root.setProperty("--v-radius-sm", `${theme.radiusSm}px`);
   root.setProperty("--v-shadow", theme.shadow);
   root.setProperty("--v-shadow-hover", theme.shadowHover);
+  root.setProperty("--v-focus-ring", `0 0 0 3px ${withAlpha(theme.accent, theme.isDark ? 26 : 22)}`);
   root.setProperty("--v-glass-bg", theme.glassBg);
   root.setProperty("--v-card-bg", theme.cardSurface?.background || theme.bgCard);
   root.setProperty("--v-card-border", theme.cardSurface?.borderColor || theme.border);

@@ -24,7 +24,7 @@ function MovimentosOrcamentosTab({
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
             {expenseCategoriesWithSpent.map(cat => {
               const isOver = cat.limit > 0 && cat.spent > cat.limit;
               const isNear = !isOver && cat.limit > 0 && cat.pct >= 80;

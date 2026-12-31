@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { withAlpha } from "../theme";
 import { createPortal } from "react-dom";
 import { useApp } from "../context/AppContext";
 
@@ -43,8 +44,13 @@ export default function VeltroDatePicker({ value, onChange, style = {} }) {
     const updatePos = () => {
       if (!btnRef.current) return;
       const r = btnRef.current.getBoundingClientRect();
-      const left = Math.min(r.left, window.innerWidth - 260);
-      setCoords({ top: r.bottom + 6, left: Math.max(8, left) });
+      const popW = 248;
+      const popH = popRef.current?.offsetHeight || 310;
+      const left = Math.max(8, Math.min(r.left, window.innerWidth - popW - 8));
+      const fitsBelow = r.bottom + 6 + popH <= window.innerHeight - 8;
+      const rawTop = fitsBelow ? r.bottom + 6 : r.top - popH - 6;
+      const top = Math.max(8, Math.min(rawTop, window.innerHeight - popH - 8));
+      setCoords({ top, left });
     };
     updatePos();
     const onDocClick = (e) => {
@@ -140,7 +146,6 @@ export default function VeltroDatePicker({ value, onChange, style = {} }) {
             borderRadius: 14,
             padding: 10,
             boxShadow: T.shadowHover || "var(--v-shadow-hover)",
-            backdropFilter: "blur(12px)",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
@@ -210,7 +215,7 @@ export default function VeltroDatePicker({ value, onChange, style = {} }) {
             <button
               type="button"
               onClick={() => selectDate(todayISO)}
-              style={{ background: T.accentSoft || `${T.cyan}18`, border: `1px solid ${T.accentBorder || `${T.cyan}55`}`, color: T.accent || T.cyan, borderRadius: 6, padding: "3px 10px", fontSize: 11, cursor: "pointer", fontWeight: 700 }}
+              style={{ background: T.accentSoft || withAlpha(T.cyan, 10), border: `1px solid ${T.accentBorder || withAlpha(T.cyan, 33)}`, color: T.accent || T.cyan, borderRadius: 6, padding: "3px 10px", fontSize: 11, cursor: "pointer", fontWeight: 700 }}
             >
               Hoje
             </button>
