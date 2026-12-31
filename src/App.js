@@ -230,7 +230,7 @@ export default function App() {
   }, [unlocked, secStatus, autoLockTick]);
 
   if (secStatus === null) {
-    return <div style={{ width: "100vw", height: "100vh", background: "var(--v-bg, #0a0b0d)" }} />;
+    return <div style={{ width: "100vw", height: "100vh", background: "var(--v-bg)" }} />;
   }
   if (!unlocked) return <LockScreen canTouchID={secStatus.canTouchID} onUnlock={() => setUnlocked(true)} />;
 

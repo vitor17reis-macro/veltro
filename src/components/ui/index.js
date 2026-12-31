@@ -10,6 +10,7 @@ export { ChartSkeleton, TableHeader, EmptyState, TableRow, Slicer } from "./Data
 export function Card({ children, style = {}, onClick, variant = "default" }) {
   const { T } = useApp();
   const [hover, setHover] = useState(false);
+  const [pressed, setPressed] = useState(false);
   const surf = T.cardSurface || {
     background: T.bgCard,
     borderColor: T.border,
@@ -29,14 +30,17 @@ export function Card({ children, style = {}, onClick, variant = "default" }) {
     <div
       onClick={onClick}
       onMouseEnter={() => onClick && setHover(true)}
-      onMouseLeave={() => onClick && setHover(false)}
+      onMouseLeave={() => { if (onClick) { setHover(false); setPressed(false); } }}
+      onMouseDown={() => onClick && setPressed(true)}
+      onMouseUp={() => onClick && setPressed(false)}
       style={{
         background: bg,
         border: `1px solid ${borderCol}`,
         borderRadius: radius,
         padding: pad,
+        minWidth: 0,
         cursor: onClick ? "pointer" : "default",
-        transform: hover ? "translateY(-2px)" : "translateY(0)",
+        transform: pressed ? "translateY(0)" : hover ? "translateY(-2px)" : "translateY(0)",
         boxShadow: isSubtle ? "none" : (hover ? surf.hoverBoxShadow : surf.boxShadow),
         backdropFilter: blur,
         WebkitBackdropFilter: blur,
@@ -310,6 +314,7 @@ export function KpiCard({ label, value, sub, color, trend, onClick }) {
       style={{
         position: "relative",
         overflow: "hidden",
+        minWidth: 0,
         display: "grid",
         gridTemplateRows: "minmax(22px, auto) 1fr auto",
         rowGap: 8,
@@ -351,10 +356,10 @@ export function KpiCard({ label, value, sub, color, trend, onClick }) {
           </span>
         )}
       </div>
-      <div className="v-num money-blur" style={{ fontSize: 24, fontWeight: 700, color: color || T.text, lineHeight: 1.12, alignSelf: "center" }}>
+      <div className="v-num v-kpi-value money-blur" style={{ fontSize: 24, fontWeight: 700, color: color || T.text, lineHeight: 1.12, alignSelf: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
         {value}
       </div>
-      <div style={{ fontSize: 11, color: T.textMuted, lineHeight: 1.35, minHeight: 15 }}>{sub || ""}</div>
+      <div style={{ fontSize: 11, color: T.textMuted, lineHeight: 1.35, minHeight: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub || ""}</div>
     </div>
   );
 }
@@ -390,8 +395,9 @@ export function Badge({ children, color, filled = false, size = "md" }) {
     md: { padding: "4px 10px", fontSize: 10, borderRadius: 6 },
   };
   return (
-    <span style={{
+    <span className="v-badge-num" style={{
       fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em",
+      lineHeight: 1.2, whiteSpace: "nowrap",
       color: c,
       border: `1px solid ${String(c).startsWith("var(") ? `color-mix(in srgb, ${c} ${filled ? "22%" : "28%"}, transparent)` : `${c}${filled ? "35" : "45"}`}`,
       background: filled ? (String(c).startsWith("var(") ? `color-mix(in srgb, ${c} 10%, transparent)` : `${c}18`) : "transparent",
@@ -414,35 +420,47 @@ export function Slider({ label, value, min, max, step = 1, onChange, fmtFn, colo
   );
 }
 
-export function Btn({ children, onClick, variant = "default", disabled = false, style = {} }) {
+export function Btn({ children, onClick, variant = "default", disabled = false, style = {}, ...rest }) {
   const { T } = useApp();
   const [hover, setHover] = useState(false);
+  const [pressed, setPressed] = useState(false);
   const variants = {
     primary: { border: `1px solid ${T.text}`, background: T.text, color: T.bg, hoverBg: T.text, hoverBorder: T.text },
-    accent:  { border: `1px solid ${T.accent}`, background: T.accent, color: T.isDark ? "#05070a" : "#ffffff", hoverBg: T.accent, hoverBorder: T.accent },
+    accent:  { border: `1px solid ${T.accent}`, background: T.accent, color: T.onAccent || "var(--v-on-accent)", hoverBg: T.accent, hoverBorder: T.accent },
     danger:  { border: `1px solid ${T.status.danger}`, background: "transparent", color: T.status.danger, hoverBg: `${T.status.danger}18`, hoverBorder: T.status.danger },
+    ghost:   { border: "1px solid transparent", background: "transparent", color: T.textSub, hoverBg: T.bgHover, hoverBorder: T.borderSubtle || T.border },
     default: { border: `1px solid ${T.border}`, background: "transparent", color: T.text, hoverBg: T.bgHover, hoverBorder: T.borderHover },
   };
   const v = variants[variant] || variants.default;
   return (
     <button
       type="button"
+      disabled={disabled}
       onClick={disabled ? undefined : onClick}
       onMouseEnter={() => !disabled && setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      onMouseLeave={() => { setHover(false); setPressed(false); }}
+      onMouseDown={() => !disabled && setPressed(true)}
+      onMouseUp={() => setPressed(false)}
+      {...rest}
       style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        whiteSpace: "nowrap",
         borderRadius: Math.max(8, (T.radiusSm || 12) - 2),
         fontSize: 11,
         fontWeight: 600,
         textTransform: "uppercase",
         letterSpacing: "0.05em",
         padding: "10px 20px",
-        cursor: disabled ? "default" : "pointer",
-        opacity: disabled ? 0.35 : hover && (variant === "primary" || variant === "accent") ? 0.9 : 1,
+        cursor: disabled ? "not-allowed" : "pointer",
+        opacity: disabled ? 0.38 : hover && (variant === "primary" || variant === "accent") ? 0.9 : 1,
+        transform: pressed && !disabled ? "scale(0.985)" : "scale(1)",
         border: hover ? `1px solid ${v.hoverBorder}` : v.border,
         background: hover ? v.hoverBg : v.background,
         color: v.color,
-        transition: "all 0.16s ease",
+        transition: "background 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease, transform 0.1s ease",
         ...style,
       }}
     >
@@ -546,29 +564,43 @@ export function PageShell({ children, maxWidth = 1440, gap = 20, style = {} }) {
   );
 }
 
-export function PageHeader({ eyebrow, title, size = 34, style = {} }) {
+export function PageHeader({ eyebrow, title, subtitle, actions, size = 34, style = {} }) {
   const { T } = useApp();
   const resolvedSize = Math.min(size, 36);
   const gradStart = T.text;
-  const gradEnd = T.textSub;
-  return (
-    <div style={style}>
-      <div style={{ display: "inline-flex", alignItems: "center", gap: 7, marginBottom: 5 }}>
-        <span style={{ width: 6, height: 6, borderRadius: "50%", background: T.accent || T.cyan, boxShadow: `0 0 8px ${(T.accent || T.cyan)}80` }} />
-        <span style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", letterSpacing: "0.16em", fontWeight: 600 }}>{eyebrow}</span>
-      </div>
+  const gradEnd = T.isDark ? T.textSub : T.text;
+  const content = (
+    <div style={{ minWidth: 0 }}>
+      {eyebrow && (
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 7, marginBottom: 5 }}>
+          <span style={{ width: 6, height: 6, borderRadius: "50%", background: T.accent || T.cyan, boxShadow: `0 0 8px ${(T.accent || T.cyan)}80`, flexShrink: 0 }} />
+          <span style={{ fontSize: 10, color: T.textSub, textTransform: "uppercase", letterSpacing: "0.16em", fontWeight: 600, lineHeight: 1.2 }}>{eyebrow}</span>
+        </div>
+      )}
       <div
         className="font-syne"
         style={{
           fontSize: resolvedSize,
           fontWeight: 800,
-          lineHeight: 1.06,
+          lineHeight: 1.08,
           letterSpacing: "-0.03em",
           background: `linear-gradient(180deg, ${gradStart} 0%, ${gradEnd} 100%)`,
           WebkitBackgroundClip: "text",
           WebkitTextFillColor: "transparent",
         }}
       >{title}</div>
+      {subtitle && (
+        <div style={{ fontSize: 12, color: T.textSub, marginTop: 6, lineHeight: 1.45 }}>{subtitle}</div>
+      )}
     </div>
   );
+  if (actions) {
+    return (
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16, ...style }}>
+        {content}
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>{actions}</div>
+      </div>
+    );
+  }
+  return <div style={style}>{content}</div>;
 }

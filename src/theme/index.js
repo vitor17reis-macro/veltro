@@ -376,6 +376,7 @@ export function applyThemeCssVars(theme) {
   root.setProperty("--v-accent-soft", theme.accentSoft);
   root.setProperty("--v-accent-border", theme.accentBorder);
   root.setProperty("--v-radius", `${theme.radius}px`);
+  root.setProperty("--v-radius-lg", `${theme.radiusLg || 26}px`);
   root.setProperty("--v-radius-tile", `${theme.radiusTile || 12}px`);
   root.setProperty("--v-radius-sm", `${theme.radiusSm}px`);
   root.setProperty("--v-shadow", theme.shadow);
@@ -394,6 +395,7 @@ export function applyThemeCssVars(theme) {
   root.setProperty("--grad-start", theme.text);
   root.setProperty("--grad-end", theme.textSub);
   root.setProperty("--scrollbar-thumb", theme.isDark ? "rgba(255,255,255,0.14)" : "rgba(15,23,42,0.16)");
+  root.setProperty("--scrollbar-thumb-hover", theme.isDark ? "rgba(255,255,255,0.26)" : "rgba(15,23,42,0.30)");
 }
 
 export const T = makeTheme(true);

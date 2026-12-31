@@ -267,7 +267,7 @@ export default function MovimentosTxFormCard({
           cursor: isSubmittingTx ? "wait" : "pointer",
           opacity: isSubmittingTx ? 0.65 : 1,
           background: editingTxId ? T.amber : T.green,
-          color: T.isDark ? "#000" : "#ffffff",
+          color: T.onAccent || "var(--v-on-accent)",
           fontWeight: 800, fontSize: 12, border: "none",
         }}
       >

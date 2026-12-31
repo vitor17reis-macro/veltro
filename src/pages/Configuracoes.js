@@ -311,7 +311,7 @@ export default function Configuracoes() {
         );
       })()}
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 20, alignItems: "start" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))", gap: 20, alignItems: "start" }}>
       <Card style={{ padding: 28 }}>
         <div style={{ fontSize: 14, color: T.text, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 24 }}>Preferências</div>
         <div style={{ padding: "4px 0 18px", borderBottom: `1px solid ${T.border}` }}>
@@ -349,7 +349,7 @@ export default function Configuracoes() {
                   <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
                     <span style={{ width: 16, height: 16, borderRadius: 5, background: pr.surface.bg, border: `1px solid ${pr.surface.border}` }} />
                     <span style={{ width: 16, height: 16, borderRadius: 5, background: pr.surface.bgCard, border: `1px solid ${pr.surface.border}` }} />
-                    <span style={{ width: 10, height: 10, borderRadius: "50%", background: pr.dark ? (ACCENT_PRESETS.find(a => a.id === pr.defaultAccent)?.dark || "#22d3ee") : (ACCENT_PRESETS.find(a => a.id === pr.defaultAccent)?.light || "#0b6e80") }} />
+                    <span style={{ width: 10, height: 10, borderRadius: "50%", background: pr.dark ? (ACCENT_PRESETS.find(a => a.id === pr.defaultAccent)?.dark || ACCENT_PRESETS[0].dark) : (ACCENT_PRESETS.find(a => a.id === pr.defaultAccent)?.light || ACCENT_PRESETS[0].light) }} />
                   </div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: T.text }}>{pr.label}</div>
                   <div style={{ fontSize: 10, color: T.textMuted, marginTop: 2, lineHeight: 1.3 }}>{pr.desc}</div>
@@ -624,7 +624,7 @@ export default function Configuracoes() {
               step="0.01"
               value={ptIas}
               onChange={(e) => setPtIas(e.target.value)}
-              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, background: T.bgInput || "#0d0d12", border: `1px solid ${T.border}`, color: T.text, fontSize: 12 }}
+              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, background: T.bgInput || "var(--v-bg-input)", border: `1px solid ${T.border}`, color: T.text, fontSize: 12 }}
             />
           </div>
           <div>
@@ -634,7 +634,7 @@ export default function Configuracoes() {
               step="0.0001"
               value={ptFs}
               onChange={(e) => setPtFs(e.target.value)}
-              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, background: T.bgInput || "#0d0d12", border: `1px solid ${T.border}`, color: T.text, fontSize: 12 }}
+              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, background: T.bgInput || "var(--v-bg-input)", border: `1px solid ${T.border}`, color: T.text, fontSize: 12 }}
             />
           </div>
           <div>
@@ -644,7 +644,7 @@ export default function Configuracoes() {
               step="0.01"
               value={ptIdade}
               onChange={(e) => setPtIdade(e.target.value)}
-              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, background: T.bgInput || "#0d0d12", border: `1px solid ${T.border}`, color: T.text, fontSize: 12 }}
+              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, background: T.bgInput || "var(--v-bg-input)", border: `1px solid ${T.border}`, color: T.text, fontSize: 12 }}
             />
           </div>
         </div>
@@ -661,7 +661,7 @@ export default function Configuracoes() {
               });
               showToast("✓ Parâmetros PT guardados", "success");
             }}
-            style={{ background: T.cyan, color: T.isDark ? "#05070a" : "#ffffff", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}
+            style={{ background: T.cyan, color: T.onAccent || "var(--v-on-accent)", border: "none", borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}
           >
             Guardar Parâmetros
           </button>

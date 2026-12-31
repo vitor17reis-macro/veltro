@@ -13,7 +13,7 @@ export default function DarkDropdown({
   ariaLabel,
 }) {
   const ctx = useApp();
-  const T = TProp || ctx?.T || { bg: "#0d0d12", bgCard: "#14141c", border: "#2a2a38", text: "#f4f4f6", textMuted: "#868d99", cyan: "#22d3ee" };
+  const T = TProp || ctx?.T || { bg: "var(--v-bg)", bgCard: "var(--v-bg-card)", border: "var(--v-border)", text: "var(--v-text)", textMuted: "var(--v-text-muted)", cyan: "var(--v-accent)" };
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const ref = useRef(null);
@@ -90,7 +90,7 @@ export default function DarkDropdown({
             minWidth: menuWidth || "100%",
             width: "max-content",
             maxWidth: 300,
-            background: T.bgCard || "#14141c",
+            background: T.bgCard || "var(--v-bg-card)",
             border: `1px solid ${T.border}`,
             borderRadius: 10,
             padding: 4,

@@ -166,7 +166,7 @@ export default function OnboardingStep2Goals({
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <button
               onClick={() => addExtraGoal()}
-              style={{ background: T.cyan, border: "none", color: "#000", borderRadius: 8, padding: "6px 12px", fontSize: 10, fontWeight: 900, cursor: "pointer" }}
+              style={{ background: T.cyan, border: "none", color: T.onAccent || "var(--v-on-accent)", borderRadius: 8, padding: "6px 12px", fontSize: 10, fontWeight: 900, cursor: "pointer" }}
             >
               + Adicionar Novo Objetivo
             </button>

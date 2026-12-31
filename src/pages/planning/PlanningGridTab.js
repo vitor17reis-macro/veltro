@@ -75,7 +75,7 @@ export default function PlanningGridTab({
 
     <div className="table-scroll" style={{ maxHeight: "65vh", overflowY: "auto" }}>
       <table style={{ width: "100%", minWidth: 760, borderCollapse: "collapse", fontSize: 11 }}>
-        <thead style={{ position: "sticky", top: 0, zIndex: 2, background: T.bgCard || "#0e1218" }}>
+        <thead style={{ position: "sticky", top: 0, zIndex: 2, background: T.bgCard || "var(--v-bg-card)" }}>
           <tr style={{ borderBottom: `1px solid ${T.border}`, textAlign: "right", color: cSub, fontSize: 10, textTransform: "uppercase" }}>
             <th style={{ padding: "10px 8px", textAlign: "left" }}>Mês</th>
             <th style={{ padding: "10px 8px", textAlign: "left" }}>Data</th>

@@ -136,7 +136,7 @@ export default function OnboardingStep4Phases({
               style={{
                 padding: "8px 14px", borderRadius: 8, cursor: "pointer", fontSize: 10, fontWeight: 800,
                 background: numFases === opt.n ? T.cyan : T.bgCard,
-                color: numFases === opt.n ? "#000" : T.textSub,
+                color: numFases === opt.n ? (T.onAccent || "var(--v-on-accent)") : T.textSub,
                 border: `1px solid ${numFases === opt.n ? T.cyan : T.border}`,
               }}
             >

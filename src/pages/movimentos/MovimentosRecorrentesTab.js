@@ -145,7 +145,7 @@ function MovimentosRecorrentesTab({
                     showToast("✓ Regra criada", "success");
                     loadCashboard();
                   }}
-                  style={{ padding: "8px 14px", borderRadius: 8, background: T.violet, color: "#fff", fontWeight: 800, fontSize: 11, border: "none", cursor: "pointer" }}
+                  style={{ padding: "8px 14px", borderRadius: 8, background: T.violet, color: T.isDark ? T.text : T.bgCard, fontWeight: 800, fontSize: 11, border: "none", cursor: "pointer" }}
                 >
                   + Regra
                 </button>

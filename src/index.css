@@ -36,11 +36,19 @@
   --v-blue: #60a5fa;
   --v-violet: #a78bfa;
   --v-purple: #c084fc;
+  --v-space-xs: 4px;
+  --v-space-sm: 8px;
+  --v-space-md: 16px;
+  --v-space-lg: 24px;
+  --v-space-xl: 32px;
   --v-radius: 20px;
+  --v-radius-lg: 26px;
   --v-radius-tile: 12px;
   --v-radius-sm: 10px;
+  --v-radius-pill: 999px;
   --v-shadow: inset 0 1px 0 rgba(255,255,255,0.045), 0 4px 18px rgba(0,0,0,0.22);
   --v-shadow-hover: inset 0 1px 0 rgba(255,255,255,0.08), 0 12px 28px rgba(0,0,0,0.38);
+  --v-focus-ring: 0 0 0 3px color-mix(in srgb, var(--v-accent) 26%, transparent);
   --v-glass-bg: rgba(14,16,22,0.88);
   --v-card-bg: #131417;
   --v-card-border: #26282e;
@@ -53,6 +61,7 @@
   --grad-start: #ffffff;
   --grad-end: #a1a8b3;
   --scrollbar-thumb: rgba(255,255,255,0.14);
+  --scrollbar-thumb-hover: rgba(255,255,255,0.26);
   --app-font: var(--v-font-ui);
   --app-font-heading: var(--v-font-display);
 }
@@ -71,6 +80,9 @@ body.theme-light {
   --v-blue: #2563eb;
   --v-violet: #6d28d9;
   --v-purple: #7c3aed;
+  --v-focus-ring: 0 0 0 3px color-mix(in srgb, var(--v-accent) 22%, transparent);
+  --scrollbar-thumb: rgba(15,23,42,0.16);
+  --scrollbar-thumb-hover: rgba(15,23,42,0.30);
 }
 
 body, html {
@@ -86,26 +98,38 @@ body, html {
 }
 
 button, input, select, textarea { font-family: inherit; }
-button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+
+/* Foco teclado nítido e consistente em Dark e Light mode */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="radio"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
   outline: 2px solid var(--v-accent);
   outline-offset: 2px;
+  box-shadow: var(--v-focus-ring);
 }
 
 /* Tipografia global unificada — obedece ao preset escolhido em Configurações */
 .font-syne, .v-display {
   font-family: var(--v-font-display);
 }
-.v-num, .num-tabular, .tabular-nums {
+.v-num, .v-kpi-value, .v-badge-num, .num-tabular, .tabular-nums, [data-tabular="true"] {
   font-family: var(--v-font-num);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
   letter-spacing: var(--v-num-tracking, -0.025em);
 }
-table, td, th, .money-blur {
+table, td, th, .money-blur, input[type="number"] {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
 .text-gradient { color: var(--grad-start); background: none; -webkit-text-fill-color: currentColor; }
+.v-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
 /* Card global — obedece a cardStyle (Elevado | Plano | Vidro) */
 .veltro-card {
@@ -118,12 +142,37 @@ table, td, th, .money-blur {
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
 }
 
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
-::-webkit-scrollbar-thumb:hover { background: var(--v-border-hover); }
+/* Banners de alerta e superfícies utilitárias consistentes */
+.v-alert-banner {
+  border-radius: var(--v-radius-tile);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Scrollbars discretas e consistentes nos dois temas */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: var(--v-radius-pill);
+  border: 1.5px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  border: 1.5px solid transparent;
+  background-clip: content-box;
+}
 ::-webkit-scrollbar-track { background: transparent; }
 
-.bento-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; width: 100%; }
+.bento-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; width: 100%; }
 
 .page-transition {
   animation: page-fade-in 0.16s cubic-bezier(0.22, 1, 0.36, 1);
@@ -142,7 +191,7 @@ table, td, th, .money-blur {
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
   will-change: transform, opacity;
 }
-.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
 @keyframes page-fade-in {
   from { opacity: 0; transform: translate3d(0, 4px, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }

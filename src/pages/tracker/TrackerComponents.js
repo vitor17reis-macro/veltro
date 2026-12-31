@@ -22,8 +22,8 @@ export const INV_CATS_STATIC = [
 
 export const getInvCats = (T) => [
   { k: "fm", l: "Fundo de Maneio", p: "fm", c: T.cyan, icon: "🛡️" },
-  { k: "sp", l: "S&P 500 (ETF)", p: "sp", c: "#b000ff", icon: "📈" },
-  { k: "crypto", l: "Criptoativos", p: "crypto", c: "#ff5500", icon: "₿" },
+  { k: "sp", l: "S&P 500 (ETF)", p: "sp", c: "var(--v-purple)", icon: "📈" },
+  { k: "crypto", l: "Criptoativos", p: "crypto", c: "var(--v-orange)", icon: "₿" },
   { k: "car", l: "Poupança Veículo", p: "car", c: T.amber, icon: "🚘" },
   { k: "cas", l: "Poupança Imóvel", p: "cas", c: T.green, icon: "🏡" },
 ];

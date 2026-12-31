@@ -61,7 +61,7 @@ export default function VeltroCheckbox({
             height="10"
             viewBox="0 0 12 12"
             fill="none"
-            stroke={T.onAccent || (T.isDark ? "#05070a" : "#ffffff")}
+            stroke={T.onAccent || "var(--v-on-accent)"}
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"

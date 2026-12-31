@@ -38,7 +38,7 @@ export function getXAxisProps(T, extra = {}) {
     tick: {
       fontSize: 10,
       fontFamily: T?.fonts?.num || "'Inter', sans-serif",
-      fill: T?.textMuted || "#71717a",
+      fill: T?.textMuted || "var(--v-text-muted)",
       fontWeight: 500,
     },
     ...extra,
@@ -54,7 +54,7 @@ export function getYAxisProps(T, formatter = fmtChartEuro, extra = {}) {
     tick: {
       fontSize: 10,
       fontFamily: T?.fonts?.num || "'Inter', sans-serif",
-      fill: T?.textMuted || "#71717a",
+      fill: T?.textMuted || "var(--v-text-muted)",
       fontWeight: 500,
     },
     ...extra,
@@ -65,7 +65,7 @@ export function getActiveDot(color, T) {
   return {
     r: 4.5,
     fill: color,
-    stroke: T?.bgCard || "#131417",
+    stroke: T?.bgCard || "var(--v-bg-card)",
     strokeWidth: 2,
   };
 }

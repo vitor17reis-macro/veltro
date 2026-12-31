@@ -111,7 +111,7 @@ export default function VeltroDatePicker({ value, onChange, style = {} }) {
           justifyContent: "space-between",
           gap: 8,
           background: T.bgInput,
-          border: `1px solid ${open ? "#22d3ee" : T.border}`,
+          border: `1px solid ${open ? (T.accent || T.cyan) : T.border}`,
           borderRadius: 10,
           padding: "9px 12px",
           color: value ? T.text : T.textSub,
@@ -139,7 +139,7 @@ export default function VeltroDatePicker({ value, onChange, style = {} }) {
             border: `1px solid ${T.border}`,
             borderRadius: 14,
             padding: 10,
-            boxShadow: "0 16px 40px rgba(0,0,0,0.65)",
+            boxShadow: T.shadowHover || "var(--v-shadow-hover)",
             backdropFilter: "blur(12px)",
           }}
         >
@@ -185,9 +185,9 @@ export default function VeltroDatePicker({ value, onChange, style = {} }) {
                   style={{
                     height: 30,
                     borderRadius: 8,
-                    border: isToday && !isSelected ? "1px solid rgba(34,211,238,0.5)" : "1px solid transparent",
-                    background: isSelected ? "#22d3ee" : "transparent",
-                    color: isSelected ? "#04131c" : T.text,
+                    border: isToday && !isSelected ? `1px solid ${T.accentBorder || T.cyan}` : "1px solid transparent",
+                    background: isSelected ? (T.accent || T.cyan) : "transparent",
+                    color: isSelected ? (T.onAccent || "var(--v-on-accent)") : T.text,
                     fontSize: 11,
                     fontWeight: isSelected || isToday ? 800 : 500,
                     cursor: "pointer",
@@ -210,7 +210,7 @@ export default function VeltroDatePicker({ value, onChange, style = {} }) {
             <button
               type="button"
               onClick={() => selectDate(todayISO)}
-              style={{ background: "rgba(34,211,238,0.14)", border: "1px solid rgba(34,211,238,0.35)", color: "#22d3ee", borderRadius: 6, padding: "3px 10px", fontSize: 11, cursor: "pointer", fontWeight: 700 }}
+              style={{ background: T.accentSoft || `${T.cyan}18`, border: `1px solid ${T.accentBorder || `${T.cyan}55`}`, color: T.accent || T.cyan, borderRadius: 6, padding: "3px 10px", fontSize: 11, cursor: "pointer", fontWeight: 700 }}
             >
               Hoje
             </button>

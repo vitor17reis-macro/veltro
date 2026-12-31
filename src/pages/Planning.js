@@ -29,7 +29,7 @@ export default function Planning() {
   const cViolet = T?.violet || THEME.violet;
   const cYellow = T?.yellow || THEME.amber;
   const cOrange = T?.orange || THEME.orange;
-  const cText   = T?.text   || "#ffffff";
+  const cText   = T?.text   || "var(--v-text)";
   const cSub    = T?.textSub|| "rgba(255,255,255,0.4)";
 
   const [planStartYear, setPlanStartYear] = useState(ctx.planStartYear ?? 2026);

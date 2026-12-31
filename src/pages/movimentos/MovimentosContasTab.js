@@ -33,7 +33,7 @@ function MovimentosContasTab({
               {(dbState.accounts || []).map(acc => (
                 <div
                   key={acc.id}
-                  onClick={() => setAccForm({ id: acc.id, name: acc.name, type: acc.type, balance: String(acc.balance), color: acc.color || "#22d3ee" })}
+                  onClick={() => setAccForm({ id: acc.id, name: acc.name, type: acc.type, balance: String(acc.balance), color: acc.color || T.cyan })}
                   style={{
                     background: T.bgInput, border: `1px solid ${accForm.id === acc.id ? T.cyan : T.border}`,
                     borderRadius: 14, padding: "16px 18px", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center",
@@ -64,7 +64,7 @@ function MovimentosContasTab({
                               showToast("Erro ao apagar conta: " + (res?.error || "sem resposta"), "danger");
                               return;
                             }
-                            if (accForm.id === acc.id) setAccForm({ id: null, name: "", type: "checking", balance: "", color: "#22d3ee" });
+                            if (accForm.id === acc.id) setAccForm({ id: null, name: "", type: "checking", balance: "", color: T.cyan });
                             showToast("✓ Conta apagada", "info");
                             loadCashboard();
                           },
@@ -106,11 +106,11 @@ function MovimentosContasTab({
                       showToast("Erro ao guardar conta: " + (res?.error || "sem resposta"), "danger");
                       return;
                     }
-                    setAccForm({ id: null, name: "", type: "checking", balance: "", color: "#22d3ee" });
+                    setAccForm({ id: null, name: "", type: "checking", balance: "", color: T.cyan });
                     showToast("✓ Conta guardada", "success");
                     loadCashboard();
                   }}
-                  style={{ padding: "9px 16px", borderRadius: 8, background: T.cyan, color: "#000", fontWeight: 800, fontSize: 12, border: "none", cursor: "pointer" }}
+                  style={{ padding: "9px 16px", borderRadius: 8, background: T.cyan, color: T.onAccent || "var(--v-on-accent)", fontWeight: 800, fontSize: 12, border: "none", cursor: "pointer" }}
                 >
                   {accForm.id ? "Atualizar" : "Criar"}
                 </button>
@@ -192,7 +192,7 @@ function MovimentosContasTab({
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 10 }}>
                     <input name="amount" type="text" inputMode="decimal" value={transferAmount} onChange={e => setTransferAmount(e.target.value)} placeholder="Valor a transferir (€)" style={{ width: "100%", minWidth: 0, background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8, padding: "9px 12px", color: T.text, fontSize: 12 }} />
-                    <button type="submit" disabled={isSubmittingTransfer} style={{ padding: "9px 20px", borderRadius: 8, background: T.violet, color: "#fff", fontWeight: 800, fontSize: 12, border: "none", cursor: isSubmittingTransfer ? "wait" : "pointer", opacity: isSubmittingTransfer ? 0.65 : 1, whiteSpace: "nowrap" }}>
+                    <button type="submit" disabled={isSubmittingTransfer} style={{ padding: "9px 20px", borderRadius: 8, background: T.violet, color: T.isDark ? T.text : T.bgCard, fontWeight: 800, fontSize: 12, border: "none", cursor: isSubmittingTransfer ? "wait" : "pointer", opacity: isSubmittingTransfer ? 0.65 : 1, whiteSpace: "nowrap" }}>
                       {isSubmittingTransfer ? "A transferir…" : "⇄ Transferir"}
                     </button>
                   </div>
@@ -213,7 +213,7 @@ function MovimentosContasTab({
                 return (
                   <div
                     key={g.id}
-                    onClick={() => setGoalForm({ id: g.id, name: g.name, target_amount: String(g.target_amount), current_amount: String(g.current_amount), deadline: g.deadline || "", color: g.color || "#34d399" })}
+                    onClick={() => setGoalForm({ id: g.id, name: g.name, target_amount: String(g.target_amount), current_amount: String(g.current_amount), deadline: g.deadline || "", color: g.color || T.green })}
                     style={{ background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 12, padding: 14, cursor: "pointer" }}
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6 }}>
@@ -238,7 +238,7 @@ function MovimentosContasTab({
                                   showToast("Erro ao apagar meta: " + (res?.error || "sem resposta"), "danger");
                                   return;
                                 }
-                                if (goalForm.id === g.id) setGoalForm({ id: null, name: "", target_amount: "", current_amount: "", deadline: "", color: "#34d399" });
+                                if (goalForm.id === g.id) setGoalForm({ id: null, name: "", target_amount: "", current_amount: "", deadline: "", color: T.green });
                                 showToast("✓ Meta apagada", "info");
                                 loadCashboard();
                               },
@@ -271,11 +271,11 @@ function MovimentosContasTab({
                     showToast("Erro ao guardar meta: " + (res?.error || "sem resposta"), "danger");
                     return;
                   }
-                  setGoalForm({ id: null, name: "", target_amount: "", current_amount: "", deadline: "", color: "#34d399" });
+                  setGoalForm({ id: null, name: "", target_amount: "", current_amount: "", deadline: "", color: T.green });
                   showToast("✓ Meta guardada", "success");
                   loadCashboard();
                 }}
-                style={{ padding: "10px 14px", borderRadius: 8, background: T.green, color: "#000", fontWeight: 800, fontSize: 12, border: "none", cursor: "pointer" }}
+                style={{ padding: "10px 14px", borderRadius: 8, background: T.green, color: T.onAccent || "var(--v-on-accent)", fontWeight: 800, fontSize: 12, border: "none", cursor: "pointer" }}
               >
                 {goalForm.id ? "Atualizar Meta" : "Criar Meta"}
               </button>

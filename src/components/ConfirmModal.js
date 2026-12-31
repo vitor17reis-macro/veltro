@@ -135,7 +135,7 @@ export default function ConfirmModal({
               borderRadius: T.radiusSm,
               border: `1px solid ${accentColor}`,
               background: accentColor,
-              color: tone === "warning" && T.isDark ? "#0a0b0d" : "#ffffff",
+              color: tone === "warning" ? (T.onAccent || "var(--v-on-accent)") : (T.isDark ? T.text : T.bgCard),
               fontSize: 12,
               fontWeight: 700,
               cursor: busy ? "not-allowed" : "pointer",

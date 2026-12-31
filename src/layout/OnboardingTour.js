@@ -388,15 +388,15 @@ export default function OnboardingTour() {
   const hasInactiveSlot = !goalLabels.fm.ativo || !goalLabels.car.ativo || !goalLabels.cas.ativo;
 
   return (
-    <div style={{
-      position: "fixed", inset: 0, background: "rgba(0,0,0,0.88)",
+    <div className="veltro-modal-backdrop" style={{
+      position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)",
       display: "flex", alignItems: "center", justifyContent: "center",
       zIndex: 5500, backdropFilter: "blur(8px)", padding: 20,
     }}>
-      <div style={{
-        background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 24,
-        padding: 30, width: "min(920px, 95vw)", maxHeight: "92vh", overflowY: "auto",
-        display: "flex", flexDirection: "column", gap: 20, boxShadow: "0 20px 60px rgba(0,0,0,0.85)",
+      <div role="dialog" aria-modal="true" aria-label="Criador de Plano Personalizado" className="veltro-modal-panel" style={{
+        background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: T.radiusLg || 24,
+        padding: 28, width: "min(920px, 95vw)", maxHeight: "92vh", overflowY: "auto",
+        display: "flex", flexDirection: "column", gap: 20, boxShadow: T.shadowHover || "var(--v-shadow-hover)",
       }}>
         {/* TOPO DO ASSISTENTE */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: `1px solid ${T.border}`, paddingBottom: 14 }}>
@@ -603,7 +603,7 @@ export default function OnboardingTour() {
                 aria-label="Guardar e concluir configuração do plano"
                 onClick={handleSaveAll}
                 disabled={saving}
-                style={{ padding: "10px 26px", fontSize: 12, fontWeight: 900, textTransform: "uppercase", background: T.cyan, color: "#000", border: "none", borderRadius: 10, cursor: "pointer" }}
+                style={{ padding: "10px 26px", fontSize: 12, fontWeight: 900, textTransform: "uppercase", background: T.cyan, color: T.onAccent || "var(--v-on-accent)", border: "none", borderRadius: 10, cursor: "pointer" }}
               >
                 {saving ? "A guardar…" : "🚀 Guardar o Meu Plano & Concluir"}
               </button>

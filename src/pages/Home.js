@@ -23,7 +23,7 @@ import { useToast } from "../context/ToastContext";
 const getKMeta = (T) => ({
   fm:     { l: "Fundo Maneio",  c: T.cyan },
   sp:     { l: "S&P 500 (ETF)", c: T.violet },
-  crypto: { l: "Criptoativos",  c: "#ff5500" },
+  crypto: { l: "Criptoativos",  c: T.orange },
   car:    { l: "Poupança Carro",c: T.amber },
   cas:    { l: "Poupança Casa", c: T.green },
   liq:    { l: "Liquidez Ordem",c: T.teal },
@@ -402,7 +402,7 @@ export default function Home() {
         )}
 
         {/* ── 2. HERO UNIFICADO: PATRIMÓNIO LÍQUIDO TOTAL + RECONCILIAÇÃO SQLITE ── */}
-        <div style={{ display: "grid", gridTemplateColumns: "1.65fr 1fr", gap: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.65fr) minmax(0, 1fr)", gap: 20 }}>
           <HeroCard
             eyebrow={`Património Líquido Consolidado (${acc.totalMonths} Meses)`}
             accentColor={mom !== null && mom < 0 ? T.rose : T.accent}
@@ -454,7 +454,7 @@ export default function Home() {
             }
           >
             {/* DECOMPOSIÇÃO TRANSPARENTE COM GEOMETRIA CONCÊNTRICA E BASELINE ESTRITA */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
               <MetricTile
                 label={acc.tradExtra > 0 ? "1. Reservas + ETF & Ações" : "1. Reservas + ETF S&P 500"}
                 value={ff2(acc.fm + acc.sp + acc.tradExtra + acc.car + acc.cas)}
@@ -466,7 +466,7 @@ export default function Home() {
                 label="2. Carteira Cripto (Mercado)"
                 value={ff2(acc.crypto)}
                 sub={<span>Investido: <span className="v-num money-blur" style={{ color: T.textSub, fontWeight: 600 }}>{ff2(acc.cryptoInv)}</span></span>}
-                color="#ff5500"
+                color={T.orange}
                 accentDot
               />
               <MetricTile
@@ -487,7 +487,7 @@ export default function Home() {
           </HeroCard>
 
           {/* COLUNA DIREITA DO HERO: SAÚDE FINANCEIRA, VELOCIDADE FIRE & RESILIÊNCIA */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14 }}>
             <Card style={{ padding: 20, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
               <div>
                 <div style={{ fontSize: 10, color: T.textSub, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em" }}>Score de Disciplina</div>
@@ -545,7 +545,7 @@ export default function Home() {
         </div>
 
         {/* ── 3. EVOLUÇÃO REAL DO PATRIMÓNIO (ANO ATUAL) + COMPOSIÇÃO ATUAL ── */}
-        <div style={{ display: "grid", gridTemplateColumns: "1.75fr 1fr", gap: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.75fr) minmax(0, 1fr)", gap: 20 }}>
           {netWorthFlowData.length > 0 && (() => {
             const firstPt = netWorthFlowData[0];
             const lastPt = netWorthFlowData[netWorthFlowData.length - 1];
@@ -588,10 +588,10 @@ export default function Home() {
                   </div>
                   <div style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 10, color: T.textSub, flexWrap: "wrap" }}>
                     <span style={{ display: "flex", alignItems: "center", gap: 4, color: T.text, fontWeight: 700 }}><span style={{ width: 10, height: 2, background: T.text }} /> Total</span>
-                    <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: "#38bdf8" }} /> Ordem+SA</span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: T.cyan }} /> Ordem+SA</span>
                     <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: T.green }} /> FM</span>
                     <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: T.amber }} /> Carro</span>
-                    <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: "#f472b6" }} /> Casa</span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: T.rose }} /> Casa</span>
                     <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: T.violet }} /> Trad.</span>
                     <span style={{ display: "flex", alignItems: "center", gap: 4 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: T.orange }} /> Crypto</span>
                   </div>
@@ -605,10 +605,10 @@ export default function Home() {
                   <AreaChart data={netWorthFlowData} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
                     <defs>
                       {renderAreaGradients([
-                        { id: "nwOrdem",  color: "#38bdf8", topOpacity: 0.44, bottomOpacity: 0.08 },
+                        { id: "nwOrdem",  color: T.cyan,    topOpacity: 0.44, bottomOpacity: 0.08 },
                         { id: "nwFM",     color: T.green,   topOpacity: 0.42, bottomOpacity: 0.08 },
                         { id: "nwCarro",  color: T.amber,   topOpacity: 0.42, bottomOpacity: 0.08 },
-                        { id: "nwCasa",   color: "#f472b6", topOpacity: 0.42, bottomOpacity: 0.08 },
+                        { id: "nwCasa",   color: T.rose,    topOpacity: 0.42, bottomOpacity: 0.08 },
                         { id: "nwTrad",   color: T.violet,  topOpacity: 0.48, bottomOpacity: 0.10 },
                         { id: "nwCrypto", color: T.orange,  topOpacity: 0.48, bottomOpacity: 0.10 },
                       ])}
@@ -625,10 +625,10 @@ export default function Home() {
                         />
                       }
                     />
-                    <Area type="monotone" dataKey="Ordem" name="Conta à Ordem (+ SA)" stackId="nw" stroke="#38bdf8" fill="url(#nwOrdem)" strokeWidth={1.5} />
+                    <Area type="monotone" dataKey="Ordem" name="Conta à Ordem (+ SA)" stackId="nw" stroke={T.cyan} fill="url(#nwOrdem)" strokeWidth={1.5} />
                     <Area type="monotone" dataKey="FM" name="Fundo de Maneio" stackId="nw" stroke={T.green} fill="url(#nwFM)" strokeWidth={1.5} />
                     <Area type="monotone" dataKey="Carro" name="Poupança Carro" stackId="nw" stroke={T.amber} fill="url(#nwCarro)" strokeWidth={1.5} />
-                    <Area type="monotone" dataKey="Casa" name="Poupança Casa" stackId="nw" stroke="#f472b6" fill="url(#nwCasa)" strokeWidth={1.5} />
+                    <Area type="monotone" dataKey="Casa" name="Poupança Casa" stackId="nw" stroke={T.rose} fill="url(#nwCasa)" strokeWidth={1.5} />
                     <Area type="monotone" dataKey="Tradicional" name="Inv. Tradicional" stackId="nw" stroke={T.violet} fill="url(#nwTrad)" strokeWidth={1.5} />
                     <Area type="monotone" dataKey="Crypto" name="Inv. Crypto" stackId="nw" stroke={T.orange} fill="url(#nwCrypto)" strokeWidth={1.5} />
                     <Area type="monotone" dataKey="Total" name="Património Total" stroke={T.text} fill="none" strokeWidth={2.5} dot={{ r: 2.5, fill: T.bgCard, stroke: T.text, strokeWidth: 1.8 }} activeDot={getActiveDot(T.text, T)} />
@@ -689,7 +689,7 @@ export default function Home() {
               goalLabels?.cas?.ativo !== false && { k: "cas", label: `${goalLabels?.cas?.icon || "🏡"} ${goalLabels?.cas?.nome || K_META.cas.l}`, sub: `Alvo (${fmt(plan.cs_obj)}) · ${plan.ms?.cas?.date ?? "—"}` },
             ].filter(Boolean);
             return (
-              <div style={{ display: "grid", gridTemplateColumns: `repeat(${activeMetaRings.length}, 1fr)`, gap: 16 }}>
+              <div style={{ display: "grid", gridTemplateColumns: `repeat(${activeMetaRings.length}, minmax(0, 1fr))`, gap: 16 }}>
                 {activeMetaRings.map(({ k, label, sub }) => {
                   const item = kpis[k];
                   const col = item.p >= 1 ? T.green : K_META[k].c;
@@ -715,7 +715,7 @@ export default function Home() {
         </Card>
 
         {/* ── 5. FUNIL DO ÚLTIMO MÊS AUDITADO + TRAJETÓRIA DE LONGO PRAZO ── */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1.35fr", gap: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.35fr)", gap: 20 }}>
           <Card style={{ padding: 24, display: "flex", flexDirection: "column" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
               <div style={{ fontSize: 11, fontWeight: 800, color: T.text, textTransform: "uppercase", letterSpacing: "0.08em" }}>

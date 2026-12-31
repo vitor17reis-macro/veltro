@@ -122,7 +122,7 @@ export default function PensoesFireTab({
                   padding: "8px 14px",
                   borderRadius: T.radiusSm || 8,
                   background: T.accent,
-                  color: T.onAccent || (T.isDark ? "#05070a" : "#ffffff"),
+                  color: T.onAccent || "var(--v-on-accent)",
                   border: "none",
                   fontSize: 11,
                   fontWeight: 800,

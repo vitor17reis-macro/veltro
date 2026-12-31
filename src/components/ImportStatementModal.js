@@ -588,7 +588,7 @@ export default function ImportStatementModal({
                 border: "none",
                 background:
                   importing || selectedRows.length === 0 ? T.border : T.cyan,
-                color: "#061018",
+                color: T.onAccent || "var(--v-on-accent)",
                 fontSize: 12,
                 fontWeight: 800,
                 cursor:

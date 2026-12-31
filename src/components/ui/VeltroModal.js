@@ -17,6 +17,7 @@ export function VeltroModal({
   if (!open) return null;
   return (
     <div
+      className="veltro-modal-backdrop"
       style={{
         position: "fixed",
         inset: 0,
@@ -32,6 +33,7 @@ export function VeltroModal({
     >
       <div
         {...dialogProps}
+        className="veltro-modal-panel"
         aria-label={title || eyebrow || "Diálogo"}
         style={{
           background: T.bgCard,

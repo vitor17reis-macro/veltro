@@ -1,4 +1,42 @@
-Última atualização: 2026-12-31 (Release `v2.1.0` — Contraste WCAG AA `>= 4.5:1`, `ToastContext` `color-mix()`, Zero `any` em `src/engine/`, Anexo J + CSV Corretora UI & `src/utils/` TypeScript)
+Última atualização: 2026-12-31 (Release `v2.2.0` — UI, Design System & Layout Polish: Tokens Globais, `:focus-visible`, `hexOutsideCss` `241 → 162`, Ergonomia `1280×800` & Contraste Dark/Light)
+
+# HANDOFF — Veltro Pro (Sessão 2026-12-31 — Release `v2.2.0`, base `dba2221`)
+
+## 1. FASE 1 — TOKENS GLOBAIS, RITMO VISUAL & DESIGN SYSTEM (`src/index.css`, `src/theme/index.js`, `src/components/ui/`)
+- **`src/index.css` (`0` `!important`, `10/10` tokens `--v-*` WCAG AA `>= 4.5:1` preservados em Dark `#131417` e Light `#ffffff`):**
+  - Consolidados tokens de ritmo (`--v-space-xs/sm/md/lg/xl`, `--v-radius-lg`, `--v-radius-pill`, `--v-focus-ring`) e utilitárias limpas (`.v-truncate`, `.v-alert-banner`).
+  - `:focus-visible` nítido com `--v-accent` + `--v-focus-ring` alargado a `a`, `[role="button"]`, `[role="tab"]`, `[role="radio"]` e `[tabindex]:not([tabindex="-1"])`.
+  - Scrollbars discretas e consistentes em Dark e Light (`scrollbar-width: thin`, `--scrollbar-thumb` + `--scrollbar-thumb-hover` sincronizados em `src/theme/index.js`).
+  - Tipografia tabular (`tabular-nums` + `"tnum" 1`) estendida a `.v-kpi-value`, `.v-badge-num`, `[data-tabular="true"]` e `input[type="number"]`.
+  - `.bento-grid` reforçada com `repeat(12, minmax(0, 1fr))` e `.table-scroll` com `max-width: 100%` para evitar overflow horizontal.
+- **`src/components/ui/` (`index.js`, `DataTable.js`, `VeltroModal.js`):**
+  - `Card` e `KpiCard`: `minWidth: 0`, truncagem limpa de valores/legendas sem quebra de grelha, estado `pressed` subtil em cards clicáveis.
+  - `Btn`: remoção de hexes hardcoded (uso de `T.onAccent`), variante `ghost`, `disabled` nativo A11y, alinhamento `inline-flex` e micro-feedback `active`.
+  - `PageHeader`: suporte opcional a `subtitle` e `actions`, contraste refinado em Light mode (título nítido sem diluição).
+  - `Badge`, `TableHeader`, `TableRow`, `Slicer` e `VeltroModal`: alinhamento vertical `center`, `maxWidth: "100%"` no `Slicer` e classes de animação `.veltro-modal-backdrop` / `.veltro-modal-panel`.
+
+## 2. FASE 2 — REDUÇÃO DE HEXES (`241 → 162`) & ERGONOMIA `1280×800` / DARK-LIGHT
+- **`hexOutsideCss` (`241 → 162`, `-32,8%`, meta `<= 215`):** migrados `79` hexes hardcoded para `T.*` / `T.onAccent` / `var(--v-*)` em `Home.js`, `Movimentos.js`, `MovimentosContasTab.js`, `MovimentosRecorrentesTab.js`, `MovimentosTxFormCard.js`, `Tracker.js`, `TrackerComponents.js`, `Planning.js`, `PlanningGridTab.js`, `PensoesFireTab.js`, `Configuracoes.js`, `PortfolioModais.js`, `PortfolioPaineis.js`, `Sidebar.js`, `OnboardingTour.js`, `OnboardingStep2Goals.js`, `OnboardingStep4Phases.js`, `DarkDropdown.js`, `VeltroDatePicker.js`, `VeltroMonthPicker.js`, `VeltroCheckbox.js`, `ConfirmModal.js`, `ImportStatementModal.js`, `PlanningPanels.js`, `SalaryFunnelSVG.js`, `chartTheme.js` e `App.js` (`src/pages/Portfolio.js` **100% intocado**).
+- **Layout `1280×800` & Contraste Dark/Light:**
+  - `Sidebar.js`: acessibilidade por teclado no toggle da marca (`role="button"`, `tabIndex={0}`, `Enter`/`Space`), `aria-current="page"` no item ativo e espaçamento confortável nas ações inferiores.
+  - `Home.js`: grelhas principais blindadas com `minmax(0, ...)` e `repeat(auto-fit, minmax(150px, 1fr))` nos `MetricTile` do Hero; gráfico de evolução patrimonial migrado para tokens `T.*` adaptativos em Light mode.
+  - `Movimentos.js`, `Tracker.js`, `Configuracoes.js`: remoção de `outline: "none"` na pesquisa, flex fluido em `1280×800`, e grelhas `auto-fit` calibradas (`minmax(320px, 1fr)` / `minmax(380px, 1fr)`).
+  - `CopilotDrawer.js` & `OnboardingTour.js`: header/footer fixos, remoção de `outline: "none"` no input do Copiloto, `backdrop`/sombras adaptativos ao tema Claro e `T.onAccent` nos CTAs primários.
+- **`package.json`:** versão atualizada para `2.2.0`.
+
+## 3. MÉTRICAS ANTES / DEPOIS (`v2.1.0 dba2221` → `v2.2.0`)
+| Métrica | `v2.1.0` (`dba2221`) | `v2.2.0` |
+|---|---|---|
+| `hexOutsideCss` em `src/` | `241` | **`162`** (`<= 215`, `-79`) |
+| `:focus-visible` global (Dark & Light) | `button/input/select/textarea` | **Todos os controlos + `[role=tab/radio/button]`, `a`, `tabindex` + `--v-focus-ring`** |
+| Contraste WCAG AA (`--v-*` Dark/Light) | `10/10` (`>= 4.5:1`) | **`10/10` (`>= 4.5:1`)** |
+| Grelhas & overflow `1280×800` | Pontos rígidos (`1.65fr`, `420px`, `minWidth: 240`) | **Blindado (`minmax(0, ...)`, `auto-fit`, `.bento-grid`, `.table-scroll`)** |
+| `!important` (`src/index.css` / `src/` total) | `0` / `4` (`@media print`) | **`0` / `4`** |
+| `React.memo` em `src/` | `13` | **`13`** (`>= 13`) |
+| Ficheiros `> 1.000` linhas / `: any` em `.ts` | `0` / `0` | **`0` / `0`** |
+| `src/pages/Portfolio.js` | Intocado | **100% intocado** (`0` linhas alteradas) |
+
+---
 
 # HANDOFF — Veltro Pro (Sessão 2026-12-31 — Release `v2.1.0`, base `97ae8ba`)
 

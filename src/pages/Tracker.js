@@ -313,7 +313,7 @@ function TrackerContent({ context }) {
                 padding: "9px 15px", borderRadius: T.radiusSm || 8, cursor: "pointer", fontSize: 11, fontWeight: 800,
                 background: isConfirmed ? `${T.green}18` : T.accent,
                 border: `1px solid ${isConfirmed ? T.green : T.accent}`,
-                color: isConfirmed ? T.green : (T.onAccent || (T.isDark ? "#05070a" : "#ffffff")),
+                color: isConfirmed ? T.green : (T.onAccent || "var(--v-on-accent)"),
               }}
             >
               {isConfirmed ? "🔒 Auditado (Reabrir)" : "✓ Validar & Fechar Mês"}
@@ -346,7 +346,7 @@ function TrackerContent({ context }) {
             >
               {isSyncing ? "⏳ A sincronizar…" : `⚡ Sincronizar ${mLabel(viewM)}`}
               {pendingSync && (
-                <span style={{ background: T.cyan, color: "#05070a", borderRadius: 999, padding: "1px 6px", fontSize: 10, fontWeight: 900 }}>
+                <span style={{ background: T.cyan, color: T.onAccent || "var(--v-on-accent)", borderRadius: 999, padding: "1px 6px", fontSize: 10, fontWeight: 900 }}>
                   {pendingSync.txCount} novo(s)
                 </span>
               )}
@@ -532,7 +532,7 @@ function TrackerContent({ context }) {
                     </div>
                   </div>
                   {pendingSync && !isConfirmed && (
-                    <button type="button" onClick={() => handleSyncFromCashboard(false)} style={{ padding: "5px 9px", borderRadius: 7, background: T.cyan, color: "#05070a", border: "none", fontSize: 10, fontWeight: 800, cursor: "pointer", flexShrink: 0 }}>
+                    <button type="button" onClick={() => handleSyncFromCashboard(false)} style={{ padding: "5px 9px", borderRadius: 7, background: T.cyan, color: T.onAccent || "var(--v-on-accent)", border: "none", fontSize: 10, fontWeight: 800, cursor: "pointer", flexShrink: 0 }}>
                       Puxar
                     </button>
                   )}
@@ -574,7 +574,7 @@ function TrackerContent({ context }) {
             </Card>
 
             {/* Grelha Lado a Lado: Entradas & Despesas vs. Alocação de Capital */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: 16 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
               <Card style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                   <div>

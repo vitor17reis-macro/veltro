@@ -73,7 +73,7 @@ export function CoreSatellite({ portfolio_posicoes }) {
         </div>
       </div>
       {data.isOverSatellite ? (
-        <div style={{ background: `${T.rose}08`, border: "1px solid #ff005525", borderRadius: 10, padding: `${T.sp(14)}px ${T.sp(18)}px`, fontSize: 11, color: T.orange, lineHeight: 1.6 }}>
+        <div style={{ background: `${T.rose}08`, border: `1px solid ${T.rose}25`, borderRadius: 10, padding: `${T.sp(14)}px ${T.sp(18)}px`, fontSize: 11, color: T.orange, lineHeight: 1.6 }}>
           ⚠️ Satélite excede o recomendado ({data.recommendedMax}%) em <strong>{data.excessPct}pp</strong> — aproximadamente <strong><span className="money-blur">{ff(data.excessEur)}</span></strong> de exposição especulativa acima do prudente.
         </div>
       ) : (
@@ -506,7 +506,7 @@ export function MercadoView({ onAdicionar, onVerPosicao, onTrocarDireta, portfol
 
               <div className="font-syne" style={{ textAlign: "right", fontSize: 13, fontWeight: 700, color: T.text }}>
                 {falhou ? (
-                  <button onClick={(e) => { e.stopPropagation(); retry(a.ticker); }} style={{ fontSize: 10, color: T.orange, background: "transparent", border: "1px solid #ff550030", borderRadius: 6, padding: "3px 8px", cursor: "pointer" }}>↻ Retry</button>
+                  <button onClick={(e) => { e.stopPropagation(); retry(a.ticker); }} style={{ fontSize: 10, color: T.orange, background: "transparent", border: `1px solid ${T.orange}30`, borderRadius: 6, padding: "3px 8px", cursor: "pointer" }}>↻ Retry</button>
                 ) : p?.price != null ? formatarPreco(p.price, unidade) : "—"}
               </div>
 

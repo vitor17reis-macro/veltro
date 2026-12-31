@@ -483,7 +483,7 @@ export function DCAModal({ pos, onClose }) {
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap: T.sp(10) }}>
               {[
                 ["Novo Preço Médio", `€${result.novoMedio.toLocaleString("pt-PT",{maximumFractionDigits:4})}`, result.deltaMedio <= 0 ? T.green : T.amber, true, `${result.deltaMedio <= 0 ? "" : "+"}${result.deltaMedio.toLocaleString("pt-PT",{maximumFractionDigits:2})}€`],
-                ["Nova Quantidade", result.novaQtd.toFixed(6), "#aaa", false, `+${result.qtdExtra.toFixed(6)}`],
+                ["Nova Quantidade", result.novaQtd.toFixed(6), T.textSub, false, `+${result.qtdExtra.toFixed(6)}`],
                 ["Capital Investido", `€${Math.round(result.novoInv).toLocaleString("pt-PT")}`, T.textSub, true, `+€${Number(extra)}`],
                 ["Peso no Portfólio", `${result.novoPeso.toFixed(1)}%`, T.cyan, false, `era ${result.pesoAtual.toFixed(1)}%`]
               ].map(([l,v,c,isMoney, sub])=>(
@@ -837,7 +837,7 @@ export function TrocaDiretaModal({ ativoDestino, precoDestinoAtual, minhasPosico
             <div style={{ fontSize: 11, color: T.cyan }}>≈ Vais receber {qtdDestinoPreview.toLocaleString("pt-PT", { maximumFractionDigits: 6 })} {ativoDestino.ticker}</div>
           )}
         </div>
-        {erro && <div style={{ marginBottom: 16, padding: `${T.sp(10)}px ${T.sp(16)}px`, background: `${T.rose}10`, border: "1px solid #ff005330", borderRadius: 8, fontSize: 11, color: T.rose }}>{erro}</div>}
+        {erro && <div style={{ marginBottom: 16, padding: `${T.sp(10)}px ${T.sp(16)}px`, background: `${T.rose}10`, border: `1px solid ${T.rose}30`, borderRadius: 8, fontSize: 11, color: T.rose }}>{erro}</div>}
 
         <div style={{ display: "flex", gap: T.sp(10) }}>
           <button onClick={onClose} style={{ flex: 1, padding: `${T.sp(12)}px`, fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", background: "transparent", color: T.textMuted, border: `1px solid ${T.border}`, borderRadius: 10, cursor: "pointer" }}>Cancelar</button>
@@ -945,7 +945,7 @@ export function CompareModal({ compareTickers, onChangeTickers, onClose }) {
               {sugestoes.length > 0 && (
                 <div style={{ position: "absolute", top: "110%", left: 0, background: T.bgHover, border: `1px solid ${T.border}`, borderRadius: 8, overflow: "hidden", zIndex: 10, width: 200 }}>
                   {sugestoes.map(s => (
-                    <div key={s.ticker} onClick={() => adicionar(s.ticker)} style={{ padding: `${T.sp(8)}px ${T.sp(12)}px`, fontSize: 11, color: "#ccc", cursor: "pointer" }}>{s.nome}</div>
+                    <div key={s.ticker} onClick={() => adicionar(s.ticker)} style={{ padding: `${T.sp(8)}px ${T.sp(12)}px`, fontSize: 11, color: T.textSub, cursor: "pointer" }}>{s.nome}</div>
                   ))}
                 </div>
               )}

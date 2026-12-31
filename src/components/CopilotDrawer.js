@@ -236,7 +236,7 @@ export default function CopilotDrawer({ open, onClose }) {
   if (!open) return null;
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 6000, display: "flex", justifyContent: "flex-end", background: "rgba(0,0,0,0.45)", backdropFilter: "blur(4px)" }} onClick={onClose}>
+    <div className="veltro-modal-backdrop" style={{ position: "fixed", inset: 0, zIndex: 6000, display: "flex", justifyContent: "flex-end", background: T.backdrop || "var(--v-backdrop)", backdropFilter: "blur(4px)" }} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -250,11 +250,12 @@ export default function CopilotDrawer({ open, onClose }) {
           borderLeft: `1px solid ${T.border}`,
           display: "flex",
           flexDirection: "column",
-          boxShadow: "-12px 0 40px rgba(0,0,0,0.5)",
+          boxShadow: T.isDark ? "-12px 0 40px rgba(0,0,0,0.5)" : "-12px 0 32px rgba(15,23,42,0.14)",
         }}
       >
         {/* Header */}
         <div style={{
+          flexShrink: 0,
           padding: "14px 18px",
           borderBottom: `1px solid ${T.border}`,
           background: T.isDark ? "linear-gradient(135deg, rgba(34,211,238,0.08) 0%, rgba(15,23,42,0.4) 100%)" : `linear-gradient(135deg, ${T.cyan}12 0%, ${T.bgElevated} 100%)`,
@@ -370,9 +371,9 @@ export default function CopilotDrawer({ open, onClose }) {
                   alignSelf: m.role === "user" ? "flex-end" : "flex-start",
                   maxWidth: "88%",
                   background: m.role === "user"
-                    ? "linear-gradient(135deg, rgba(34,211,238,0.18) 0%, rgba(2,132,199,0.18) 100%)"
+                    ? (T.isDark ? "linear-gradient(135deg, rgba(34,211,238,0.18) 0%, rgba(2,132,199,0.18) 100%)" : (T.accentSoft || `${T.cyan}16`))
                     : T.bgElevated,
-                  border: `1px solid ${m.role === "user" ? "rgba(34,211,238,0.35)" : T.border}`,
+                  border: `1px solid ${m.role === "user" ? (T.accentBorder || `${T.cyan}55`) : T.border}`,
                   borderRadius: m.role === "user" ? "14px 14px 4px 14px" : "14px 14px 14px 4px",
                   padding: "10px 14px",
                   fontSize: 12,
@@ -594,7 +595,7 @@ export default function CopilotDrawer({ open, onClose }) {
         {/* Input */}
         <form
           onSubmit={e => { e.preventDefault(); handleSend(); }}
-          style={{ padding: "12px 16px", borderTop: `1px solid ${T.border}`, display: "flex", gap: 8 }}
+          style={{ flexShrink: 0, padding: "12px 16px", borderTop: `1px solid ${T.border}`, background: T.bgCard, display: "flex", gap: 8 }}
         >
           <input
             ref={inputRef}
@@ -609,7 +610,6 @@ export default function CopilotDrawer({ open, onClose }) {
               padding: "10px 12px",
               color: T.text,
               fontSize: 12,
-              outline: "none",
             }}
           />
           <button

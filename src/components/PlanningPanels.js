@@ -10,7 +10,7 @@ export function RegimeHistoryPanel({ paramHistory, currentParams, saveNewRegime,
 
   const cCyan = T?.cyan || THEME.teal;
   const cSub = T?.textSub || "rgba(255,255,255,0.4)";
-  const cText = T?.text || "#fff";
+  const cText = T?.text || "var(--v-text)";
   const cViolet = T?.violet || THEME.violet;
 
   const sorted = [...(paramHistory || [])].sort((a, b) => (a.planMonthFrom || 1) - (b.planMonthFrom || 1));
@@ -95,7 +95,7 @@ export function DecisionJournalCard({ decisionLog, savePlanConfig, currentParams
 
   const cCyan = T?.cyan || THEME.teal;
   const cRose = T?.rose || THEME.rose;
-  const cText = T?.text || "#ffffff";
+  const cText = T?.text || "var(--v-text)";
   const cSub  = T?.textSub || "rgba(255,255,255,0.4)";
 
   const handleSaveEntryNote = (id) => {
@@ -154,7 +154,7 @@ export function DecisionJournalCard({ decisionLog, savePlanConfig, currentParams
             placeholder="Regista uma reflexão ou decisão sem alterar parâmetros..."
             style={{ flex: 1, background: T?.bgInput || "rgba(255,255,255,0.05)", border: `1px solid ${T?.border || "rgba(255,255,255,0.15)"}`, borderRadius: 8, padding: "7px 10px", color: cText, fontSize: 12 }}
           />
-          <button type="button" disabled={!freeNoteText.trim()} onClick={handleSaveFreeNote} style={{ background: cCyan, color: T?.isDark === false ? "#ffffff" : "#05070a", border: "none", borderRadius: 8, padding: "0 14px", fontWeight: 800, fontSize: 11, cursor: freeNoteText.trim() ? "pointer" : "not-allowed", opacity: freeNoteText.trim() ? 1 : 0.45 }}>Guardar</button>
+          <button type="button" disabled={!freeNoteText.trim()} onClick={handleSaveFreeNote} style={{ background: cCyan, color: T?.onAccent || "var(--v-on-accent)", border: "none", borderRadius: 8, padding: "0 14px", fontWeight: 800, fontSize: 11, cursor: freeNoteText.trim() ? "pointer" : "not-allowed", opacity: freeNoteText.trim() ? 1 : 0.45 }}>Guardar</button>
           <button type="button" onClick={() => { setFreeNoteOpen(false); setFreeNoteText(""); }} style={{ background: "transparent", color: cSub, border: `1px solid ${T?.border || "rgba(255,255,255,0.1)"}`, borderRadius: 8, padding: "0 10px", fontSize: 11, cursor: "pointer" }}>Cancelar</button>
         </div>
       )}
@@ -215,7 +215,7 @@ export function DecisionJournalCard({ decisionLog, savePlanConfig, currentParams
                         placeholder="Escreve o motivo desta alteração..."
                         style={{ flex: 1, background: T?.bgInput || "rgba(255,255,255,0.05)", border: `1px solid ${T?.border || "rgba(255,255,255,0.15)"}`, borderRadius: 8, padding: "6px 10px", color: cText, fontSize: 12 }}
                       />
-                      <button type="button" disabled={!editingNoteText.trim()} onClick={() => handleSaveEntryNote(item.id)} style={{ background: cCyan, color: T?.isDark === false ? "#ffffff" : "#05070a", border: "none", borderRadius: 8, padding: "0 12px", fontWeight: 800, fontSize: 11, cursor: editingNoteText.trim() ? "pointer" : "not-allowed", opacity: editingNoteText.trim() ? 1 : 0.45 }}>Guardar</button>
+                      <button type="button" disabled={!editingNoteText.trim()} onClick={() => handleSaveEntryNote(item.id)} style={{ background: cCyan, color: T?.onAccent || "var(--v-on-accent)", border: "none", borderRadius: 8, padding: "0 12px", fontWeight: 800, fontSize: 11, cursor: editingNoteText.trim() ? "pointer" : "not-allowed", opacity: editingNoteText.trim() ? 1 : 0.45 }}>Guardar</button>
                       <button type="button" onClick={() => setEditingNoteId(null)} style={{ background: "transparent", color: cSub, border: `1px solid ${T?.border || "rgba(255,255,255,0.1)"}`, borderRadius: 8, padding: "0 10px", fontSize: 11, cursor: "pointer" }}>Cancelar</button>
                     </div>
                   ) : (

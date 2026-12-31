@@ -69,8 +69,8 @@ export default function Movimentos() {
   const [isRecurring, setIsRecurring] = useState(false);
 
   // Contas & Metas form state
-  const [accForm, setAccForm] = useState({ id: null, name: "", type: "checking", balance: "", color: "#22d3ee" });
-  const [goalForm, setGoalForm] = useState({ id: null, name: "", target_amount: "", current_amount: "", deadline: "", color: "#34d399" });
+  const [accForm, setAccForm] = useState(() => ({ id: null, name: "", type: "checking", balance: "", color: T.cyan }));
+  const [goalForm, setGoalForm] = useState(() => ({ id: null, name: "", target_amount: "", current_amount: "", deadline: "", color: T.green }));
 
   // Orçamentos local state
   const [localBudgets, setLocalBudgets] = useState({});
@@ -571,7 +571,7 @@ export default function Movimentos() {
             isSubmittingTx={isSubmittingTx}
           />
 
-          <Card style={{ gridColumn: "span 8", padding: T.sp(24) }}>
+          <Card style={{ gridColumn: "span 8", padding: T.sp(24), minWidth: 0 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
               <Slicer
                 size="sm"
@@ -592,7 +592,7 @@ export default function Movimentos() {
                 onChange={e => setSearch(e.target.value)}
                 style={{
                   background: T.bgInput, border: `1px solid ${T.border}`, borderRadius: 8,
-                  padding: "7px 12px", color: T.text, fontSize: 12, minWidth: 240, outline: "none",
+                  padding: "7px 12px", color: T.text, fontSize: 12, flex: "1 1 200px", minWidth: 180,
                 }}
               />
             </div>

@@ -18,7 +18,7 @@ export function ChartSkeleton({ height = 160 }) {
 export function TableHeader({ columns, gridTemplateColumns, style = {} }) {
   const { T } = useApp();
   return (
-    <div style={{ display: "grid", gridTemplateColumns, gap: 8, padding: "8px 16px", marginBottom: 6, borderBottom: `1px solid ${T.borderSubtle || T.border}`, ...style }}>
+    <div style={{ display: "grid", gridTemplateColumns, alignItems: "center", gap: 8, padding: "9px 16px", marginBottom: 6, borderBottom: `1px solid ${T.borderSubtle || T.border}`, minWidth: 0, ...style }}>
       {columns.map(h => (
         <div key={h} style={{ fontSize: 10, color: T.textMuted, textTransform: "uppercase", letterSpacing: "0.1em", fontWeight: 700 }}>{h}</div>
       ))}
@@ -62,8 +62,10 @@ export function TableRow({ gridTemplateColumns, index = 0, onClick, children, st
       style={{
         display: "grid",
         gridTemplateColumns,
+        alignItems: "center",
+        minWidth: 0,
         gap: 8,
-        padding: "13px 16px",
+        padding: "12px 16px",
         background: baseBg,
         border: "1px solid transparent",
         borderRadius: Math.max(8, (T.radiusSm || 12) - 2),
@@ -100,7 +102,7 @@ export function Slicer({ options = [], value, onChange, size = "sm", style = {} 
         gap: isSm ? 2 : 4,
         borderBottom: `1px solid ${T.border}`,
         paddingBottom: 2,
-        flexWrap: "nowrap", flexShrink: 0,
+        flexWrap: "nowrap", flexShrink: 0, maxWidth: "100%", overflowX: "auto",
         ...style,
       }
     : mode === "glass"
@@ -108,7 +110,7 @@ export function Slicer({ options = [], value, onChange, size = "sm", style = {} 
         display: "inline-flex",
         alignItems: "center",
         gap: isSm ? 5 : 6,
-        flexWrap: "nowrap", flexShrink: 0,
+        flexWrap: "nowrap", flexShrink: 0, maxWidth: "100%", overflowX: "auto",
         ...style,
       }
     : {
@@ -120,7 +122,7 @@ export function Slicer({ options = [], value, onChange, size = "sm", style = {} 
         border: `1px solid ${T.border}`,
         borderRadius: rOuter,
         boxShadow: T.shadowSm,
-        flexWrap: "nowrap", flexShrink: 0,
+        flexWrap: "nowrap", flexShrink: 0, maxWidth: "100%", overflowX: "auto",
         ...style,
       };
 

@@ -11,7 +11,7 @@ export default function SalaryFunnelSVG({ sal, desp, livre, contribs, T, hidden 
   const livreVal = Math.max(livre ?? 0, 0);
 
   const labelsAll = { fm: "Fundo Maneio", sp: "S&P 500", crypto: "Cripto", car: "Veículo", cas: "Imóvel" };
-  const colorsAll = { fm: T.cyan, sp: T.violet, crypto: "#ff5500", car: T.amber, cas: T.green };
+  const colorsAll = { fm: T.cyan, sp: T.violet, crypto: T.orange, car: T.amber, cas: T.green };
 
   const segments = ["fm", "sp", "crypto", "car", "cas"]
     .map(k => ({ k, v: Math.max(contribs?.[k] ?? 0, 0), label: labelsAll[k], color: colorsAll[k] }))

@@ -196,7 +196,7 @@ export default function VeltroMonthPicker({
                     borderRadius: T.radiusSm || 8,
                     border: `1px solid ${isSelected ? T.accent : isToday ? `${T.accent}55` : "transparent"}`,
                     background: isSelected ? T.accent : T.bgInput,
-                    color: isSelected ? (T.onAccent || (T.isDark ? "#05070a" : "#ffffff")) : T.text,
+                    color: isSelected ? (T.onAccent || "var(--v-on-accent)") : T.text,
                     fontSize: 11,
                     fontWeight: isSelected ? 800 : 600,
                     cursor: "pointer",

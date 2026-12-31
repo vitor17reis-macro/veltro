@@ -58,6 +58,7 @@ function NavBtn({ T, expanded, onClick, active, icon, label, title, shortcut }) 
       <button
         ref={btnRef}
         type="button"
+        aria-current={active ? "page" : undefined}
         onClick={onClick}
         style={{
           width: expanded ? "100%" : 44,
@@ -220,7 +221,11 @@ export default function Sidebar() {
       }}
     >
       <div
+        role="button"
+        tabIndex={0}
+        aria-label={expanded ? "Colapsar barra lateral" : "Expandir barra lateral"}
         onClick={() => setExpanded(e => !e)}
+        onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setExpanded(v => !v); } }}
         title={expanded ? "Colapsar barra lateral" : "Expandir barra lateral"}
         style={{
           display: "flex",
@@ -271,7 +276,7 @@ export default function Sidebar() {
             {activeCount > 0 && (
               <span style={{
                 position: "absolute", top: expanded ? 12 : 4, left: expanded ? 26 : 26,
-                background: T.rose, color: "#fff", fontSize: 10, fontWeight: 800, borderRadius: 10,
+                background: T.rose, color: T.isDark ? T.text : T.bgCard, fontSize: 10, fontWeight: 800, borderRadius: 10,
                 minWidth: 16, height: 16, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 4px",
                 pointerEvents: "none", boxShadow: `0 0 8px ${T.rose}80`,
               }}>{activeCount}</span>
@@ -343,7 +348,7 @@ export default function Sidebar() {
         </div>
       </div>
 
-      <div style={{ padding: expanded ? "12px 14px 0" : "12px 0 0", borderTop: `1px solid ${T.borderSubtle || T.border}`, display: "flex", flexDirection: "column", gap: 6, alignItems: expanded ? "stretch" : "center" }}>
+      <div style={{ padding: expanded ? "14px 14px 0" : "14px 0 0", borderTop: `1px solid ${T.borderSubtle || T.border}`, display: "flex", flexDirection: "column", gap: 8, alignItems: expanded ? "stretch" : "center" }}>
         <NavBtn T={T} expanded={expanded} onClick={toggleValoresEscondidos} active={valoresEscondidos} icon={valoresEscondidos ? EYE_OFF_ICON : EYE_OPEN_ICON} label={valoresEscondidos ? "Mostrar valores" : "Esconder valores"} title={valoresEscondidos ? "Mostrar valores" : "Esconder valores"} shortcut="⌘H" />
         <NavBtn T={T} expanded={expanded} onClick={() => nav("/configuracoes")} active={loc.pathname === "/configuracoes"} icon={SETTINGS_ICON} label="Configurações" title="Configurações" shortcut="⌘7" />
       </div>
