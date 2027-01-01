@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { withAlpha } from "../theme";
 import { useApp } from "../context/AppContext";
+import useModalA11y from "../hooks/useModalA11y";
 import { runPlan } from "../engine";
 import { STEP_TITLES } from "./onboarding/onboardingConstants";
 import OnboardingStep1Profile from "./onboarding/OnboardingStep1Profile";
@@ -150,17 +151,14 @@ export default function OnboardingTour() {
     return () => window.removeEventListener("show-onboarding", handler);
   }, [ctx, preferencias]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => {
-      if (e.key === "Escape") {
-        autoOpenedRef.current = true;
-        setOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  const { dialogProps } = useModalA11y(
+    open,
+    () => {
+      autoOpenedRef.current = true;
+      setOpen(false);
+    },
+    { autoFocus: false, disabled: saving },
+  );
 
   const idadeAtualCalc = useMemo(() => {
     const now = new Date();
@@ -394,7 +392,7 @@ export default function OnboardingTour() {
       display: "flex", alignItems: "center", justifyContent: "center",
       zIndex: 5500, padding: 20,
     }}>
-      <div role="dialog" aria-modal="true" aria-label="Criador de Plano Personalizado" className="veltro-modal-panel" style={{
+      <div {...dialogProps} aria-label="Criador de Plano Personalizado" className="veltro-modal-panel" style={{ outline: "none",
         background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: T.radiusLg || 24,
         padding: 28, width: "min(920px, 95vw)", maxHeight: "92vh", overflowY: "auto",
         display: "flex", flexDirection: "column", gap: 20, boxShadow: T.shadowHover || "var(--v-shadow-hover)",

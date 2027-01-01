@@ -863,7 +863,9 @@ export function calcAnexoJResumo(
     const isin = String(tx.isin || "").trim().toUpperCase();
     const key = `${paisCodigo}|${ticker}`;
     const prev = byTickerKey.get(key) || { ticker, isin, paisCodigo, numPagamentos: 0, brutoCents: 0, retidoCents: 0 };
-    prev.numPagamentos += 1;
+    if (brutoEur > 0) {
+      prev.numPagamentos += 1;
+    }
     prev.brutoCents += Math.round(brutoEur * 100);
     prev.retidoCents += Math.round(retidoEur * 100);
     if (!prev.isin && isin) prev.isin = isin;

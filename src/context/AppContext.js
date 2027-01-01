@@ -11,7 +11,7 @@ import {
 } from "../engine";
 import { setPtPensionOverrides } from "../engine/pensoesPT";
 import { normalizeAssetClass } from "../engine/portfolioStore";
-import { planMonthToYearMonth } from "../utils/trackerSync";
+import { planMonthToYearMonth, calcHomogeneousMoMPct } from "../utils/trackerSync";
 import { computeAmortizationSlices } from "../../lib/amortization";
 
 
@@ -307,16 +307,10 @@ export const AppProvider = ({ children }) => {
         + cryptoEffectiveMarket
       : tradExtraMarketValue + cryptoEffectiveMarket;
     const nwAtual = nwMetasMarket + (sqliteLiquidBalance > 0 ? sqliteLiquidBalance : Math.max(0, livreAcumulado));
-    const nwPrevForTray = prevKeyForTray != null
-      ? (accumRealData[prevKeyForTray]?.fm ?? 0)
-        + (accumRealData[prevKeyForTray]?.sp ?? 0)
-        + (accumRealData[prevKeyForTray]?.car ?? 0)
-        + (accumRealData[prevKeyForTray]?.cas ?? 0)
-        + (accumRealData[prevKeyForTray]?.crypto ?? 0)
-      : null;
-    const momPctForTray = (nwPrevForTray != null && nwPrevForTray > 0)
-      ? ((nwAtual - nwPrevForTray) / nwPrevForTray) * 100
-      : null;
+    const momPctForTray = calcHomogeneousMoMPct(
+      lastKeyForTray != null ? accumRealData[lastKeyForTray] : null,
+      prevKeyForTray != null ? accumRealData[prevKeyForTray] : null,
+    );
 
     // ── Plano "Realista": histórico real + projeção futura ────────────────────
     // Ao contrário de `plan` (puramente teórico, usado para comparar real vs

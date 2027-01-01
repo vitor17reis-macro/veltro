@@ -85,3 +85,37 @@ export function resolveTrackerBucket(
   }
   return null;
 }
+
+export interface AccumMetasRow {
+  fm?: number | null;
+  sp?: number | null;
+  car?: number | null;
+  cas?: number | null;
+  crypto?: number | null;
+}
+
+/**
+ * Calcula a variação MoM (%) sobre base homogénea de metas CashBoard
+ * (fm + sp + car + cas + crypto) entre dois meses de accumRealData,
+ * evitando saltos falsos causados por liquidez à ordem ou ativos extra.
+ */
+export function calcHomogeneousMoMPct(
+  curr: AccumMetasRow | null | undefined,
+  prev: AccumMetasRow | null | undefined,
+): number | null {
+  if (!curr || !prev) return null;
+  const prevBase =
+    (Number(prev.fm) || 0) +
+    (Number(prev.sp) || 0) +
+    (Number(prev.car) || 0) +
+    (Number(prev.cas) || 0) +
+    (Number(prev.crypto) || 0);
+  if (prevBase <= 0) return null;
+  const currBase =
+    (Number(curr.fm) || 0) +
+    (Number(curr.sp) || 0) +
+    (Number(curr.car) || 0) +
+    (Number(curr.cas) || 0) +
+    (Number(curr.crypto) || 0);
+  return ((currBase - prevBase) / prevBase) * 100;
+}

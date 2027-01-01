@@ -8,6 +8,7 @@ import {
 import { useApp } from "../context/AppContext";
 import { ff, ff2, fmt, pp, mLabel, idadeNoMes } from "../engine";
 import { calcNetWorthMonthlyHistory } from "../engine/netWorthHistory";
+import { calcHomogeneousMoMPct } from "../utils/trackerSync";
 import { PageHeader, PageShell, Ring, Card, HeroCard, MetricTile, Badge, Slicer, useCountUp } from "../components/ui";
 import VeltroChartTooltip from "../components/VeltroChartTooltip";
 import {
@@ -128,13 +129,7 @@ export default function Home() {
 
   const nwAnimado = useCountUp(acc.nwTotal);
 
-  const mom = useMemo(() => {
-    if (!rvPrev) return null;
-    const prevNW = (rvPrev.fm ?? 0) + (rvPrev.sp ?? 0) + (rvPrev.crypto ?? 0) + (rvPrev.car ?? 0) + (rvPrev.cas ?? 0);
-    if (prevNW <= 0) return null;
-    const currCashBoard = acc.fm + acc.sp + acc.cryptoCashBoard + acc.car + acc.cas;
-    return ((currCashBoard - prevNW) / prevNW) * 100;
-  }, [rvPrev, acc.fm, acc.sp, acc.cryptoCashBoard, acc.car, acc.cas]);
+  const mom = useMemo(() => calcHomogeneousMoMPct(rvLatest, rvPrev), [rvLatest, rvPrev]);
 
   const kpis = {
     fm:  { val: acc.fm,  t: fm_t,         p: Math.min(acc.fm / (fm_t || 1), 1) },

@@ -5,6 +5,7 @@ import { useToast } from "../context/ToastContext";
 import {
   ff, mLabel, simularPensaoPortugal, calcCoastFire, calcMonteCarloFIRE,
 } from "../engine";
+import { calcHomogeneousMoMPct } from "../utils/trackerSync";
 
 const K_META = {
   fm:     { l: "Fundo Maneio", c: "#0b6e80" },
@@ -20,7 +21,7 @@ export default function Relatorio() {
   const {
     accumRealData, realKeys, plan, planRealista, fireMetrics, resilience,
     crossover, sal, desp, preferencias, cfg, portfolioMarketTotal, sp500MarketValue,
-    nwAtual, cryptoEffectiveMarket, hasCryptoPositions, tradExtraMarketValue,
+    nwAtual, momPctForTray, cryptoEffectiveMarket, hasCryptoPositions, tradExtraMarketValue,
     sqliteLiquidBalance, livreAcumulado,
   } = useApp();
   const [exporting, setExporting] = useState(false);
@@ -83,8 +84,7 @@ export default function Relatorio() {
     : { fm: 0, sp: tradExtraMarketValue || 0, crypto: cryptoVal, car: 0, cas: 0 };
   const nw = Number.isFinite(Number(nwAtual)) ? Number(nwAtual) : (acc.fm + acc.sp + acc.crypto + acc.car + acc.cas + liqVal);
 
-  const prevNw = prev ? (prev.fm ?? 0) + (prev.sp ?? 0) + (prev.crypto ?? 0) + (prev.car ?? 0) + (prev.cas ?? 0) : null;
-  const mom = (prevNw != null && prevNw > 0) ? ((nw - prevNw) / prevNw) * 100 : null;
+  const mom = momPctForTray != null ? momPctForTray : calcHomogeneousMoMPct(last, prev);
 
   const alocacao = ["fm", "sp", "crypto", "car", "cas"]
     .map(k => ({ key: k, ...K_META[k], v: acc[k] }))

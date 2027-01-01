@@ -7,6 +7,7 @@ import { trainCopilot, getCopilotStatus } from "../copilot/wasmBridge";
 import { evaluateCopilotInput } from "../copilot/copilotExecutor";
 import VeltroDatePicker from "./VeltroDatePicker";
 import DarkDropdown from "./DarkDropdown";
+import useModalA11y from "../hooks/useModalA11y";
 
 const DEFAULT_SUGGESTIONS = [
   "Estou a gastar muito?",
@@ -156,17 +157,14 @@ export default function CopilotDrawer({ open, onClose }) {
   }, [messages, pendingAction]);
 
   // Atalhos dentro do Drawer: Esc fecha, Enter confirma cartão pendente se input vazio
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e) => {
-      if (e.key === "Escape") {
-        if (pendingAction) setPendingAction(null);
-        else onClose?.();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, pendingAction, onClose]);
+  const { dialogProps } = useModalA11y(
+    open,
+    () => {
+      if (pendingAction) setPendingAction(null);
+      else onClose?.();
+    },
+    { autoFocus: false },
+  );
 
   const handleSend = async (textOverride) => {
     const query = String(textOverride ?? input).trim();
@@ -240,8 +238,7 @@ export default function CopilotDrawer({ open, onClose }) {
   return (
     <div className="veltro-modal-backdrop" style={{ position: "fixed", inset: 0, zIndex: 6000, display: "flex", justifyContent: "flex-end", background: T.backdrop || "var(--v-backdrop)" }} onClick={onClose}>
       <div
-        role="dialog"
-        aria-modal="true"
+        {...dialogProps}
         aria-label="Copiloto Veltro"
         onClick={e => e.stopPropagation()}
         style={{

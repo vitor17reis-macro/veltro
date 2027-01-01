@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../context/AppContext";
+import useModalA11y from "../hooks/useModalA11y";
 
 const DESTINOS = [
   { label: "Visão Geral (Cockpit)", path: "/", icon: "◱", keywords: "home inicio dashboard cockpit" },
@@ -19,6 +20,7 @@ export default function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selIdx, setSelIdx] = useState(0);
+  const { dialogProps } = useModalA11y(open, () => setOpen(false), { autoFocus: false });
 
   useEffect(() => {
     let awaitingSecondKey = false;
@@ -37,10 +39,6 @@ export default function CommandPalette() {
         setOpen(o => !o);
         setQuery("");
         setSelIdx(0);
-        return;
-      }
-      if (e.key === "Escape" && open) {
-        setOpen(false);
         return;
       }
       if (open || isTypingContext(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -91,7 +89,9 @@ export default function CommandPalette() {
       onClick={() => setOpen(false)}
     >
       <div
-        style={{ background: T.bgCard, border: `1px solid ${T.borderHover}`, borderRadius: 16, width: "min(560px, 90vw)", overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.6)" }}
+        {...dialogProps}
+        aria-label="Paleta de Comandos"
+        style={{ background: T.bgCard, border: `1px solid ${T.borderHover}`, borderRadius: 16, width: "min(560px, 90vw)", overflow: "hidden", boxShadow: "0 20px 60px rgba(0,0,0,0.6)", outline: "none" }}
         onClick={e => e.stopPropagation()}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "16px 20px", borderBottom: `1px solid ${T.border}` }}>

@@ -432,13 +432,30 @@ function parseDegiro(rows: string[][], fxMap: Record<string, number>): { txs: Br
     });
   }
 
+  const daysBetweenIso = (a: string, b: string): number => {
+    const ta = Date.parse(`${a}T00:00:00Z`);
+    const tb = Date.parse(`${b}T00:00:00Z`);
+    if (!Number.isFinite(ta) || !Number.isFinite(tb)) return Number.POSITIVE_INFINITY;
+    return Math.round(Math.abs(ta - tb) / 86400000);
+  };
+
   for (const tax of pendingDivTaxes) {
-    const match = txs.find(
-      (t) =>
-        t.tipo === "dividendo" &&
-        t.data === tax.data &&
-        ((tax.isin && t.isin === tax.isin) || t.ticker === tax.ticker),
-    );
+    const candidates = txs
+      .filter(
+        (t) =>
+          t.tipo === "dividendo" &&
+          t.valorBruto > 0 &&
+          ((tax.isin && t.isin === tax.isin) || t.ticker === tax.ticker),
+      )
+      .map((t) => ({ tx: t, dist: daysBetweenIso(t.data, tax.data) }))
+      .filter((c) => c.dist <= 3)
+      .sort((a, b) => {
+        if (a.dist !== b.dist) return a.dist - b.dist;
+        const aUnmatched = a.tx.retencaoFonte === 0 ? 0 : 1;
+        const bUnmatched = b.tx.retencaoFonte === 0 ? 0 : 1;
+        return aUnmatched - bUnmatched;
+      });
+    const match = candidates[0]?.tx;
     if (match) {
       match.retencaoFonte = round2(match.retencaoFonte + tax.taxAmt);
       match.retencaoFonteEur = round2(match.retencaoFonteEur + tax.taxAmtEur);

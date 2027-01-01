@@ -2,6 +2,7 @@ import React from "react";
 import { Card, Slider, InfoTip } from "../../components/ui";
 import VeltroTabs from "../../components/VeltroTabs";
 import DarkDropdown from "../../components/DarkDropdown";
+import useModalA11y from "../../hooks/useModalA11y";
 import { T as THEME, withAlpha } from "../../theme";
 import { ff, fmt, pp, MO, mLabel } from "../../engine";
 
@@ -124,9 +125,11 @@ export default function PlanningEditorModal({
   sub_val,
   usarAno2026,
 }) {
+  const { dialogProps: localDialogProps } = useModalA11y(!slidersDialogProps, () => setShowSliders?.(false), { autoFocus: false });
+  const modalDialogProps = slidersDialogProps || localDialogProps;
   return (
   <div className="veltro-modal-backdrop" style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", zIndex: 3000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }} onClick={() => setShowSliders(false)}>
-  <div {...slidersDialogProps} style={{ width: "min(1040px, 95vw)", maxHeight: "88vh", display: "flex", flexDirection: "column" }} onClick={e => e.stopPropagation()}>
+  <div {...modalDialogProps} aria-label="Editor do Plano e Regras" style={{ width: "min(1040px, 95vw)", maxHeight: "88vh", display: "flex", flexDirection: "column", outline: "none" }} onClick={e => e.stopPropagation()}>
   <Card style={{ padding: 24, border: `1px solid ${withAlpha(cCyan, 31)}`, width: "100%", maxHeight: "88vh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 14, paddingBottom: 12, borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
       <div>

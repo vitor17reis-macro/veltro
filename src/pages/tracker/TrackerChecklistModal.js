@@ -1,6 +1,7 @@
 import React from "react";
 import { withAlpha } from "../../theme";
 import { ff, mLabel } from "../../engine";
+import useModalA11y from "../../hooks/useModalA11y";
 
 function TrackerChecklistModal({
   T,
@@ -14,9 +15,11 @@ function TrackerChecklistModal({
   onOpenPortfolio,
   onToggleConfirm,
 }) {
+  const { dialogProps: localDialogProps } = useModalA11y(!dialogProps, onClose);
+  const modalDialogProps = dialogProps || localDialogProps;
   return (
     <div className="veltro-modal-backdrop" style={{ position: "fixed", inset: 0, background: T.backdrop || "var(--v-backdrop)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 3000 }} onClick={onClose}>
-      <div {...dialogProps} aria-label={`Checklist de Fim de Mês (${mLabel(viewM)})`} style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 18, padding: 24, width: "min(480px, 92vw)", outline: "none" }} onClick={(e) => e.stopPropagation()}>
+      <div {...modalDialogProps} aria-label={`Checklist de Fim de Mês (${mLabel(viewM)})`} style={{ background: T.bgCard, border: `1px solid ${T.border}`, borderRadius: 18, padding: 24, width: "min(480px, 92vw)", outline: "none" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <div>
             <div className="v-num" style={{ fontSize: 16, fontWeight: 800, color: T.text }}>Checklist de Fim de Mês ({mLabel(viewM)})</div>
